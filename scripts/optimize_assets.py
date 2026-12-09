@@ -1,0 +1,219 @@
+"""Shrink the huge source GIFs/PNG in source-assets/ into small web assets in docs/assets/.
+
+Run via ./scripts/optimize-assets (which sets up a local venv with Pillow).
+Also writes docs/js/asset-manifest.js with sprite-sheet metadata for the game.
+"""
+import json
+import math
+import os
+import shutil
+import subprocess
+import sys
+
+from PIL import Image, ImageSequence
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = os.path.join(ROOT, "source-assets")
+OUT = os.path.join(ROOT, "docs", "assets")
+MANIFEST = os.path.join(ROOT, "docs", "js", "asset-manifest.js")
+
+# --- Character normalisation -------------------------------------------------
+# Both character GIFs start in the same rest pose. Measured on frame 0 of each:
+#   char2 (idle)   content bbox x 123-725, y 116-689; body centre x 378, body bottom y 630
+#   char1 (attack) content bbox x 104-603, y  97-574; body centre x 316, body bottom y 524
+# so char1 is char2 scaled by ~1/1.2038. We map everything into char2 pixel space.
+CHAR1_TO_CHAR2 = 1.2038
+C1_ANCHOR = (316.0, 524.0)
+C2_ANCHOR = (378.0, 630.0)
+BODY_TOP_C2 = 116.0  # helmet top in char2 space (rest pose)
+CHAR_SCALE = 0.28  # output px per char2 px -> body ~144 px tall (2x of ~72 CSS px)
+
+IDLE_FRAMES = list(range(0, 25))  # char2 loops every 25 frames (frames 0-24, 50 ms)
+ATTACK_SRC_RANGE = (11, 69)  # char1 frames 0-10 and 69-79 are the static rest pose
+ATTACK_COUNT = 14
+STAR_FPS = 15
+STAR_SIZE = 88
+HEART_SIZE = 96  # ~2x the 32-44 CSS px HUD heart
+PAD = 2  # transparent padding around each sprite cell
+
+
+def frames(name):
+    im = Image.open(os.path.join(SRC, name))
+    return [f.convert("RGBA") for f in ImageSequence.Iterator(im)]
+
+
+def alpha_bbox(img, thr=16):
+    return img.getchannel("A").point(lambda a: 255 if a > thr else 0).getbbox()
+
+
+def union(boxes):
+    boxes = [b for b in boxes if b]
+    return (min(b[0] for b in boxes), min(b[1] for b in boxes),
+            max(b[2] for b in boxes), max(b[3] for b in boxes))
+
+
+def c1_to_c2(x, y):
+    return ((x - C1_ANCHOR[0]) * CHAR1_TO_CHAR2 + C2_ANCHOR[0],
+            (y - C1_ANCHOR[1]) * CHAR1_TO_CHAR2 + C2_ANCHOR[1])
+
+
+def c2_to_c1(x, y):
+    return ((x - C2_ANCHOR[0]) / CHAR1_TO_CHAR2 + C1_ANCHOR[0],
+            (y - C2_ANCHOR[1]) / CHAR1_TO_CHAR2 + C1_ANCHOR[1])
+
+
+def save_sheet(cells, name, cols, quality=82):
+    w, h = cells[0].size
+    cw, ch = w + PAD * 2, h + PAD * 2
+    rows = math.ceil(len(cells) / cols)
+    sheet = Image.new("RGBA", (cw * cols, ch * rows), (0, 0, 0, 0))
+    for i, c in enumerate(cells):
+        sheet.paste(c, ((i % cols) * cw + PAD, (i // cols) * ch + PAD))
+    sheet.save(os.path.join(OUT, name), "WEBP", quality=quality, alpha_quality=100, method=6)
+    return {"src": "./assets/" + name, "w": w, "h": h, "cellW": cw, "cellH": ch,
+            "pad": PAD, "cols": cols, "count": len(cells)}
+
+
+def character_sheets():
+    idle_src = frames("char2.gif")
+    atk_src = frames("char1.gif")
+    a0, a1 = ATTACK_SRC_RANGE
+    atk_idx = [round(a0 + i * (a1 - a0) / (ATTACK_COUNT - 1)) for i in range(ATTACK_COUNT)]
+
+    def build(src_frames, idx, to_c2, to_src, name, fps):
+        # Crop box (in char2 space) covering every chosen frame, plus a margin.
+        boxes = []
+        for i in idx:
+            b = alpha_bbox(src_frames[i])
+            x0, y0 = to_c2(b[0], b[1])
+            x1, y1 = to_c2(b[2], b[3])
+            boxes.append((x0, y0, x1, y1))
+        bx0, by0, bx1, by1 = union(boxes)
+        bx0, by0, bx1, by1 = bx0 - 4, by0 - 4, bx1 + 4, by1 + 4
+        ow = round((bx1 - bx0) * CHAR_SCALE)
+        oh = round((by1 - by0) * CHAR_SCALE)
+        sx0, sy0 = to_src(bx0, by0)
+        sx1, sy1 = to_src(bx1, by1)
+        cells = [src_frames[i].resize((ow, oh), Image.LANCZOS, box=(sx0, sy0, sx1, sy1)) for i in idx]
+        meta = save_sheet(cells, name, cols=5)
+        meta.update({
+            "fps": fps,
+            "anchorX": round((C2_ANCHOR[0] - bx0) * CHAR_SCALE, 2),
+            "anchorY": round((C2_ANCHOR[1] - by0) * CHAR_SCALE, 2),
+            "bodyH": round((C2_ANCHOR[1] - BODY_TOP_C2) * CHAR_SCALE, 2),
+        })
+        return meta, cells
+
+    ident = lambda x, y: (x, y)
+    idle, idle_cells = build(idle_src, IDLE_FRAMES, ident, ident, "idle.webp", 20)
+    attack, atk_cells = build(atk_src, atk_idx, c1_to_c2, c2_to_c1, "attack.webp", 36)
+
+    # Optional visual check: idle frame 0 vs attack first/last frame aligned on the anchor.
+    check_path = os.environ.get("CHECK_IMAGE")
+    if check_path:
+        check = Image.new("RGBA", (600, 260), (40, 120, 40, 255))
+        for k, (cell, m) in enumerate([(idle_cells[0], idle), (atk_cells[0], attack), (atk_cells[-1], attack)]):
+            ox, oy = 100 + k * 200, 220
+            check.alpha_composite(cell, (round(ox - m["anchorX"]), round(oy - m["anchorY"])))
+        check.save(check_path)
+    return idle, attack
+
+
+def star_sheet():
+    src = frames("star.gif")
+    box = union([alpha_bbox(f) for f in src])
+    bw, bh = box[2] - box[0], box[3] - box[1]
+    s = STAR_SIZE / max(bw, bh)
+    ow, oh = round(bw * s), round(bh * s)
+    src_ms = src[0].info.get("duration", 50) or 50
+    loop_frames = len(src) - 1  # last frame duplicates the first
+    step = (1000 / STAR_FPS) / src_ms
+    idx = [round(i * step) for i in range(int(loop_frames / step))]
+    cells = [src[i].crop(box).resize((ow, oh), Image.LANCZOS) for i in idx]
+    meta = save_sheet(cells, "star.webp", cols=10, quality=80)
+    meta["fps"] = round(1000 / (step * src_ms), 2)
+    return meta
+
+
+def hearts():
+    im = Image.open(os.path.join(SRC, "heart.png")).convert("RGBA")
+    im = im.crop(alpha_bbox(im, 8))
+    s = HEART_SIZE / max(im.size)
+    im = im.resize((round(im.width * s), round(im.height * s)), Image.LANCZOS)
+    im.save(os.path.join(OUT, "heart.webp"), "WEBP", quality=85, alpha_quality=100, method=6)
+    return {"src": "./assets/heart.webp", "w": im.width, "h": im.height}
+
+
+def heart_lose():
+    """One-shot 'heart lost' animation as a sprite sheet.
+
+    Every frame is cropped to the union of the content boxes. The heart in frame 0
+    is the same shape as heart.png, so its box (heartX/Y/W/H, in cell px) tells the
+    game where to place the sheet so it lines up exactly with the HUD heart.
+    Trailing fully transparent frames are dropped; "duration" keeps the original length.
+    """
+    src = frames("heart-lose.gif")
+    src_ms = src[0].info.get("duration", 40) or 40
+    boxes = [alpha_bbox(f, 4) for f in src]
+    last = max(i for i, b in enumerate(boxes) if b)
+    box = union(boxes[: last + 1])
+    hb = alpha_bbox(src[0], 8)
+    s = HEART_SIZE / max(hb[2] - hb[0], hb[3] - hb[1])
+    ow, oh = round((box[2] - box[0]) * s), round((box[3] - box[1]) * s)
+    cells = [f.crop(box).resize((ow, oh), Image.LANCZOS) for f in src[: last + 1]]
+    meta = save_sheet(cells, "heart-lose.webp", cols=7, quality=80)
+    meta.update({
+        "fps": round(1000 / src_ms, 2),
+        "duration": round(len(src) * src_ms / 1000, 3),
+        "heartX": round((hb[0] - box[0]) * s, 2),
+        "heartY": round((hb[1] - box[1]) * s, 2),
+        "heartW": round((hb[2] - hb[0]) * s, 2),
+        "heartH": round((hb[3] - hb[1]) * s, 2),
+    })
+    return meta
+
+
+def background():
+    src = os.path.join(SRC, "bg-nohearts.gif")
+    Image.open(src).convert("RGB").save(os.path.join(OUT, "bg.webp"), "WEBP", quality=80, method=6)
+    if not shutil.which("ffmpeg"):
+        sys.exit("ffmpeg is required for the animated background (e.g. brew install ffmpeg)")
+    # H.264 handles the sparse ambient motion far better than animated WebP
+    # (~0.5 MB vs ~2.5 MB for the same 10 s loop at 960x540).
+    subprocess.run([
+        "ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", src,
+        "-vf", "fps=100/7,scale=960:540:flags=lanczos,hqdn3d=1.5:1.5:3:3,format=yuv420p",
+        "-c:v", "libx264", "-preset", "veryslow", "-crf", "28", "-g", "300",
+        "-an", "-movflags", "+faststart", os.path.join(OUT, "bg.mp4"),
+    ], check=True)
+    return {"poster": "./assets/bg.webp", "video": "./assets/bg.mp4", "w": 1024, "h": 576}
+
+
+def human(n):
+    return f"{n / 1024:,.0f} KB" if n < 1024 * 1024 else f"{n / 1048576:,.2f} MB"
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    manifest = {"background": background()}
+    manifest["idle"], manifest["attack"] = character_sheets()
+    manifest["star"] = star_sheet()
+    manifest["heart"] = hearts()
+    manifest["heartLose"] = heart_lose()
+    with open(MANIFEST, "w") as f:
+        f.write("// Generated by scripts/optimize-assets. Do not edit by hand.\n")
+        f.write("export default " + json.dumps(manifest, indent=2) + ";\n")
+
+    pairs = [("bg-nohearts.gif", ["bg.mp4", "bg.webp"]), ("char2.gif", ["idle.webp"]),
+             ("char1.gif", ["attack.webp"]), ("star.gif", ["star.webp"]),
+             ("heart.png", ["heart.webp"]),
+             ("heart-lose.gif", ["heart-lose.webp"])]
+    print(f"{'source':18} {'original':>10}  ->  optimized")
+    for src, outs in pairs:
+        o = os.path.getsize(os.path.join(SRC, src))
+        n = sum(os.path.getsize(os.path.join(OUT, x)) for x in outs)
+        print(f"{src:18} {human(o):>10}  ->  {human(n):>8}  ({', '.join(outs)})")
+
+
+if __name__ == "__main__":
+    main()
