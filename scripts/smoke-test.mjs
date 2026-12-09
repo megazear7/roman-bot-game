@@ -23,7 +23,7 @@ try {
 
   const cdp = await context.newCDPSession(page);
   const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
-  const game = (fn) => page.evaluate(fn);
+  const game = (fn, arg) => page.evaluate(fn, arg);
   const joy = await game(() => ({ x: romanBot.input.joy.cx, y: romanBot.input.joy.cy }));
   // Count saturated-red pixels in each of the 3 HUD heart slots (same layout maths as render.js).
   const heartPixels = () => game(() => {
@@ -39,10 +39,16 @@ try {
       return n;
     });
   });
+  const bgVisible = (i) => game((i) => {
+    const v = document.getElementById(`bg${i}`);
+    return v && v.style.visibility !== 'hidden';
+  }, i);
 
   await page.touchscreen.tap(450, 200);
   await sleep(300);
   check('start screen -> playing', (await game(() => romanBot.game.state)) === 'playing');
+  check('starts on screen 1', (await game(() => romanBot.game.screenIndex)) === 0);
+  check('screen 1 background visible, screen 2 hidden', (await bgVisible(0)) && !(await bgVisible(1)));
   // Remove enemies so the movement checks are deterministic.
   await game(() => { romanBot.game.enemies.forEach((e) => { e.alive = false; }); romanBot.game.spawnTimer = 1e9; });
 
@@ -109,8 +115,60 @@ try {
   const st = await game(() => ({ n: romanBot.game.starCount, score: romanBot.game.score }));
   check('star pickup', st.n === before.n + 1 && st.score === before.score + 25, `${JSON.stringify(before)} -> ${JSON.stringify(st)}`);
 
+  // --- Slide transition: walk to screen 1's highest step, hold right at the edge.
+  await game(() => {
+    Object.assign(romanBot.game.player, { x: 900, y: 245, vy: 0, onGround: true });
+    romanBot.game.edgeT = 0;
+  });
+  await touch('touchStart', [{ x: joy.x, y: joy.y, id: 1 }]);
+  await touch('touchMove', [{ x: joy.x + 44, y: joy.y, id: 1 }]);
+  // The hold timer should build up while at the edge, then the slide starts.
+  await page.waitForFunction(() => romanBot.game.screenIndex === 1, null, { timeout: 4000 });
+  check('holding right at the edge transitions to screen 2', true);
+  // Mid-slide: input locked, player invulnerable.
+  const mid = await game(() => ({ slide: !!romanBot.game.slide, inv: romanBot.game.player.invuln }));
+  check('slide locks input / player invulnerable', mid.slide && mid.inv > 0.5, JSON.stringify(mid));
+  await page.screenshot({ path: 'test-results/slide-mid.png' });
+  await page.waitForFunction(() => !romanBot.game.slide, null, { timeout: 3000 });
+  await touch('touchEnd', []);
+  await sleep(200);
+  const s2 = await game(() => ({
+    idx: romanBot.game.screenIndex,
+    x: romanBot.game.player.x, y: romanBot.game.player.y,
+    stars: romanBot.game.stars.length,
+    bg0: document.getElementById('bg0').style.visibility !== 'hidden',
+    bg1: document.getElementById('bg1').style.visibility !== 'hidden',
+  }));
+  check('after slide: on screen 2, player on left ledge', s2.idx === 1 && Math.abs(s2.x - 70) < 25 && s2.y === 243, JSON.stringify(s2));
+  check('after slide: screen 2 background visible, screen 1 hidden', s2.bg1 && !s2.bg0);
+  const screen2StarCount = await game(() => romanBot.screens[1].stars.length);
+  check('screen 2 has its own star set', s2.stars === screen2StarCount, `stars=${s2.stars}/${screen2StarCount}`);
+
+  // Screen 2's gap: falling in costs a heart and respawns on screen 2's left ledge.
+  const livesBefore = await game(() => romanBot.game.lives);
+  await game(() => { Object.assign(romanBot.game.player, { x: 417, y: 100, vy: 0 }); });
+  await page.waitForFunction((lb) => romanBot.game.lives === lb - 1, livesBefore, { timeout: 4000 });
+  const p2 = await game(() => ({ x: romanBot.game.player.x, y: romanBot.game.player.y, inv: romanBot.game.player.invuln }));
+  check('screen 2 gap fall costs a heart, respawns on left ledge',
+    Math.abs(p2.x - 90) < 5 && p2.y === 243 && p2.inv > 1, JSON.stringify(p2));
+
+  // Screen 2's left edge is a wall (no going back to screen 1).
+  await game(() => { Object.assign(romanBot.game.player, { x: 10, y: 243, vx: -270, vy: 0 }); });
+  await sleep(400);
+  const leftBlock = await game(() => romanBot.game.player.x);
+  check('screen 2 left edge blocks', leftBlock >= 29, `x=${leftBlock.toFixed(0)}`);
+
+  // Screen 2's right edge does not transition (no screen 3 yet).
+  await game(() => { Object.assign(romanBot.game.player, { x: 994, y: 243, vx: 0, vy: 0, onGround: true }); romanBot.game.edgeT = 0; });
+  await touch('touchStart', [{ x: joy.x, y: joy.y, id: 1 }]);
+  await touch('touchMove', [{ x: joy.x + 44, y: joy.y, id: 1 }]);
+  await sleep(1200);
+  await touch('touchEnd', []);
+  const noSlide = await game(() => ({ idx: romanBot.game.screenIndex, slide: !!romanBot.game.slide }));
+  check('screen 2 right edge does not transition', noSlide.idx === 1 && !noSlide.slide, JSON.stringify(noSlide));
+
   // Game over and restart.
-  await game(() => { romanBot.game.lives = 1; romanBot.game.player.x = 520; romanBot.game.player.y = 440; });
+  await game(() => { romanBot.game.lives = 1; romanBot.game.player.x = 417; romanBot.game.player.y = 100; });
   await page.waitForSelector('#gameover', { state: 'visible', timeout: 4000 });
   await page.screenshot({ path: 'test-results/gameover.png' });
   const lastFx = await game(() => romanBot.game.heartFx[0]);
@@ -119,6 +177,8 @@ try {
   await page.touchscreen.tap(450, 200);
   await sleep(200);
   check('restart', (await game(() => romanBot.game.lives + romanBot.game.state)) === '3playing');
+  const restart = await game(() => ({ idx: romanBot.game.screenIndex, x: romanBot.game.player.x, y: romanBot.game.player.y }));
+  check('restart returns to screen 1', restart.idx === 0 && Math.abs(restart.x - 90) < 5 && restart.y === 420, JSON.stringify(restart));
   const restored = await heartPixels();
   check('restart restores three full hearts', restored.every((n) => n > full * 0.8), `red px=${restored}`);
 

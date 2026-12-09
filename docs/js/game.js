@@ -1,5 +1,5 @@
 import M from './asset-manifest.js';
-import { W, H, SOLIDS, SPAWN, STAR_SPOTS, moveBody } from './world.js';
+import { W, H, SCREENS, moveBody } from './world.js';
 import { sfx } from './audio.js';
 
 export const PLAYER_H = 105; // on-screen body height (helmet top to bottom) in world px
@@ -21,6 +21,13 @@ const STAR_RESPAWN = [15, 20];
 const ENEMY_W = 46;
 const ENEMY_H = 34;
 const BEST_KEY = 'romanBot.best';
+// Slide transition between screens: hold right at the right edge for EDGE_HOLD s,
+// then slide for SLIDE_DUR s (eased). Input is locked, enemy AI frozen, player
+// invulnerable for the whole slide.
+export const EDGE_HOLD = 0.5;
+export const EDGE_DIST = 20; // px from the right bound that count as "at the edge"
+export const SLIDE_DUR = 1.0;
+export const easeSlide = (q) => q * q * (3 - 2 * q); // smoothstep
 
 const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -34,18 +41,25 @@ export function createGame() {
     lives: 3,
     heartFx: [9, 9, 9], // seconds since each heart slot was lost (drives the one-shot heart-lose animation)
     toast: { text: '', t: 9 },
+    screenIndex: 0,
+    screen: SCREENS[0],
+    slide: null, // { t, dur } while a slide transition is running
+    edgeT: 0, // seconds the player has held right at the right edge (reset by moving/jumping/releasing)
     player: {
-      x: SPAWN.x, y: SPAWN.y, w: 60, h: 95, vx: 0, vy: 0, onGround: true, dir: 1,
+      x: SCREENS[0].spawn.x, y: SCREENS[0].spawn.y, w: 60, h: 95, vx: 0, vy: 0, onGround: true, dir: 1,
       invuln: 0, stun: 0, coyote: 0, attackT: 9, cooldown: 0, attackBuffer: 0, dead: false, deadT: 0,
     },
-    enemies: Array.from({ length: 4 }, () => ({ alive: false, x: 0, y: 0, min: 0, max: 0, dir: 1, speed: 50, t: 0, spawnT: 0 })),
+    enemies: [],
     spawnTimer: -1,
-    stars: STAR_SPOTS.map((s, i) => ({ x: s.x, y: s.y, alive: true, timer: 0, phase: (i * 0.37) % 1 })),
+    stars: [],
     starsClearTimer: -1,
     particles: Array.from({ length: 160 }, () => ({ life: 0, max: 1, x: 0, y: 0, vx: 0, vy: 0, size: 3, color: '#fff' })),
     texts: Array.from({ length: 10 }, () => ({ life: 0, x: 0, y: 0, text: '', color: '#fff' })),
     onGameOver: null,
+    onSlideStart: null,
+    onSlideEnd: null,
   };
+  g.enemies = Array.from({ length: 8 }, () => ({ alive: false, x: 0, y: 0, min: 0, max: 0, dir: 1, speed: 50, t: 0, spawnT: 0 }));
   return g;
 }
 
@@ -56,11 +70,31 @@ export function startGame(g) {
   g.lives = 3;
   g.heartFx.fill(9);
   g.toast.t = 9;
+  enterScreen(g, 0, false);
   respawnPlayer(g, 0.8);
+  resetScreenEntities(g);
+}
+
+// Make `index` the current screen. `slide` marks a transition (main.js animates
+// the backgrounds); a fresh game / restart enters screen 0 without one.
+function enterScreen(g, index, slide) {
+  g.screenIndex = index;
+  g.screen = SCREENS[index];
+  g.edgeT = 0;
+  if (slide) {
+    g.slide = { t: 0, dur: SLIDE_DUR };
+    if (g.onSlideStart) g.onSlideStart(g);
+  } else {
+    g.slide = null;
+  }
+}
+
+function resetScreenEntities(g) {
+  const sc = g.screen;
   for (const e of g.enemies) e.alive = false;
   for (let i = 0; i < 3; i++) spawnEnemy(g);
   g.spawnTimer = -1;
-  for (const s of g.stars) { s.alive = true; s.timer = 0; }
+  g.stars = sc.stars.map((s, i) => ({ x: s.x, y: s.y, alive: true, timer: 0, phase: (i * 0.37) % 1 }));
   g.starsClearTimer = -1;
   for (const p of g.particles) p.life = 0;
   for (const t of g.texts) t.life = 0;
@@ -68,18 +102,21 @@ export function startGame(g) {
 
 function respawnPlayer(g, invuln) {
   const p = g.player;
-  p.x = SPAWN.x; p.y = SPAWN.y; p.vx = 0; p.vy = 0; p.dir = 1; p.onGround = true;
+  p.x = g.screen.spawn.x; p.y = g.screen.spawn.y; p.vx = 0; p.vy = 0; p.dir = 1; p.onGround = true;
   p.invuln = invuln; p.stun = 0; p.attackT = 9; p.cooldown = 0; p.attackBuffer = 0;
   p.dead = false; p.deadT = 0;
 }
 
+// Slimes patrol only within their own lane (the x-range of the solid they spawn
+// on) and turn at lane edges. Lanes come from the current screen's definition.
 function spawnEnemy(g) {
+  const lanes = g.screen.enemies.lanes;
   const e = g.enemies.find((en) => !en.alive);
   if (!e) return;
   const p = g.player;
   let lane, x;
   for (let tries = 0; tries < 30; tries++) {
-    lane = SOLIDS[Math.floor(Math.random() * SOLIDS.length)];
+    lane = g.screen.solids[lanes[Math.floor(Math.random() * lanes.length)]];
     x = rand(lane.x0 + ENEMY_W / 2, lane.x1 - ENEMY_W / 2);
     // Narrow ledges hold one slime, wide ones two; never spawn on top of the player.
     const crowd = g.enemies.filter((en) => en.alive && en.y === lane.top).length;
@@ -125,6 +162,7 @@ function loseHeart(g) {
 
 function hurtPlayer(g, fromX) {
   const p = g.player;
+  if (g.slide) return; // invulnerable mid-slide
   loseHeart(g);
   if (g.lives <= 0) {
     p.dead = true;
@@ -141,6 +179,7 @@ function hurtPlayer(g, fromX) {
 
 function gameOver(g) {
   g.state = 'over';
+  g.slide = null;
   if (g.score > g.best) {
     g.best = g.score;
     try { localStorage.setItem(BEST_KEY, String(g.best)); } catch { /* storage unavailable */ }
@@ -149,10 +188,85 @@ function gameOver(g) {
   if (g.onGameOver) g.onGameOver(g);
 }
 
+// True while the player stands near the right edge of a screen that has a next
+// screen, holding right. The hold timer resets whenever they release right,
+// leave the edge zone, jump or get hurt.
+function updateEdgeHold(g, dt, input) {
+  if (g.slide || g.state !== 'playing') return;
+  const p = g.player;
+  const hasNext = g.screenIndex < SCREENS.length - 1;
+  // moveBody clamps x to W - p.w/2, so "at the edge" is measured from there.
+  const atEdge = p.x >= W - p.w / 2 - EDGE_DIST && p.onGround;
+  if (!hasNext || !atEdge || input.moveX < 0.5 || !p.onGround || p.stun > 0 || p.invuln > 0) {
+    g.edgeT = 0;
+    return;
+  }
+  g.edgeT += dt;
+  if (g.edgeT >= EDGE_HOLD) {
+    g.edgeT = 0;
+    startSlide(g);
+  }
+}
+
+// Strip model: old screen [0..W] then new screen [W..2W]; the strip slides left
+// by shift = ease(q)*W. The player walks RIGHT relative to the strip from the
+// old screen's right edge (strip x W-30) to x=70 on the new screen, so in the
+// new screen's own coordinates they travel from -30 to 70.
+function startSlide(g) {
+  const next = g.screenIndex + 1;
+  if (next >= SCREENS.length) return;
+  sfx.slide();
+  // Snapshot the outgoing screen's objects so they can slide out to the left.
+  g.slideOut = {
+    stars: g.stars.map((s) => ({ ...s })),
+    enemies: g.enemies.filter((e) => e.alive).map((e) => ({ ...e })),
+  };
+  enterScreen(g, next, true);
+  resetScreenEntities(g);
+  const p = g.player;
+  // The player rides the strip: keep them visually on screen, auto-walking right,
+  // ending around x=70 on the new screen's left ledge.
+  p.invuln = Math.max(p.invuln, SLIDE_DUR + 0.3);
+  p.stun = 0;
+  p.vx = 0;
+  p.vy = 0;
+  p.x = W - p.w / 2; // standing at the old screen's right edge (moveBody's clamp)
+  p.y = g.screen.spawn.y;
+  p.onGround = true;
+  p.dir = 1;
+}
+
+function updateSlide(g, dt) {
+  const s = g.slide;
+  s.t += dt;
+  const p = g.player;
+  const q = Math.min(1, s.t / s.dur);
+  // Auto-walk right a short distance during the slide, ending at x=70 on the
+  // new screen (eased so it settles). In strip space the player travels from
+  // the old screen's right edge (x = W - w/2) to x = 70 on the new screen;
+  // the renderer slides the strip under them, so on screen they move from
+  // W - w/2 - shift to 70 + W - shift... they end at 70 once shift = W.
+  const startX = W - p.w / 2, target = 70;
+  const e = easeSlide(q); // smoothstep
+  p.x = startX + (target - startX) * e;
+  p.y = g.screen.spawn.y;
+  p.onGround = true;
+  p.vy = 0;
+  p.dir = 1;
+  if (q >= 1) {
+    g.slide = null;
+    g.slideOut = null;
+    p.invuln = Math.max(p.invuln, 0.5);
+    if (g.onSlideEnd) g.onSlideEnd(g);
+  }
+}
+
 export function update(g, dt, input) {
   g.time += dt;
   updateEffects(g, dt);
   if (g.state !== 'playing') { input.attack = false; return; }
+
+  if (g.slide) { updateSlide(g, dt); return; } // input locked, AI frozen mid-slide
 
   const p = g.player;
   if (p.dead) {
@@ -176,6 +290,7 @@ export function update(g, dt, input) {
     p.vy = -JUMP_V;
     p.onGround = false;
     p.coyote = 0;
+    g.edgeT = 0;
     sfx.jump();
   }
 
@@ -191,7 +306,8 @@ export function update(g, dt, input) {
     sfx.slash();
   }
 
-  moveBody(p, dt);
+  moveBody(p, dt, g.screen);
+  updateEdgeHold(g, dt, input);
 
   // --- fell into the gap
   if (p.y > H + 110) {
