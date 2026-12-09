@@ -62,6 +62,35 @@ Notes:
   WebP handles poorly (~2–2.5 MB), so it is a muted, looping H.264 video under the canvas.
   If the video can't play, the static WebP poster is shown instead.
 
+### Screen 2 background
+
+The second game screen reuses the screen-1 loop's palette as a horizontal continuation.
+`scripts/build_bg2.py` builds `docs/assets/bg2.mp4` (616 KB) and `docs/assets/bg2.webp`
+(65 KB poster) from `source-assets/bg2-raw.png`, a still outpainting of screen 1:
+
+```sh
+.venv/bin/python scripts/build_bg2.py
+```
+
+Method: raw is resized to 1024x576, cropped at raw column 200 (its columns 0–199
+duplicate screen 1's right edge, so 200 is the first *new* column), warped
+piecewise-linearly to fill 1024 columns using `RAW_ANCHORS`
+`[(200,0),(445,330),(575,450),(1024,1024)]`, then resized to the 960x540 working size.
+Nothing is mirrored or reflected. Tone matching applies a per-channel gain/offset
+(measured gain ≈ [1.15, 1.24, 1.25], clipped to 0.85–1.25) so the left edge strip
+matches screen 1's right strip. Per frame, a gaussian-smoothed offset makes screen 2's
+first columns equal screen 1's last two columns (the animated edge continues across the
+join), fading out by x=80; a damped 0.7x ambient residual of screen 1's per-pixel
+temporal deviation (edge-masked, fading in over x=0–120) keeps the body subtly alive.
+Encoding mirrors `bg.mp4`: fps=100/7 (the GIF's 100x70ms + 50x60ms timing),
+scale 960x540 lanczos, hqdn3d, libx264 veryslow at -crf 24 (raised from 20 to stay
+under 650 KB).
+
+Measured seam quality (10 frames across the loop): mean |screen1 last column − screen2
+first column| = **9.06**, vs the typical mean adjacent-column difference *inside*
+screen 1 of **9.27** — i.e. the join is no larger than ordinary content variation.
+The stone-ledge top edge (y≈224–227) continues across the join with no vertical line.
+
 ## Smoke test (optional)
 
 ```sh
