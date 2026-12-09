@@ -1,5 +1,5 @@
 import M from './asset-manifest.js';
-import { W, H, PLAYER_H, ATTACK } from './game.js';
+import { W, H, PLAYER_H, ATTACK, easeSlide } from './game.js';
 
 const STAR_SIZE = 50; // world px
 const TAU = Math.PI * 2;
@@ -16,35 +16,43 @@ export function render(ctx, g, img, view, input) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
 
-  // ---- world space (1024x576), clipped to the background rect
+  // ---- world space (1024x576 per screen), clipped to the background rect
   const s = dpr * scale;
   ctx.setTransform(s, 0, 0, s, dpr * ox, dpr * oy);
   ctx.save();
   ctx.beginPath();
   ctx.rect(0, 0, W, H);
   ctx.clip();
-  drawStars(ctx, g, img.star);
-  for (const e of g.enemies) if (e.alive) drawSlime(ctx, e);
-  drawPlayer(ctx, g, img);
-  drawParticles(ctx, g);
+  if (g.slide) {
+    // Mid-slide: the old screen's objects slide out to the left while the new
+    // screen's slide in from the right, as one continuous strip. The strip
+    // offset (in world px) is ease(q) * W; the player rides it (see game.js).
+    const q = easeSlide(Math.min(1, g.slide.t / g.slide.dur));
+    const shift = q * W;
+    ctx.save();
+    ctx.translate(-shift, 0);
+    drawStars(ctx, g, img.star, g.slideOut && g.slideOut.stars);
+    for (const e of (g.slideOut && g.slideOut.enemies) || []) drawSlime(ctx, e);
+    ctx.restore();
+    ctx.save();
+    ctx.translate(W - shift, 0);
+    drawStars(ctx, g, img.star, g.stars);
+    for (const e of g.enemies) if (e.alive) drawSlime(ctx, e);
+    drawPlayer(ctx, g, img);
+    drawParticles(ctx, g);
+    ctx.restore();
+  } else {
+    drawStars(ctx, g, img.star, g.stars);
+    for (const e of g.enemies) if (e.alive) drawSlime(ctx, e);
+    drawPlayer(ctx, g, img);
+    drawParticles(ctx, g);
+  }
   ctx.restore();
 
   // ---- screen space (CSS px)
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   drawHud(ctx, g, img, view);
   if (g.state === 'playing') drawJoystick(ctx, input.joy);
-}
-
-function drawStars(ctx, g, sheet) {
-  const m = M.star;
-  const dw = STAR_SIZE, dh = STAR_SIZE * m.h / m.w;
-  for (const st of g.stars) {
-    if (!st.alive) continue;
-    const f = Math.floor(g.time * m.fps + st.phase * m.count) % m.count;
-    frameXY(m, f);
-    const bob = Math.sin(g.time * 2.6 + st.phase * TAU) * 4;
-    ctx.drawImage(sheet, fr.x, fr.y, m.w, m.h, st.x - dw / 2, st.y - dh / 2 + bob, dw, dh);
-  }
 }
 
 function drawSlime(ctx, e) {
@@ -89,6 +97,18 @@ function drawSlime(ctx, e) {
   ctx.moveTo(ex + w * 0.3, ey - 9);
   ctx.lineTo(ex + w * 0.06, ey - 5);
   ctx.stroke();
+}
+
+function drawStars(ctx, g, sheet, stars) {
+  const m = M.star;
+  const dw = STAR_SIZE, dh = STAR_SIZE * m.h / m.w;
+  for (const st of stars) {
+    if (!st.alive) continue;
+    const f = Math.floor(g.time * m.fps + st.phase * m.count) % m.count;
+    frameXY(m, f);
+    const bob = Math.sin(g.time * 2.6 + st.phase * TAU) * 4;
+    ctx.drawImage(sheet, fr.x, fr.y, m.w, m.h, st.x - dw / 2, st.y - dh / 2 + bob, dw, dh);
+  }
 }
 
 function drawPlayer(ctx, g, img) {
