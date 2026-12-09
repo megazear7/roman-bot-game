@@ -1,3 +1,6 @@
 source-assets/
 node_modules/
 .DS_Store
+.venv/
+test-results/
+playwright-report/

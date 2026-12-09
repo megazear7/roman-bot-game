@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Regenerate docs/assets/* (and docs/js/asset-manifest.js) from source-assets/.
+# Requires python3 and ffmpeg. Pillow is installed into a local .venv.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+VENV="$ROOT/.venv"
+if [ ! -x "$VENV/bin/python" ]; then
+  python3 -m venv "$VENV"
+fi
+"$VENV/bin/pip" install --quiet --disable-pip-version-check "Pillow>=10"
+exec "$VENV/bin/python" "$ROOT/scripts/optimize_assets.py" "$@"

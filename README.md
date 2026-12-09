@@ -1,3 +1,75 @@
-# roman-bot-game
+# Roman Bot
 
-A small touch browser game starring a Roman-helmet orange bot. (Work in progress.)
+A small, mobile-first 2D platformer starring a round orange bot in a Roman helmet.
+Run along sunny Roman ruins, jump up the stone staircase, slash angry purple slimes
+with your gladius and collect shimmering laurel stars. Don't fall into the valley!
+
+Plays in the browser (static HTML + canvas + vanilla JS modules, no build step, no
+dependencies). Designed for landscape phones (e.g. Galaxy S24 in Chrome), touch only,
+but also playable with keyboard/mouse on desktop.
+
+## How to play
+
+| Action | Touch | Keyboard / mouse |
+| --- | --- | --- |
+| Move | Drag the joystick (bottom-left) left/right | `A`/`D` or `←`/`→` |
+| Jump | Pull the joystick up | `W`, `↑` or `Space` |
+| Sword attack | Tap anywhere else (works with a second finger while moving) | `J` or left click |
+
+- **Stars**: +25 points each. Collected stars come back after ~15–20 s; collect all of
+  them for a "Stars cleared!" bonus refill. The star counter sits next to the hearts.
+- **Slimes**: one sword hit pops a slime for +10 points. Touching one costs a heart.
+- **Lives**: 3 hearts. Falling into the gap or touching a slime costs a heart; you respawn
+  with a moment of invulnerability. Your best score is saved in `localStorage`.
+
+## Run locally
+
+```sh
+python3 -m http.server -d docs 8000
+# open http://localhost:8000/
+```
+
+(Any static file server works. ES modules need http://, not file://.)
+
+## Assets
+
+The original art lives in `source-assets/` (gitignored, not committed). It is far too
+large for a phone, so `scripts/optimize-assets` produces small versions in `docs/assets/`
+plus `docs/js/asset-manifest.js` (sprite-sheet metadata):
+
+```sh
+./scripts/optimize-assets   # needs python3 and ffmpeg; installs Pillow into ./.venv
+```
+
+| Source | Original | Optimized output |
+| --- | --- | --- |
+| `bg-nohearts.gif` (background, no baked-in hearts) | 5.25 MB | `bg.mp4` 526 KB (960x540 H.264 ambient loop) + `bg.webp` 126 KB (poster / fallback) |
+| `char2.gif` (idle loop) | 11.45 MB | `idle.webp` 217 KB (25 frames, 20 fps sprite sheet) |
+| `char1.gif` (sword swing) | 6.92 MB | `attack.webp` 115 KB (14 frames sprite sheet) |
+| `star.gif` (collectible star) | 8.77 MB | `star.webp` 129 KB (66 frames, 15 fps, 88 px sprite sheet) |
+| `heart.png` (lives HUD) | 936 KB | `heart.webp` + `heart-empty.webp` 4 KB |
+
+Total `docs/` (HTML + CSS + JS + assets) is about 1.1 MB.
+
+Notes:
+- Both character animations are cropped and normalised to the same body size and
+  ground-contact point (the GIFs are framed at different scales).
+- The background's ambient motion is spread thinly over the whole image, which animated
+  WebP handles poorly (~2–2.5 MB), so it is a muted, looping H.264 video under the canvas.
+  If the video can't play, the static WebP poster is shown instead.
+
+## Smoke test (optional)
+
+```sh
+npm i --no-save playwright && npx playwright install chromium
+node scripts/smoke-test.mjs
+```
+
+It serves `docs/` locally, emulates a 915x412 touch phone and checks start, joystick move,
+jump, multi-touch attack, falling into the gap, star pickup, game over/restart and the
+portrait overlay. Screenshots go to `test-results/` (gitignored).
+
+## Hosting
+
+Served by GitHub Pages from the `main` branch, `/docs` folder. All asset paths are
+relative, so it works under `/roman-bot-game/`.

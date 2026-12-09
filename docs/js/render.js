@@ -1,0 +1,234 @@
+import M from './asset-manifest.js';
+import { W, H, PLAYER_H, ATTACK } from './game.js';
+
+const STAR_SIZE = 50; // world px
+const TAU = Math.PI * 2;
+
+const fr = { x: 0, y: 0 }; // reused to avoid per-frame allocations
+function frameXY(meta, i) {
+  fr.x = (i % meta.cols) * meta.cellW + meta.pad;
+  fr.y = Math.floor(i / meta.cols) * meta.cellH + meta.pad;
+  return fr;
+}
+
+export function render(ctx, g, img, view, input) {
+  const { dpr, scale, ox, oy } = view;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+
+  // ---- world space (1024x576), clipped to the background rect
+  const s = dpr * scale;
+  ctx.setTransform(s, 0, 0, s, dpr * ox, dpr * oy);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, W, H);
+  ctx.clip();
+  drawStars(ctx, g, img.star);
+  for (const e of g.enemies) if (e.alive) drawSlime(ctx, e);
+  drawPlayer(ctx, g, img);
+  drawParticles(ctx, g);
+  ctx.restore();
+
+  // ---- screen space (CSS px)
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawHud(ctx, g, img, view);
+  if (g.state === 'playing') drawJoystick(ctx, input.joy);
+}
+
+function drawStars(ctx, g, sheet) {
+  const m = M.star;
+  const dw = STAR_SIZE, dh = STAR_SIZE * m.h / m.w;
+  for (const st of g.stars) {
+    if (!st.alive) continue;
+    const f = Math.floor(g.time * m.fps + st.phase * m.count) % m.count;
+    frameXY(m, f);
+    const bob = Math.sin(g.time * 2.6 + st.phase * TAU) * 4;
+    ctx.drawImage(sheet, fr.x, fr.y, m.w, m.h, st.x - dw / 2, st.y - dh / 2 + bob, dw, dh);
+  }
+}
+
+function drawSlime(ctx, e) {
+  const sq = 1 + Math.sin(e.t * 7) * 0.08;
+  const grow = Math.min(1, e.spawnT / 0.35);
+  const w = 46 / sq * grow, h = 34 * sq * grow;
+  const x = e.x, y = e.y;
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.beginPath();
+  ctx.ellipse(x, y, w * 0.55, 4, 0, 0, TAU);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(x - w / 2, y);
+  ctx.bezierCurveTo(x - w / 2, y - h * 1.3, x + w / 2, y - h * 1.3, x + w / 2, y);
+  ctx.closePath();
+  ctx.fillStyle = '#7d3bc4';
+  ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = '#3d1466';
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  ctx.beginPath();
+  ctx.ellipse(x - w * 0.18, y - h * 0.72, w * 0.12, h * 0.1, -0.5, 0, TAU);
+  ctx.fill();
+  // angry eyes looking where it walks
+  const ex = x + e.dir * w * 0.08, ey = y - h * 0.5;
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.ellipse(ex - w * 0.17, ey, 5, 6, 0, 0, TAU);
+  ctx.ellipse(ex + w * 0.17, ey, 5, 6, 0, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = '#1a0628';
+  ctx.beginPath();
+  ctx.arc(ex - w * 0.17 + e.dir * 1.5, ey + 1.5, 2.6, 0, TAU);
+  ctx.arc(ex + w * 0.17 + e.dir * 1.5, ey + 1.5, 2.6, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = '#1a0628';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(ex - w * 0.3, ey - 9);
+  ctx.lineTo(ex - w * 0.06, ey - 5);
+  ctx.moveTo(ex + w * 0.3, ey - 9);
+  ctx.lineTo(ex + w * 0.06, ey - 5);
+  ctx.stroke();
+}
+
+function drawPlayer(ctx, g, img) {
+  const p = g.player;
+  if (p.dead) return;
+  if (p.invuln > 0 && Math.floor(p.invuln * 12) % 2 === 1) return;
+  const attacking = p.attackT < ATTACK.dur;
+  const m = attacking ? M.attack : M.idle;
+  const f = attacking
+    ? Math.min(m.count - 1, Math.floor(p.attackT * m.fps))
+    : Math.floor(g.time * m.fps) % m.count;
+  frameXY(m, f);
+  const k = PLAYER_H / m.bodyH;
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.scale(p.dir, 1);
+  ctx.rotate(Math.min(1, Math.abs(p.vx) / 270) * 0.07);
+  ctx.drawImage(attacking ? img.attack : img.idle, fr.x, fr.y, m.w, m.h, -m.anchorX * k, -m.anchorY * k, m.w * k, m.h * k);
+  ctx.restore();
+  if (attacking) drawSlash(ctx, p);
+}
+
+function drawSlash(ctx, p) {
+  const t0 = ATTACK.hitFrom - 0.02, t1 = ATTACK.hitTo + 0.05;
+  if (p.attackT < t0 || p.attackT > t1) return;
+  const q = (p.attackT - t0) / (t1 - t0);
+  const head = -1.9 + Math.min(1, q * 1.5) * 2.9; // sweeps from overhead to low front
+  const tail = Math.max(-1.9, head - 1.6);
+  ctx.save();
+  ctx.translate(p.x + p.dir * 10, p.y - 52);
+  ctx.scale(p.dir, 1);
+  ctx.globalAlpha = 1 - q * q;
+  ctx.beginPath();
+  ctx.arc(0, 0, 84, tail, head);
+  ctx.arc(0, 0, 62, head, tail, true);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(255,250,220,0.85)';
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(255,200,80,0.9)';
+  ctx.beginPath();
+  ctx.arc(0, 0, 86, tail, head);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawParticles(ctx, g) {
+  for (const pt of g.particles) {
+    if (pt.life <= 0) continue;
+    ctx.globalAlpha = Math.max(0, pt.life / pt.max);
+    ctx.fillStyle = pt.color;
+    ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
+  }
+  ctx.globalAlpha = 1;
+  ctx.font = 'bold 22px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = 'rgba(40,20,0,0.8)';
+  for (const t of g.texts) {
+    if (t.life <= 0) continue;
+    ctx.globalAlpha = Math.min(1, t.life * 2);
+    ctx.strokeText(t.text, t.x, t.y);
+    ctx.fillStyle = t.color;
+    ctx.fillText(t.text, t.x, t.y);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function outlinedText(ctx, text, x, y, fill) {
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = 'rgba(30,15,5,0.85)';
+  ctx.strokeText(text, x, y);
+  ctx.fillStyle = fill;
+  ctx.fillText(text, x, y);
+}
+
+function drawHud(ctx, g, img, view) {
+  const { scale, ox, oy } = view;
+  // Hearts sit where the old baked-in ones were (x ~15-105, y ~12-40 in world space).
+  const hs = Math.max(32, Math.min(44, 30 * scale));
+  const hh = hs * M.heart.h / M.heart.w;
+  const x0 = ox + Math.max(8, 15 * scale);
+  const y0 = oy + Math.max(8, 12 * scale);
+  for (let i = 0; i < 3; i++) {
+    const x = x0 + i * (hs + 5), y = y0;
+    const fx = g.heartFx[i];
+    if (i < g.lives || g.state === 'title') {
+      ctx.drawImage(img.heart, x, y, hs, hh);
+    } else {
+      ctx.drawImage(img.heartEmpty, x, y, hs, hh);
+      if (fx < 0.6) { // pop + shake as the heart drains
+        const q = fx / 0.6;
+        const sc = 1 + 0.45 * Math.sin(q * Math.PI);
+        const shake = Math.sin(fx * 70) * 5 * (1 - q);
+        ctx.globalAlpha = 1 - q;
+        ctx.drawImage(img.heart, x + hs / 2 - hs * sc / 2 + shake, y + hh / 2 - hh * sc / 2, hs * sc, hh * sc);
+        ctx.globalAlpha = 1;
+      }
+    }
+  }
+  // Stars collected this run, next to the hearts.
+  const m = M.star;
+  const ss = hs * 0.95;
+  const sxp = x0 + 3 * (hs + 5) + 8;
+  frameXY(m, Math.floor(g.time * m.fps) % m.count);
+  ctx.drawImage(img.star, fr.x, fr.y, m.w, m.h, sxp, y0 + hh / 2 - ss / 2, ss, ss * m.h / m.w);
+  ctx.font = `bold ${Math.round(hs * 0.62)}px system-ui, sans-serif`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  outlinedText(ctx, String(g.starCount), sxp + ss + 5, y0 + hh / 2 + 1, '#ffe27a');
+
+  // Main score, top-right of the play area.
+  ctx.textAlign = 'right';
+  ctx.font = `bold ${Math.round(Math.max(18, Math.min(26, 20 * scale)))}px system-ui, sans-serif`;
+  outlinedText(ctx, `SCORE ${g.score}`, ox + W * scale - Math.max(10, 14 * scale), y0 + hh / 2 + 1, '#fff');
+
+  if (g.toast.t < 2.2) {
+    const a = Math.min(1, g.toast.t * 5, (2.2 - g.toast.t) * 3);
+    ctx.globalAlpha = a;
+    ctx.textAlign = 'center';
+    ctx.font = `bold ${Math.round(Math.max(24, 34 * scale))}px system-ui, sans-serif`;
+    outlinedText(ctx, g.toast.text, ox + W * scale / 2, oy + H * scale * 0.24 - (1 - a) * 10, '#ffd84a');
+    ctx.globalAlpha = 1;
+  }
+  ctx.textBaseline = 'alphabetic';
+}
+
+function drawJoystick(ctx, joy) {
+  ctx.beginPath();
+  ctx.arc(joy.cx, joy.cy, joy.r, 0, TAU);
+  ctx.fillStyle = joy.id !== -1 ? 'rgba(140,140,140,0.38)' : 'rgba(140,140,140,0.26)';
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(joy.cx + joy.dx, joy.cy + joy.dy, joy.knobR, 0, TAU);
+  ctx.fillStyle = 'rgba(205,205,205,0.6)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+  ctx.stroke();
+}
