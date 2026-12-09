@@ -32,7 +32,7 @@ export function createGame() {
     starCount: 0,
     best: Number(localStorage.getItem(BEST_KEY)) || 0,
     lives: 3,
-    heartFx: [9, 9, 9], // seconds since each heart was lost (drives pop/shake)
+    heartFx: [9, 9, 9], // seconds since each heart slot was lost (drives the one-shot heart-lose animation)
     toast: { text: '', t: 9 },
     player: {
       x: SPAWN.x, y: SPAWN.y, w: 60, h: 95, vx: 0, vy: 0, onGround: true, dir: 1,

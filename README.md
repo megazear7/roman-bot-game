@@ -19,8 +19,9 @@ but also playable with keyboard/mouse on desktop.
 - **Stars**: +25 points each. Collected stars come back after ~15–20 s; collect all of
   them for a "Stars cleared!" bonus refill. The star counter sits next to the hearts.
 - **Slimes**: one sword hit pops a slime for +10 points. Touching one costs a heart.
-- **Lives**: 3 hearts. Falling into the gap or touching a slime costs a heart; you respawn
-  with a moment of invulnerability. Your best score is saved in `localStorage`.
+- **Lives**: 3 hearts. Falling into the gap or touching a slime costs a heart (rightmost
+  first): that heart plays a one-shot "heart lost" animation and then disappears. You
+  respawn with a moment of invulnerability. Your best score is saved in `localStorage`.
 
 ## Run locally
 
@@ -47,13 +48,16 @@ plus `docs/js/asset-manifest.js` (sprite-sheet metadata):
 | `char2.gif` (idle loop) | 11.45 MB | `idle.webp` 217 KB (25 frames, 20 fps sprite sheet) |
 | `char1.gif` (sword swing) | 6.92 MB | `attack.webp` 115 KB (14 frames sprite sheet) |
 | `star.gif` (collectible star) | 8.77 MB | `star.webp` 129 KB (66 frames, 15 fps, 88 px sprite sheet) |
-| `heart.png` (lives HUD) | 936 KB | `heart.webp` + `heart-empty.webp` 4 KB |
+| `heart.png` (lives HUD) | 936 KB | `heart.webp` 3 KB (96 px) |
+| `heart-lose.gif` (life lost, plays once) | 675 KB | `heart-lose.webp` 44 KB (28 frames, 25 fps, ~100 px cells, cropped to content) |
 
-Total `docs/` (HTML + CSS + JS + assets) is about 1.1 MB.
+Total `docs/` (HTML + CSS + JS + assets) is about 1.2 MB.
 
 Notes:
 - Both character animations are cropped and normalised to the same body size and
   ground-contact point (the GIFs are framed at different scales).
+- `heart-lose` is drawn on the canvas from its sprite sheet, so it always plays exactly
+  once from frame 0 when a life is lost, aligned with the HUD heart it replaces.
 - The background's ambient motion is spread thinly over the whole image, which animated
   WebP handles poorly (~2–2.5 MB), so it is a muted, looping H.264 video under the canvas.
   If the video can't play, the static WebP poster is shown instead.
@@ -71,5 +75,8 @@ portrait overlay. Screenshots go to `test-results/` (gitignored).
 
 ## Hosting
 
-Served by GitHub Pages from the `main` branch, `/docs` folder. All asset paths are
-relative, so it works under `/roman-bot-game/`.
+Deployed to GitHub Pages by the Actions workflow `.github/workflows/pages.yml` on every
+push to `main` (or manually via "Run workflow"). It uploads `docs/` as the Pages artifact
+(`docs/.nojekyll` disables Jekyll). In the repo settings, Pages → Source must be
+"GitHub Actions". Live at https://megazear7.github.io/roman-bot-game/. All asset paths
+are relative, so it works under `/roman-bot-game/`.

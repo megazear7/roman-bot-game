@@ -63,7 +63,7 @@ function videoReady() {
 async function preload() {
   const jobs = [
     ['idle', M.idle.src], ['attack', M.attack.src], ['star', M.star.src],
-    ['heart', M.heart.full], ['heartEmpty', M.heart.empty], ['bg', M.background.poster],
+    ['heart', M.heart.src], ['heartLose', M.heartLose.src], ['bg', M.background.poster],
   ];
   let done = 0;
   const total = jobs.length + 1;

@@ -173,21 +173,19 @@ function drawHud(ctx, g, img, view) {
   const hh = hs * M.heart.h / M.heart.w;
   const x0 = ox + Math.max(8, 15 * scale);
   const y0 = oy + Math.max(8, 12 * scale);
+  const hl = M.heartLose;
+  const k = hs / hl.heartW;
   for (let i = 0; i < 3; i++) {
     const x = x0 + i * (hs + 5), y = y0;
-    const fx = g.heartFx[i];
     if (i < g.lives || g.state === 'title') {
       ctx.drawImage(img.heart, x, y, hs, hh);
-    } else {
-      ctx.drawImage(img.heartEmpty, x, y, hs, hh);
-      if (fx < 0.6) { // pop + shake as the heart drains
-        const q = fx / 0.6;
-        const sc = 1 + 0.45 * Math.sin(q * Math.PI);
-        const shake = Math.sin(fx * 70) * 5 * (1 - q);
-        ctx.globalAlpha = 1 - q;
-        ctx.drawImage(img.heart, x + hs / 2 - hs * sc / 2 + shake, y + hh / 2 - hh * sc / 2, hs * sc, hh * sc);
-        ctx.globalAlpha = 1;
-      }
+      continue;
+    }
+    // A lost heart plays heart-lose once from frame 0, then its slot stays empty.
+    const f = Math.floor(g.heartFx[i] * hl.fps);
+    if (f < hl.count) {
+      frameXY(hl, f);
+      ctx.drawImage(img.heartLose, fr.x, fr.y, hl.w, hl.h, x - hl.heartX * k, y - hl.heartY * k, hl.w * k, hl.h * k);
     }
   }
   // Stars collected this run, next to the hearts.

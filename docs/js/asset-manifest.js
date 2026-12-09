@@ -46,9 +46,24 @@ export default {
     "fps": 15.0
   },
   "heart": {
-    "full": "./assets/heart.webp",
-    "empty": "./assets/heart-empty.webp",
+    "src": "./assets/heart.webp",
     "w": 96,
     "h": 84
+  },
+  "heartLose": {
+    "src": "./assets/heart-lose.webp",
+    "w": 103,
+    "h": 100,
+    "cellW": 107,
+    "cellH": 104,
+    "pad": 2,
+    "cols": 7,
+    "count": 28,
+    "fps": 25.0,
+    "duration": 1.36,
+    "heartX": 3.49,
+    "heartY": 4.15,
+    "heartW": 96.0,
+    "heartH": 83.56
   }
 };

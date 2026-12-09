@@ -25,6 +25,20 @@ try {
   const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
   const game = (fn) => page.evaluate(fn);
   const joy = await game(() => ({ x: romanBot.input.joy.cx, y: romanBot.input.joy.cy }));
+  // Count saturated-red pixels in each of the 3 HUD heart slots (same layout maths as render.js).
+  const heartPixels = () => game(() => {
+    const { dpr, scale, ox, oy } = romanBot.view;
+    const hs = Math.max(32, Math.min(44, 30 * scale));
+    const x0 = ox + Math.max(8, 15 * scale), y0 = oy + Math.max(8, 12 * scale);
+    const ctx = document.getElementById('game').getContext('2d');
+    return [0, 1, 2].map((i) => {
+      const d = ctx.getImageData(Math.round((x0 + i * (hs + 5) - 4) * dpr), Math.round((y0 - 4) * dpr),
+        Math.round((hs + 8) * dpr), Math.round((hs + 8) * dpr)).data;
+      let n = 0;
+      for (let k = 0; k < d.length; k += 4) if (d[k + 3] > 200 && d[k] > 150 && d[k + 1] < 90 && d[k + 2] < 90) n++;
+      return n;
+    });
+  });
 
   await page.touchscreen.tap(450, 200);
   await sleep(300);
@@ -65,6 +79,26 @@ try {
   const p = await game(() => ({ x: romanBot.game.player.x, y: romanBot.game.player.y, inv: romanBot.game.player.invuln }));
   check('gap fall costs a heart and respawns', Math.abs(p.x - 90) < 5 && p.y === 420 && p.inv > 1, JSON.stringify(p));
 
+  // The rightmost heart plays heart-lose once (frames only move forward), then its slot is empty.
+  const full = (await heartPixels())[0];
+  const frames = [];
+  let px;
+  for (let t = 0; t < 30; t++) {
+    frames.push(await game(() => Math.floor(romanBot.game.heartFx[2] * 25)));
+    if (t === 2) px = await heartPixels();
+    if (t === 2) await page.screenshot({ path: 'test-results/heart-lose.png', clip: { x: 0, y: 0, width: 240, height: 70 } });
+    await sleep(50);
+  }
+  await page.waitForFunction(() => romanBot.game.heartFx[2] > 1.45, null, { timeout: 4000 });
+  await sleep(100);
+  const after = await heartPixels();
+  const monotonic = frames.every((f, i) => i === 0 || f >= frames[i - 1]);
+  check('heart-lose plays once in slot 3 from frame 0', frames[0] <= 3 && monotonic && px[2] > 0 && px[0] > 0 && px[1] > 0,
+    `frames ${frames[0]}..${frames.at(-1)}, red px during=${px}`);
+  check('lost heart removed, 2 hearts remain', full > 200 && after[0] > full * 0.8 && after[1] > full * 0.8 && after[2] === 0,
+    `red px after=${after}`);
+  await page.screenshot({ path: 'test-results/heart-gone.png', clip: { x: 0, y: 0, width: 240, height: 70 } });
+
   // Collect a star.
   const before = await game(() => ({ n: romanBot.game.starCount, score: romanBot.game.score }));
   await game(() => {
@@ -79,10 +113,14 @@ try {
   await game(() => { romanBot.game.lives = 1; romanBot.game.player.x = 520; romanBot.game.player.y = 440; });
   await page.waitForSelector('#gameover', { state: 'visible', timeout: 4000 });
   await page.screenshot({ path: 'test-results/gameover.png' });
+  const lastFx = await game(() => romanBot.game.heartFx[0]);
+  check('final heart animation started before game over', lastFx > 0.5 && lastFx < 1.36, `heartFx[0]=${lastFx.toFixed(2)}s`);
   await sleep(800);
   await page.touchscreen.tap(450, 200);
   await sleep(200);
   check('restart', (await game(() => romanBot.game.lives + romanBot.game.state)) === '3playing');
+  const restored = await heartPixels();
+  check('restart restores three full hearts', restored.every((n) => n > full * 0.8), `red px=${restored}`);
 
   await page.setViewportSize({ width: 412, height: 915 });
   await sleep(200);

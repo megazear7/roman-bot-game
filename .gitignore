@@ -4,3 +4,4 @@ node_modules/
 .venv/
 test-results/
 playwright-report/
+__pycache__/
