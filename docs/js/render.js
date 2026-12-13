@@ -1,6 +1,6 @@
 import M from './asset-manifest.js';
 import { RUN_SPEED } from './world.js';
-import { W, H, PLAYER_H, ATTACK, EDGE_HOLD } from './game.js';
+import { W, H, PLAYER_H, ATTACK, EDGE_HOLD, nearbyDoor, ringY, easeSlide } from './game.js';
 
 const STAR_SIZE = 50; // world px
 const TAU = Math.PI * 2;
@@ -35,16 +35,13 @@ export function render(ctx, g, img, view, input) {
   // updateSlide already moves the player across the viewport.
   drawPlayer(ctx, g, img);
   drawParticles(ctx, g);
-  if (!g.slide && !g.fade && !g.player.dead) {
-    for (const door of g.screen.doors) drawDoorLabel(ctx, g.player, door);
-  }
+  const door = nearbyDoor(g);
+  if (door) drawDoorPrompt(ctx, door, g.doorProgress, input.showKeys);
   ctx.restore();
 
   // ---- screen space (CSS px)
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  drawHud(ctx, g, img, view);
-  if (g.state === 'playing') drawJoystick(ctx, input.joy);
-  if (g.fade) {
+  if (g.fade?.t > 0) {
     ctx.save();
     ctx.globalAlpha = 1 - Math.abs(1 - g.fade.t / g.fade.half);
     ctx.fillStyle = '#000';
@@ -54,6 +51,8 @@ export function render(ctx, g, img, view, input) {
     outlinedText(ctx, g.fade.level.name, view.vw / 2, view.vh / 2, '#ffd56a');
     ctx.restore();
   }
+  drawHud(ctx, g, img, view);
+  if (g.state === 'playing' && !g.fade) drawJoystick(ctx, input.joy);
   if (g.fade?.wait > .35 || g.edgeT > EDGE_HOLD + .35) {
     ctx.save();
     ctx.font = 'bold 16px monospace';
@@ -82,21 +81,53 @@ function drawScreen(ctx, g, img, { screen, stars, enemies }, offset) {
   ctx.restore();
 }
 
-function drawDoorLabel(ctx, p, { x, y, w, h, label }) {
-  if (Math.abs(p.x - x) >= (p.w + w) / 2 || p.y <= y - h || p.y - p.h >= y) return;
+function drawDoorPrompt(ctx, door, progress, showKeys) {
+  const { x, label, target } = door;
+  const cy = ringY(door);
   ctx.save();
-  ctx.font = 'bold 20px monospace';
+  ctx.font = 'bold 19px system-ui, sans-serif';
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'center';
-  const width = Math.ceil(ctx.measureText(label).width) + 28;
-  const left = Math.max(8, Math.min(W - width - 8, Math.round(x - width / 2)));
-  const top = y - h - 48;
-  ctx.fillStyle = '#3b200fee';
-  ctx.fillRect(left, top, width, 38);
-  ctx.strokeStyle = '#e6b762';
+  const width = Math.ceil(ctx.measureText(label).width) + 32;
+  // The high road sign in Rome has only one row below the hearts.
+  const beside = target && cy < 145;
+  const start = beside ? (x < W / 2 ? x + 30 : x - width - 30) : x - width / 2;
+  const left = Math.max(8, Math.min(W - width - 8, Math.round(start)));
+  const top = cy - (target && !beside ? 68 : 19);
+  ctx.fillStyle = '#361e10f5';
+  ctx.beginPath();
+  ctx.roundRect(left, top, width, 38, 10);
+  ctx.fill();
+  ctx.strokeStyle = '#301809';
+  ctx.lineWidth = 5;
+  ctx.stroke();
+  ctx.strokeStyle = '#efbf67';
   ctx.lineWidth = 2;
-  ctx.strokeRect(left + 3, top + 3, width - 6, 32);
-  outlinedText(ctx, label, left + width / 2, top + 20, '#ffe49c');
+  ctx.stroke();
+  outlinedText(ctx, label, left + width / 2, top + 19, '#ffebac');
+  if (target) {
+    ctx.beginPath();
+    ctx.arc(x, cy, 21, 0, TAU);
+    ctx.fillStyle = '#311b0ff2';
+    ctx.fill();
+    ctx.lineWidth = 9;
+    ctx.strokeStyle = '#32190b';
+    ctx.stroke();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#edbd6e';
+    ctx.stroke();
+    if (progress > 0) {
+      ctx.beginPath();
+      ctx.arc(x, cy, 21, -TAU / 4, TAU * (progress - .25));
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = '#ffdf62';
+      ctx.stroke();
+    }
+    ctx.font = showKeys ? 'bold 22px system-ui' : 'bold 11px system-ui';
+    ctx.fillStyle = '#fff1bd';
+    ctx.fillText(showKeys ? 'E' : 'HOLD', x, cy + 1);
+  }
   ctx.restore();
 }
 
@@ -205,8 +236,12 @@ function drawPlayer(ctx, g, img) {
   frameXY(m, f);
   const k = PLAYER_H / m.bodyH;
   ctx.save();
-  ctx.translate(p.x, p.y);
-  ctx.scale(p.dir, 1);
+  const entering = g.fade?.door && !g.fade.entered;
+  const q = entering ? easeSlide(g.fade.walk) : 0;
+  const size = 1 - .24 * q;
+  ctx.globalAlpha = 1 - q;
+  ctx.translate(entering ? p.x + (g.fade.door.x - p.x) * q : p.x, p.y - 12 * q);
+  ctx.scale(p.dir * size, size);
   ctx.rotate(Math.min(1, Math.abs(p.vx) / RUN_SPEED) * 0.07);
   ctx.drawImage(attacking ? img.attack : img.idle, fr.x, fr.y, m.w, m.h, -m.anchorX * k, -m.anchorY * k, m.w * k, m.h * k);
   ctx.restore();

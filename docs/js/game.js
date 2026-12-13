@@ -21,6 +21,8 @@ const ENEMY_W = 46;
 const ENEMY_H = 34;
 const BEST_KEY = 'romanBot.best';
 const FADE_HALF = 0.4;
+const DOOR_WALK = 0.3;
+const DOOR_HOLD = 1;
 const HISTORY_LIMIT = 16;
 export const EDGE_HOLD = 0.5;
 export const EDGE_DIST = 20;
@@ -48,6 +50,10 @@ export function createGame() {
     fade: null,
     slide: null,
     edgeT: 0,
+    edgeArmed: false,
+    doorHold: null,
+    doorProgress: 0,
+    doorBlocked: false,
     player: {
       x: entry.x, y: entry.y, w: PLAYER_W, h: 95, vx: 0, vy: 0, onGround: true, dir: entry.facing === 'left' ? -1 : 1,
       invuln: 0, stun: 0, coyote: 0, attackT: 9, cooldown: 0, attackBuffer: 0, dead: false, deadT: 0,
@@ -79,7 +85,7 @@ export function startGame(g) {
 // Named entries and recorded return positions use the same placement path.
 // No via means a fresh start or debug teleport. A real crossing switches
 // screens under black, and records exactly one origin (or consumes one).
-export function goToLevel(g, levelId, entryId, { via } = {}) {
+export function goToLevel(g, levelId, entryId, { via, door } = {}) {
   const level = LEVELS[levelId];
   const entry = typeof entryId === 'string' ? level?.entries?.[entryId] : entryId;
   const screen = entry && level && screenAt(level, entry.screen);
@@ -96,6 +102,16 @@ export function goToLevel(g, levelId, entryId, { via } = {}) {
       if (g.travelStack.length > HISTORY_LIMIT) g.travelStack.shift();
     }
     g.fade = { t: 0, half: FADE_HALF, level, entry };
+    if (door) {
+      g.fade.door = door;
+      g.fade.walk = 0;
+      if (door.x !== g.player.x) g.player.dir = Math.sign(door.x - g.player.x);
+      g.player.attackT = 9;
+      sfx.door();
+    }
+    g.player.invuln = Math.max(g.player.invuln, 2 * FADE_HALF);
+    g.doorHold = null;
+    g.doorProgress = 0;
   }
   return true;
 }
@@ -105,6 +121,11 @@ function enterScreen(g, level, entry) {
   g.screenIndex = entry.screen;
   g.screen = screenAt(level, entry.screen);
   g.edgeT = 0;
+  const bounds = g.screen.bounds;
+  g.edgeArmed = Math.min(entry.x - bounds.left, bounds.right - entry.x) > PLAYER_W / 2 + EDGE_DIST;
+  g.doorHold = null;
+  g.doorProgress = 0;
+  g.doorBlocked = false;
   const { left, right } = g.screen.respawn;
   g.respawn = Math.abs(entry.x - right.x) < Math.abs(entry.x - left.x) ? right : left;
   placePlayer(g, entry, 0.8);
@@ -180,6 +201,10 @@ function floatText(g, x, y, text, color) {
 }
 
 function loseHeart(g) {
+  if (g.doorHold) {
+    g.doorHold = null;
+    g.doorBlocked = true;
+  }
   g.lives = Math.max(0, g.lives - 1);
   g.heartFx[g.lives] = 0;
   sfx.hurt();
@@ -218,12 +243,43 @@ function canTravel(g) {
   return g.state === 'playing' && !g.player.dead && !g.slide && !g.fade;
 }
 
+// The same grounded overlap controls the prompt, pointer routing and hold.
+export function nearbyDoor(g) {
+  const p = g.player;
+  if (!canTravel(g) || !p.onGround || p.stun > 0) return;
+  return g.screen.doors.find(d => Math.abs(p.x - d.x) < (p.w + d.w) / 2 && p.y === d.y);
+}
+
+export const ringY = door => door.y - door.h - 32;
+
+function updateDoorHold(g, dt, input) {
+  const door = input.doorHeld && nearbyDoor(g);
+  const dir = Math.abs(input.moveX) > .25 ? Math.sign(input.moveX) : 0;
+  // A stick already pushed when the hold starts can stay down. A new
+  // movement or jump cancels it and takes control immediately.
+  const hold = g.doorHold;
+  if (!input.doorHeld) g.doorBlocked = false;
+  else if (input.jumpHeld || (hold && (door !== hold.door || (dir && dir !== hold.dir)))) {
+    g.doorBlocked = true;
+  }
+  if (!door?.target || g.doorBlocked) {
+    g.doorHold = null;
+    g.doorProgress = Math.max(0, g.doorProgress - dt * 6);
+    return;
+  }
+  // Count the tap-disambiguation interval toward the one second hold.
+  g.doorHold ??= { door, elapsed: 0, duration: DOOR_HOLD - (input.doorLead || 0) };
+  g.doorHold.dir = dir;
+  g.doorHold.elapsed += dt;
+  g.doorProgress = Math.min(1, g.doorHold.elapsed / g.doorHold.duration);
+}
+
 export function travelDoor(g, id) {
   if (!canTravel(g)) return false;
   const door = g.screen.doors.find(d => d.id === id);
   if (!door?.target) return false;
   const via = besideDoor(g.screen, door, g.player.x);
-  return !!via && goToLevel(g, door.target.level, door.target.entry, { via });
+  return !!via && goToLevel(g, door.target.level, door.target.entry, { via, door });
 }
 
 export function travelEdge(g, side) {
@@ -245,13 +301,17 @@ export function travelEdge(g, side) {
 function updateEdgeHold(g, dt, input) {
   const p = g.player;
   const { left, right } = g.screen.bounds;
-  const atLeft = input.moveX <= -0.5 && p.x - p.w / 2 <= left + EDGE_DIST;
-  const atRight = input.moveX >= 0.5 && p.x + p.w / 2 >= right - EDGE_DIST;
+  const nearLeft = p.x - p.w / 2 <= left + EDGE_DIST;
+  const nearRight = p.x + p.w / 2 >= right - EDGE_DIST;
+  // An arrival inside an edge zone must leave it before pushing back out.
+  if (!nearLeft && !nearRight) g.edgeArmed = true;
+  const atLeft = input.moveX <= -0.5 && nearLeft;
+  const atRight = input.moveX >= 0.5 && nearRight;
   const side = atLeft ? 'left' : 'right';
   const next = g.screenIndex + (atLeft ? -1 : 1);
   const link = g.level.edges[side];
   const open = g.level.screens[next] || (link !== 'wall' && (link || g.travelStack.length));
-  if (!open || (!atLeft && !atRight) || !p.onGround || p.stun > 0) {
+  if (!g.edgeArmed || g.doorHold || !open || (!atLeft && !atRight) || !p.onGround || p.stun > 0) {
     g.edgeT = 0;
     return;
   }
@@ -289,6 +349,10 @@ function updateSlide(g, dt) {
 
 function updateFade(g, dt) {
   const f = g.fade;
+  if (f.door && f.walk < 1) {
+    f.walk = Math.min(1, f.walk + dt / DOOR_WALK);
+    return;
+  }
   f.t += dt;
   if (!f.entered && f.t >= f.half) {
     if (!g.isScreenReady(screenAt(f.level, f.entry.screen))) {
@@ -312,6 +376,7 @@ export function update(g, dt, input) {
     input.attack = false;
     if (g.slide) updateSlide(g, dt);
     else updateFade(g, dt);
+    g.doorBlocked = !!input.doorHeld;
     return;
   }
 
@@ -325,7 +390,10 @@ export function update(g, dt, input) {
   // --- movement & jumping
   p.invuln = Math.max(0, p.invuln - dt);
   p.stun = Math.max(0, p.stun - dt);
-  if (p.stun <= 0) {
+  updateDoorHold(g, dt, input);
+  if (g.doorHold) {
+    p.vx = 0;
+  } else if (p.stun <= 0) {
     steer(p, input.moveX, dt);
     if (input.moveX > 0.05) p.dir = 1;
     else if (input.moveX < -0.05) p.dir = -1;
@@ -434,6 +502,8 @@ export function update(g, dt, input) {
       }
     }
   }
+  // A slime hit even on the last tick wins over entering the door.
+  if (g.doorHold && g.doorProgress === 1) travelDoor(g, g.doorHold.door.id);
 }
 
 function updateEffects(g, dt) {

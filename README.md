@@ -15,6 +15,7 @@ but also playable with keyboard/mouse on desktop.
 | Move | Drag the joystick (bottom-left) left/right | `A`/`D` or `←`/`→` |
 | Jump | Pull the joystick up | `W`, `↑` or `Space` |
 | Sword attack | Tap anywhere else (works with a second finger while moving) | `J` or left click |
+| Enter a door | Stand at the door and hold the sprite, its ring or the right half of the screen for about a second | Hold `E`, `↓` or `S`, or click and hold |
 
 - **Stars**: +25 points each. Collected stars come back after ~15–20 s; collect all of
   them for a "Stars cleared!" bonus refill. The star counter sits next to the hearts.
@@ -145,9 +146,17 @@ black with a loading hint until the destination is ready.
 | Italian Countryside (`fields`) | `fields-1`, `fields-2`, `fields-3` | `west`, `ostia-path` | `rome.gate` | wall |
 | Port of Ostia (`docks`) | `docks-1`, `docks-2`, `docks-3` | `west`, `boat`, `east` | `fields.ostia-path` | `rome.ostia-road` |
 
-Walk over a door to see its label. Door travel currently uses the console
-hook below. Long-press interaction is planned for the next run. Edge links
-already work with movement controls.
+Stand on the ground at a gate, sign or boat to see its destination. Hold
+until the gold ring fills clockwise. A quick tap still swings the sword.
+After 180 ms a held press counts toward entry and the bot stands still.
+You can keep your other finger on the joystick. Slimes keep moving, so
+release, move away or jump to cancel. Taking a hit also cancels the hold.
+The Alps sign shows “coming soon” without a ring.
+
+When the ring fills, a chime plays and the bot fades into the door over
+0.3 seconds. The destination name appears during the level fade. Edge links
+use the same fade. Each arrival faces the direction set by the entry.
+An arrival inside an edge zone must leave it and come back to cross again.
 
 | Screen | Door ID | Label | Destination |
 | --- | --- | --- | --- |
@@ -270,8 +279,9 @@ for each release).
 ## Tests
 
 The two Node checks need no installed packages. The travel test drives the
-engine through edge holds, a fall, a westbound crossing of screen 2, the
-real door and edge routes, and nested returns with temporary map data.
+engine through taps, holds, interruptions, a fall, a westbound crossing of
+screen 2, the Rome–countryside–Ostia loop, a walk west across all three
+docks screens, every edge link and nested returns with temporary map data.
 
 ```sh
 node scripts/check-levels.mjs
@@ -289,8 +299,9 @@ npm test
 The smoke test serves `docs/` locally and exercises touch and keyboard input,
 stars, hearts, slides in both directions, game over, restart and PWA behaviour.
 Under `/roman-bot-game/` it forces poster fallback, delays two stills, checks
-every entry for decoded media and painted canvas pixels, and exercises all
-door labels and routes. Screenshots go to `test-results/` (gitignored).
+every entry for decoded media and painted canvas pixels, and exercises
+door holds, the locked sign and westbound return route. Screenshots go to
+`test-results/` (gitignored).
 
 ## Hosting
 

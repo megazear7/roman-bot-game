@@ -43,4 +43,5 @@ export const sfx = {
   cleared: () => { blip(784, 0.1, 'triangle', 0.06); blip(988, 0.1, 'triangle', 0.06, 0, 0.1); blip(1319, 0.2, 'triangle', 0.06, 0, 0.2); },
   over: () => blip(300, 0.6, 'triangle', 0.08, 80),
   slide: () => blip(520, 0.35, 'sine', 0.05, 220),
+  door: () => { blip(523, 0.2, 'sine', 0.055); blip(784, 0.32, 'sine', 0.045, 0, 0.09); },
 };
