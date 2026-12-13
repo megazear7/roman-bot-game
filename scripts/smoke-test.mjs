@@ -48,10 +48,14 @@ try {
   await page.waitForSelector('#tap-start', { state: 'visible', timeout: 15000 });
   await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated', null, { timeout: 15000 });
   check('service worker active', await page.evaluate(async () => !!(await navigator.serviceWorker.ready).active));
-  check('worker leaves game assets out of Cache Storage', await page.evaluate(async () => {
-    const cache = await caches.open((await caches.keys()).find(key => key.startsWith('roman-bot-')));
-    const urls = (await cache.keys()).map(req => req.url);
-    return urls.some(url => url.endsWith('/js/screens.js')) && !urls.some(url => url.includes('/assets/'));
+  check('worker caches only core files, including the level data', await page.evaluate(async () => {
+    const keys = (await caches.keys()).filter(key => key.startsWith('roman-bot-'));
+    if (keys.length !== 1) return false;
+    const cache = await caches.open(keys[0]);
+    const { scope } = await navigator.serviceWorker.ready;
+    const paths = (await cache.keys()).map(req => req.url.startsWith(scope) && req.url.slice(scope.length));
+    return paths.includes('js/screens.js') && paths.every(path =>
+      ['index.html', 'style.css', 'manifest.webmanifest'].includes(path) || /^js\/[^/]+\.js$/.test(path));
   }));
   await page.screenshot({ path: 'test-results/start.png' });
 
