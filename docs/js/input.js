@@ -51,9 +51,11 @@ export function createInput(canvas) {
 
   return {
     state,
-    layout(vw, vh) {
-      joy.cx = 24 + joy.r;
-      joy.cy = vh - 24 - joy.r;
+    layout(vw, vh, safe) {
+      // Anchor the joystick inside the OS safe area (cutout / rounded corners).
+      const s = safe || { top: 0, right: 0, bottom: 0, left: 0 };
+      joy.cx = s.left + 24 + joy.r;
+      joy.cy = vh - s.bottom - 24 - joy.r;
     },
     reset() {
       joy.id = -1;

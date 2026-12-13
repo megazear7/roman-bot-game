@@ -135,11 +135,27 @@ player is invulnerable for the slide; score, hearts, star counter and best score
 persist. The last screen's right edge is a wall (no transition). Game over →
 "Tap to restart" resets to screen 1 with fresh state.
 
-During the slide both background videos are visible and kept frame-locked (the
-incoming video's `currentTime` is matched to the outgoing one's). Only the
-on-screen videos play; the other is paused. All backgrounds are preloaded during
-loading so the slide never stutters. If a video can't play (e.g. headless
-Chromium), the WebP poster is shown instead.
+At the start of the slide the incoming video seeks once to match the outgoing
+loop when both are ready. Only visible videos play. Each has a WebP poster for
+devices without H.264 support.
+
+## PWA (installable, fullscreen)
+
+The slide used to freeze the player's blink on a hidden frame, apply the slide
+offset twice and stall slime growth, while clearing all stars could leave the
+canvas transparent after a HUD error.
+The renderer now keeps the player and slimes visible during the slide, and the
+game retries interrupted audio on return or the next gesture.
+
+The service worker tries the network first for the home page, JavaScript modules,
+stylesheet and manifest. It saves complete, successful responses and uses a saved
+copy only if the network request fails. Installation also saves the five app
+icons, but all image, video, audio and range requests bypass the worker during
+play. The worker provides no offline copy of sprites or backgrounds.
+
+Activation clears previous Roman Bot caches. Updates take effect on the next
+natural page load without interrupting play (bump `CACHE_VERSION` in `docs/sw.js`
+for each release).
 
 ## Smoke test (optional)
 

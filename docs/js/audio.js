@@ -2,12 +2,21 @@
 let ac = null;
 
 export function unlockAudio() {
-  if (!ac) {
+  if (!ac || ac.state === 'closed') {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return;
-    ac = new Ctx();
+    try { ac = new Ctx(); } catch { return; }
+    ac.onstatechange = () => {
+      if (!document.hidden) resumeAudio();
+    };
   }
-  if (ac.state === 'suspended') ac.resume();
+  resumeAudio();
+}
+
+// A foreground resume can be denied until the next trusted gesture.
+export async function resumeAudio() {
+  if (ac?.state !== 'suspended' && ac?.state !== 'interrupted') return;
+  try { await ac.resume(); } catch { /* retry on the next gesture */ }
 }
 
 function blip(freq, dur, type, vol, slideTo, delay = 0) {

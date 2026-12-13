@@ -4,7 +4,26 @@ import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 
 const PORT = 8123;
-const server = spawn('python3', ['-m', 'http.server', String(PORT), '-d', 'docs'], { stdio: 'ignore' });
+// Serve docs/ with python's http.server. It serves .js/.mp4 correctly but knows
+// nothing about .webmanifest, so run it through a tiny wrapper that adds the
+// right MIME type for the manifest.
+import { mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+const srvDir = await mkdtemp(join(tmpdir(), 'romanbot-srv-'));
+const srvFile = join(srvDir, 'server.py');
+await writeFile(srvFile, `
+import http.server, functools
+class H(http.server.SimpleHTTPRequestHandler):
+    def end_headers(self):
+        self.send_header('Cache-Control', 'no-store')
+        super().end_headers()
+    def guess_type(self, path):
+        if path.endswith('.webmanifest'): return 'application/manifest+json'
+        return super().guess_type(path)
+http.server.ThreadingHTTPServer(('127.0.0.1', ${PORT}), functools.partial(H, directory='docs')).serve_forever()
+`);
+const server = spawn('python3', [srvFile], { stdio: 'ignore', cwd: process.cwd() });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
 const check = (name, ok, info = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'} ${name} ${info}`); };
@@ -14,11 +33,18 @@ try {
   const browser = await chromium.launch();
   const context = await browser.newContext({ viewport: { width: 915, height: 412 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   const page = await context.newPage();
+  await page.addInitScript(() => {
+    window.AudioContext = class extends AudioContext {
+      constructor(...args) { super(...args); window.gameAudio = this; }
+    };
+  });
   const errors = [];
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto(`http://localhost:${PORT}/`);
   await page.waitForSelector('#tap-start', { state: 'visible', timeout: 15000 });
+  await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated', null, { timeout: 15000 });
+  check('service worker active', await page.evaluate(async () => !!(await navigator.serviceWorker.ready).active));
   await page.screenshot({ path: 'test-results/start.png' });
 
   const cdp = await context.newCDPSession(page);
@@ -27,9 +53,9 @@ try {
   const joy = await game(() => ({ x: romanBot.input.joy.cx, y: romanBot.input.joy.cy }));
   // Count saturated-red pixels in each of the 3 HUD heart slots (same layout maths as render.js).
   const heartPixels = () => game(() => {
-    const { dpr, scale, ox, oy } = romanBot.view;
-    const hs = Math.max(32, Math.min(44, 30 * scale));
-    const x0 = ox + Math.max(8, 15 * scale), y0 = oy + Math.max(8, 12 * scale);
+    const { dpr, safe } = romanBot.view;
+    const hs = Math.max(32, Math.min(44, 30 * romanBot.view.scale));
+    const x0 = safe.left + Math.max(8, 15 * romanBot.view.scale), y0 = safe.top + Math.max(8, 12 * romanBot.view.scale);
     const ctx = document.getElementById('game').getContext('2d');
     return [0, 1, 2].map((i) => {
       const d = ctx.getImageData(Math.round((x0 + i * (hs + 5) - 4) * dpr), Math.round((y0 - 4) * dpr),
@@ -43,6 +69,23 @@ try {
     const v = document.getElementById(`bg${i}`);
     return v && v.style.visibility !== 'hidden';
   }, i);
+  // Sample the transparent world layer, away from the HUD and joystick.
+  const painted = () => {
+    const { game: g, view: { dpr, scale, ox, oy } } = romanBot;
+    const ctx = document.getElementById('game').getContext('2d');
+    const visible = (x, y, purple = false) => {
+      const pixels = ctx.getImageData((ox + x * scale) * dpr - 10, (oy + y * scale) * dpr - 10, 20, 20).data;
+      let count = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        const color = purple ? pixels[i + 2] > 170 && pixels[i + 1] < 100 : pixels[i] > 180;
+        if (color && pixels[i + 3] > 200) count++;
+      }
+      return count > 50;
+    };
+    const star = g.stars[3];
+    if (!visible(g.player.x, g.player.y - 50)) return false;
+    return !!g.slide || (visible(star.x, star.y) && g.enemies.some(e => e.alive && visible(e.x, e.y - 10, true)));
+  };
 
   await page.touchscreen.tap(450, 200);
   await sleep(300);
@@ -125,11 +168,23 @@ try {
   // The hold timer should build up while at the edge, then the slide starts.
   await page.waitForFunction(() => romanBot.game.screenIndex === 1, null, { timeout: 4000 });
   check('holding right at the edge transitions to screen 2', true);
+  // The slide auto-walks the player to x=70 on screen 2; a held finger keeps
+  // walking them right while the test catches up, so release the joystick the
+  // moment the slide ends to keep the landing position deterministic.
+  const stopDrift = page.evaluate(() => new Promise((res) => {
+    (function wait() {
+      if (!romanBot.game.slide) { romanBot.input.joy.id = -1; romanBot.input.joy.dx = 0; romanBot.input.joy.dy = 0; return res(); }
+      requestAnimationFrame(wait);
+    })();
+  }));
   // Mid-slide: input locked, player invulnerable.
   const mid = await game(() => ({ slide: !!romanBot.game.slide, inv: romanBot.game.player.invuln }));
   check('slide locks input / player invulnerable', mid.slide && mid.inv > 0.5, JSON.stringify(mid));
+  await page.waitForFunction(() => romanBot.game.slide?.t >= 0.45, null, { timeout: 3000 });
+  check('player painted mid-slide', await game(painted));
   await page.screenshot({ path: 'test-results/slide-mid.png' });
   await page.waitForFunction(() => !romanBot.game.slide, null, { timeout: 3000 });
+  await stopDrift;
   await touch('touchEnd', []);
   await sleep(200);
   const s2 = await game(() => ({
@@ -143,6 +198,10 @@ try {
   check('after slide: screen 2 background visible, screen 1 hidden', s2.bg1 && !s2.bg0);
   const screen2StarCount = await game(() => romanBot.screens[1].stars.length);
   check('screen 2 has its own star set', s2.stars === screen2StarCount, `stars=${s2.stars}/${screen2StarCount}`);
+  // Allow for the normal invulnerability blink after landing.
+  check('screen 2 player, star and slime painted',
+    await page.waitForFunction(painted, null, { timeout: 1000 }).then(() => true, () => false));
+  check('audio running after slide', await game(() => window.gameAudio?.state === 'running'));
 
   // Screen 2's gap: falling in costs a heart and respawns on screen 2's left ledge.
   const livesBefore = await game(() => romanBot.game.lives);
@@ -182,9 +241,71 @@ try {
   const restored = await heartPixels();
   check('restart restores three full hearts', restored.every((n) => n > full * 0.8), `red px=${restored}`);
 
+  // Tap-to-start/restart triggers the fullscreen-on-tap PWA behaviour. Verify
+  // it, then exit fullscreen before resizing so setViewportSize works.
+  await sleep(300);
+  check('tap requests fullscreen (non-installed)', await game(() => !!document.fullscreenElement || !!document.webkitFullscreenElement));
+  await page.evaluate(() => {
+    if (document.fullscreenElement) return document.exitFullscreen().catch(() => {});
+    if (document.webkitFullscreenElement && document.webkitExitFullscreen) document.webkitExitFullscreen();
+  });
+  await sleep(300);
   await page.setViewportSize({ width: 412, height: 915 });
   await sleep(200);
   check('portrait shows rotate overlay', await page.isVisible('#rotate'));
+
+  // ---- PWA checks ----
+  // Manifest is fetched, parses, and declares fullscreen + the 4 icons.
+  const manifest = await (await fetch(`http://localhost:${PORT}/manifest.webmanifest`)).json();
+  check('manifest display fullscreen', manifest.display === 'fullscreen', manifest.display);
+  check('manifest has 4 icons', manifest.icons && manifest.icons.length === 4, manifest.icons && manifest.icons.length);
+  // Each declared icon exists and has the declared pixel size.
+  const iconOk = await game(async (icons) => {
+    const out = [];
+    for (const ic of icons) {
+      try {
+        const r = await fetch(ic.src);
+        const blob = await r.blob();
+        const bmp = await createImageBitmap(blob);
+        out.push(`${bmp.width}x${bmp.height}`);
+      } catch { out.push('missing'); }
+    }
+    return out;
+  }, manifest.icons);
+  const expectedSizes = ['192x192', '512x512', '192x192', '512x512'];
+  check('icon files exist with declared sizes', iconOk.every((s, i) => s === expectedSizes[i]), iconOk.join(','));
+
+  await sleep(300);
+  await page.setViewportSize({ width: 2340, height: 1080 });
+  await sleep(300);
+  const cover = await game(() => {
+    const c = document.getElementById('game');
+    const r = c.getBoundingClientRect();
+    return { w: r.width, h: r.height, vw: innerWidth, vh: innerHeight };
+  });
+  check('wide viewport: canvas covers full viewport', Math.abs(cover.w - cover.vw) < 2 && Math.abs(cover.h - cover.vh) < 2, JSON.stringify(cover));
+  // The world scales to fit the height (no vertical cropping / bars vertically),
+  // and side bars (if any) are covered by the blurred backdrop element.
+  const wide = await game(() => {
+    const v = romanBot.view;
+    const bd = document.getElementById('backdrop0');
+    return { scale: v.scale, vw: v.vw, vh: v.vh, ox: v.ox, backdrop: bd && bd.style.visibility };
+  });
+  check('wide viewport: world scales to height', Math.abs(wide.scale - wide.vh / 576) < 1e-6, JSON.stringify(wide));
+  check('wide viewport: backdrop fills side bars', wide.backdrop === 'visible', wide.backdrop);
+  // Game still runs at the wide size: tap-to-restart worked, player still moves.
+  const wideJoy = await game(() => ({ x: romanBot.input.joy.cx, y: romanBot.input.joy.cy }));
+  await touch('touchStart', [{ x: wideJoy.x, y: wideJoy.y, id: 1 }]);
+  await touch('touchMove', [{ x: wideJoy.x + 40, y: wideJoy.y, id: 1 }]);
+  await sleep(300);
+  await touch('touchEnd', []);
+  check('wide viewport: game still playing', (await game(() => romanBot.game.state)) === 'playing');
+
+  // Exercise the HUD message that used to throw and leave globalAlpha at zero.
+  await game(() => {
+    for (const star of romanBot.game.stars) Object.assign(star, { alive: false, timer: 10 });
+  });
+  await page.waitForFunction(() => romanBot.game.toast.t < 1, null, { timeout: 2000 });
   check('no console errors', errors.length === 0, errors.join(' | '));
   await browser.close();
 } finally {
