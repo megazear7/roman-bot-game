@@ -1,18 +1,12 @@
-// Roman Bot service worker: precaches the app shell + game assets for offline
-// fallback, and serves every same-origin GET NETWORK-FIRST (fetch from the
-// network, update the cache with the fresh response; only fall back to the
-// cache when the network fetch fails). Requests with a Range header, non-GET
-// and cross-origin requests pass straight through to the network untouched.
-//
-// RELEASING: when you change anything under docs/, bump CACHE below (e.g.
-// 'roman-bot-v1' -> 'roman-bot-v2'). Old caches are deleted on activate, so
-// users pick up the new files on their next visit.
+const CACHE_PREFIX = 'roman-bot-';
+const CACHE_VERSION = 'v3'; // Bump on each release that changes docs/.
+const CACHE = CACHE_PREFIX + CACHE_VERSION;
+const SCOPE = self.registration.scope;
+const INDEX_URL = new URL('./index.html', SCOPE).href;
+const TIMEOUT_MS = 5000;
 
-const CACHE = 'roman-bot-v2'; // <-- bump on release (see note above)
-
-// App shell + game assets, relative to this script's directory (the SW scope).
 const PRECACHE = [
-  './',
+  './', // Some hosts redirect index.html to the directory.
   './index.html',
   './style.css',
   './manifest.webmanifest',
@@ -38,51 +32,93 @@ const PRECACHE = [
   './assets/star.webp',
 ];
 
-const INDEX_URL = new URL('./index.html', self.location).href;
+function eligible(request) {
+  const url = new URL(request.url);
+  return request.method === 'GET' && url.origin === self.location.origin &&
+    (url.protocol === 'https:' || url.protocol === 'http:') &&
+    !request.headers.has('range') &&
+    request.destination !== 'audio' && request.destination !== 'video' &&
+    !/\.(mp4|webm|mp3|ogg|wav|m4a)$/i.test(url.pathname);
+}
+
+function fullResponse(key, response) {
+  return response && response.status === 200 && !response.redirected &&
+    response.type !== 'opaque' && response.type !== 'opaqueredirect' &&
+    !response.headers.has('content-range') &&
+    // Don't let a host's HTML fallback replace a script, image, or stylesheet.
+    !(/\.(js|css|webmanifest|webp|png)$/i.test(new URL(key.url || key).pathname) &&
+      /^text\/html/i.test(response.headers.get('content-type')));
+}
+
+// Keep the latest successful home navigation in the offline index entry.
+function keyFor(request) {
+  return request.url === SCOPE ? INDEX_URL : request;
+}
+
+async function save(request, response) {
+  try {
+    if (!eligible(request) || !fullResponse(request, response)) return;
+    const copy = response.clone();
+    const cache = await caches.open(CACHE);
+    await cache.put(keyFor(request), copy);
+  } catch { /* storage denied, full, or an incomplete body */ }
+}
+
+async function fallback(request) {
+  try {
+    const cache = await caches.open(CACHE);
+    const key = request.mode === 'navigate' ? INDEX_URL : keyFor(request);
+    const response = await cache.match(key);
+    if (fullResponse(key, response)) return response;
+  } catch { /* treat a cache failure as a miss */ }
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
-    const cache = await caches.open(CACHE);
-    // Tolerant precache: one failed/404 asset must not fail the install.
-    await Promise.allSettled(PRECACHE.map((p) => cache.add(new URL(p, self.location).href)));
-    await self.skipWaiting();
+    await Promise.allSettled(PRECACHE.map(async (path) => {
+      const request = new Request(new URL(path, SCOPE), { cache: 'reload' });
+      await save(request, await fetch(request));
+    }));
+    try { await self.skipWaiting(); } catch { /* normal activation still works */ }
   })());
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
-    const keys = await caches.keys();
-    await Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)));
-    await self.clients.claim();
+    try {
+      const keys = await caches.keys();
+      await Promise.allSettled(keys.filter(k => k.startsWith(CACHE_PREFIX) && k !== CACHE)
+        .map(k => caches.delete(k)));
+    } catch { /* cache storage is optional */ }
+    try { await self.clients.claim(); } catch { /* control begins on the next navigation */ }
   })());
 });
 
-self.addEventListener('fetch', (event) => {
-  const req = event.request;
-  if (req.method !== 'GET') return; // pass non-GET straight through
-  const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return; // pass cross-origin through
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
-  if (req.headers.has('range')) return; // never intercept ranged (streaming) requests
-  event.respondWith(networkFirst(req));
-});
-
-// NETWORK-FIRST: always fetch from the network; cache the fresh response and
-// return it. Only when the network fetch fails (rejects) fall back to the
-// cache. The page-side registration asks the browser to re-check this worker
-// and calls registration.update() on load, so a new version activates quickly.
-async function networkFirst(req) {
+async function networkFirst(request, network) {
+  let timer;
   try {
-    const res = await fetch(req);
-    if (res && res.ok && res.status === 200 && !res.headers.has('content-range')) {
-      const cache = await caches.open(CACHE);
-      cache.put(req, res.clone()).catch(() => {});
-    }
-    return res;
-  } catch {
-    const cache = await caches.open(CACHE);
-    return (await cache.match(req)) || (await cache.match(req.url)) ||
-      (await cache.match(INDEX_URL)) ||
-      new Response('offline', { status: 503, headers: { 'Content-Type': 'text/plain' } });
+    const timeout = new Promise(resolve => { timer = setTimeout(resolve, TIMEOUT_MS); });
+    const response = await Promise.race([network, timeout]);
+    if (response && response.status < 500) return response;
+    const cached = await fallback(request);
+    if (cached) return cached;
+    // A timeout without a cached copy must still wait for the original fetch.
+    return (await network) || new Response('Offline', { status: 503 });
+  } finally {
+    clearTimeout(timer);
   }
 }
+
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+  try {
+    if (!eligible(request)) return;
+    const network = fetch(request, { cache: 'no-cache' }).catch(() => null);
+    // Clone before the caller can consume the body. Even if a timeout wins,
+    // keep the network fetch and cache write alive without delaying the page.
+    event.waitUntil(network.then(response => save(request, response)).catch(() => {}));
+    event.respondWith(networkFirst(request, network).catch(() => fetch(request)));
+  } catch {
+    event.respondWith(fetch(request));
+  }
+});

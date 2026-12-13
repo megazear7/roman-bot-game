@@ -59,7 +59,7 @@ export function createGame() {
     onSlideStart: null,
     onSlideEnd: null,
   };
-  g.enemies = Array.from({ length: 8 }, () => ({ alive: false, x: 0, y: 0, min: 0, max: 0, dir: 1, speed: 50, t: 0, spawnT: 0 }));
+  g.enemies = Array.from({ length: 8 }, () => ({ alive: false, x: 0, y: 0, min: 0, max: 0, dir: 1, speed: 50, phase: 0, spawnedAt: 0, spawnT: 0 }));
   return g;
 }
 
@@ -129,8 +129,9 @@ function spawnEnemy(g) {
   e.max = lane.x1 - ENEMY_W / 2;
   e.dir = Math.random() < 0.5 ? -1 : 1;
   e.speed = rand(38, 70);
-  e.t = rand(0, 10);
+  e.phase = rand(0, 10);
   e.spawnT = 0;
+  e.spawnedAt = g.time; // visual growth continues while the slide freezes damage timers
 }
 
 function burst(g, x, y, color, n, speed) {
@@ -224,8 +225,6 @@ function startSlide(g) {
   enterScreen(g, next, true);
   resetScreenEntities(g);
   const p = g.player;
-  // The player rides the strip: keep them visually on screen, auto-walking right,
-  // ending around x=70 on the new screen's left ledge.
   p.invuln = Math.max(p.invuln, SLIDE_DUR + 0.3);
   p.stun = 0;
   p.vx = 0;
@@ -241,11 +240,7 @@ function updateSlide(g, dt) {
   s.t += dt;
   const p = g.player;
   const q = Math.min(1, s.t / s.dur);
-  // Auto-walk right a short distance during the slide, ending at x=70 on the
-  // new screen (eased so it settles). In strip space the player travels from
-  // the old screen's right edge (x = W - w/2) to x = 70 on the new screen;
-  // the renderer slides the strip under them, so on screen they move from
-  // W - w/2 - shift to 70 + W - shift... they end at 70 once shift = W.
+  // Player x is already in viewport coordinates, including the strip's movement.
   const startX = W - p.w / 2, target = 70;
   const e = easeSlide(q); // smoothstep
   p.x = startX + (target - startX) * e;
@@ -308,6 +303,7 @@ export function update(g, dt, input) {
 
   moveBody(p, dt, g.screen);
   updateEdgeHold(g, dt, input);
+  if (g.slide) return; // avoid collisions on the new screen using the old screen's x
 
   // --- fell into the gap
   if (p.y > H + 110) {
@@ -323,7 +319,6 @@ export function update(g, dt, input) {
   let alive = 0;
   for (const e of g.enemies) {
     if (!e.alive) continue;
-    e.t += dt;
     e.spawnT += dt;
     e.x += e.dir * e.speed * dt;
     if (e.x < e.min) { e.x = e.min; e.dir = 1; }

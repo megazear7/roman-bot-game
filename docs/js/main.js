@@ -2,7 +2,7 @@ import M from './asset-manifest.js';
 import { createInput } from './input.js';
 import { createGame, startGame, update, easeSlide, W, H } from './game.js';
 import { render } from './render.js';
-import { unlockAudio } from './audio.js';
+import { unlockAudio, resumeAudio } from './audio.js';
 import { SCREENS } from './screens.js';
 
 const $ = (id) => document.getElementById(id);
@@ -19,25 +19,21 @@ const portrait = matchMedia('(orientation: portrait)');
 let ready = false;
 let overShownAt = 0;
 
-// One background element per screen definition: a muted looping video with a
-// poster fallback. Both are always in the DOM; visibility/position is driven by
-// the current screen and the slide transition (translateX in CSS px). The
-// poster image is also decoded into `img` so the canvas can paint it when a
-// video can't play (e.g. headless Chromium has no H.264).
+// Preload both videos, but only play visible ones. Each video has a native
+// poster fallback, including when the device can't decode H.264.
 const bgs = SCREENS.map((sc, i) => {
   const v = document.createElement('video');
   v.src = sc.background.video;
   v.poster = sc.background.poster;
   v.muted = true;
   v.loop = true;
-  v.autoplay = true;
   v.playsInline = true;
   v.preload = 'auto';
   v.setAttribute('aria-hidden', 'true');
   v.className = 'bg-video';
   v.id = `bg${i}`;
   document.body.insertBefore(v, canvas);
-  return { video: v, poster: null, playable: false, failed: false };
+  return v;
 });
 
 // Full-viewport "side bar" backdrop: one cover-scaled, blurred, darkened copy of
@@ -50,17 +46,13 @@ const backdrops = SCREENS.map((sc, i) => {
   el.className = 'bg-backdrop';
   el.id = `backdrop${i}`;
   el.setAttribute('aria-hidden', 'true');
-  document.body.insertBefore(el, bgs[0].video);
+  document.body.insertBefore(el, bgs[0]);
   return el;
 });
 
-function setVideoStyle(v, x) {
-  Object.assign(v.style, {
-    left: '0px', top: `${view.oy}px`,
-    width: `${W * view.scale}px`, height: `${H * view.scale}px`,
-    transform: `translateX(${x}px)`,
-  });
-}
+let backgroundsDirty = true;
+let contextLost = false;
+const paused = () => portrait.matches || document.hidden || contextLost;
 
 // Measure the OS safe-area insets (camera cutout / rounded corners) via a
 // hidden probe element; env() resolves to 0 where there is no safe area.
@@ -91,9 +83,16 @@ function resize() {
   view.ox = (vw - W * view.scale) / 2;
   view.oy = (vh - H * view.scale) / 2;
   view.safe = readSafeInsets();
-  canvas.width = Math.round(vw * view.dpr);
-  canvas.height = Math.round(vh * view.dpr);
-  for (const b of bgs) setVideoStyle(b.video, view.ox);
+  const width = Math.round(vw * view.dpr), height = Math.round(vh * view.dpr);
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+  for (const v of bgs) {
+    Object.assign(v.style, {
+      left: '0px', top: `${view.oy}px`,
+      width: `${W * view.scale}px`, height: `${H * view.scale}px`,
+    });
+  }
+  backgroundsDirty = true;
   input.layout(vw, vh, view.safe);
 }
 addEventListener('resize', resize);
@@ -103,24 +102,17 @@ if (window.visualViewport) visualViewport.addEventListener('resize', resize);
 portrait.addEventListener('change', resize);
 resize();
 
-const paused = () => portrait.matches || document.hidden;
-
+// Sprites are static sheets. Retain one loaded image per sheet for the whole run.
 function loadImage(src) {
   return new Promise((resolve, reject) => {
     const im = new Image();
-    im.onload = () => (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => resolve(im));
+    im.onload = async () => {
+      try { await im.decode(); } catch { /* drawImage can decode a loaded sheet */ }
+      if (im.complete && im.naturalWidth && im.naturalHeight) resolve(im);
+      else reject(new Error(`Invalid sprite sheet: ${src}`));
+    };
     im.onerror = () => reject(new Error(`Failed to load ${src}`));
     im.src = src;
-  });
-}
-
-function videoReady(v) {
-  // Don't block forever if the browser refuses to preload video (e.g. data saver).
-  return new Promise((resolve) => {
-    if (v.readyState >= 2) return resolve();
-    v.addEventListener('loadeddata', resolve, { once: true });
-    v.addEventListener('error', resolve, { once: true });
-    setTimeout(resolve, 5000);
   });
 }
 
@@ -130,18 +122,13 @@ async function preload() {
     ['heart', M.heart.src], ['heartLose', M.heartLose.src],
   ];
   let done = 0;
-  const total = jobs.length + bgs.length;
+  const total = jobs.length + backdrops.length;
   const tick = () => { $('pct').textContent = `${Math.round((++done / total) * 100)}%`; };
   await Promise.all([
     ...jobs.map(([key, src]) => loadImage(src).then((im) => { img[key] = im; tick(); })),
-    // All screen backgrounds (video + poster) are preloaded up front, so the
-    // slide transition never stutters and the poster is ready as a fallback.
-    ...bgs.map(async (b, i) => {
-      b.poster = await loadImage(SCREENS[i].background.poster).catch(() => null);
-      img[`bgPoster${i}`] = b.poster;
-      await videoReady(b.video);
-      b.playable = b.video.readyState >= 2 && !!b.video.videoWidth;
-      b.failed = !b.playable;
+    // A slow or unsupported video must never hold up the title screen.
+    ...backdrops.map(async (el) => {
+      try { await el.decode(); } catch { /* the video can still play */ }
       tick();
     }),
   ]);
@@ -151,65 +138,44 @@ async function preload() {
   $('tap-start').hidden = false;
 }
 
-function playVideo(v) {
-  const p = v.play();
-  if (p && p.catch) p.catch(() => { /* poster stays visible */ });
+async function playVideo(v) {
+  if (v.error || !v.paused || paused()) return;
+  try { await v.play(); } catch { /* leave the poster visible */ }
 }
 
-// Show only the current screen's background (and, mid-slide, the incoming one
-// sliding in from the right). Videos are paused when off-screen to save CPU;
-// both are frame-locked during a slide so the shared edge keeps matching.
+// Align once when the incoming video appears. Repeated seeks during a slide
+// would compete with playback on devices with limited decode capacity.
+game.onSlideStart = ({ screenIndex: i }) => {
+  const from = bgs[i - 1], to = bgs[i];
+  if (from.readyState >= 2 && to.readyState >= 2 && to.duration > 0) {
+    try { to.currentTime = from.currentTime % to.duration; } catch { /* not seekable */ }
+  }
+};
+
 function syncBackgrounds() {
   const cur = game.screenIndex;
-  const sliding = !!game.slide;
-  // Full-viewport backdrop: show only the current screen's copy (mid-slide,
-  // crossfade between the two so there is no visible pop).
-  for (let i = 0; i < backdrops.length; i++) {
-    const vis = i === cur || (sliding && i === cur - 1);
-    backdrops[i].style.visibility = vis ? 'visible' : 'hidden';
-    if (!vis) continue;
-    if (sliding) {
-      const q = easeSlide(Math.min(1, game.slide.t / game.slide.dur));
-      backdrops[i].style.opacity = String(i === cur ? q : 1 - q);
-    } else {
-      backdrops[i].style.opacity = '1';
-    }
-  }
-  const off = sliding ? -view.ox : 0; // world x=0 sits at screen x=ox when not sliding
+  const slide = game.slide;
+  const q = slide ? easeSlide(Math.min(1, slide.t / slide.dur)) : 1;
   for (let i = 0; i < bgs.length; i++) {
-    const b = bgs[i];
-    const visible = i === cur || (sliding && i === cur - 1);
-    if (!visible) {
-      if (!b.video.paused) b.video.pause();
-      b.video.style.visibility = 'hidden';
-      continue;
+    const v = bgs[i], backdrop = backdrops[i];
+    const visible = i === cur || (slide && i === cur - 1);
+    const visibility = visible ? 'visible' : 'hidden';
+    if (v.style.visibility !== visibility) {
+      backdrop.style.visibility = v.style.visibility = visibility;
+      if (visible) playVideo(v);
+      else v.pause();
     }
-    b.video.style.visibility = 'visible';
-    if (b.playable && b.video.paused) playVideo(b.video);
+    if (!visible) continue;
+    backdrop.style.opacity = String(i === cur ? q : 1 - q);
+    const x = view.ox + (i === cur ? 1 - q : -q) * W * view.scale;
+    v.style.transform = `translateX(${x}px)`;
   }
-  if (sliding) {
-    // q: 0 -> 1 eased slide progress; both screens form one strip that moves
-    // left. Outgoing screen sits at its old place minus shift; incoming screen
-    // starts just off the right edge and slides to the origin.
-    const q = easeSlide(Math.min(1, game.slide.t / game.slide.dur));
-    const shift = q * W * view.scale; // px the strip moves left
-    setVideoStyle(bgs[cur - 1].video, view.ox - shift);
-    setVideoStyle(bgs[cur].video, view.ox + W * view.scale - shift);
-    const a = bgs[cur - 1].video, b = bgs[cur].video;
-    if (a.playable && b.playable) {
-      // Keep the two loops frame-locked: match the incoming video's currentTime
-      // to the outgoing one's (mod the loop length) while it slides in.
-      if (Math.abs(a.currentTime - b.currentTime) > 0.15) b.currentTime = a.currentTime % (b.duration || a.duration || 1);
-      if (b.paused) playVideo(b);
-    }
-  } else {
-    setVideoStyle(bgs[cur].video, view.ox);
-  }
+  backgroundsDirty = !!slide; // one final pass after landing
 }
 
 // --- Fullscreen on first user gesture (when not installed as a PWA) ---
 // If the page isn't already displayed fullscreen/standalone, request element
-// fullscreen + landscape lock on the first pointerdown/touchend. Feature-
+// fullscreen + landscape lock on the first mouse press or touch release. Feature-
 // detected, errors swallowed, and cheap enough that a later tap can re-request
 // if the document left fullscreen unexpectedly (at most once per tap).
 function tryFullscreen() {
@@ -228,49 +194,42 @@ function tryFullscreen() {
     if (p && p.catch) p.catch(() => {});
   } catch { /* ignore */ }
 }
-let lastFsTap = 0;
-// The game's own start/restart taps (pointerdown on an overlay) call
-// e.preventDefault(), which suppresses the capture-phase pointerdown here, so
-// the first fullscreen request comes from the "Tap to start" click instead —
-// still a user gesture, still on the same tap that starts the game.
-document.addEventListener('pointerdown', () => {
-  const now = performance.now();
-  if (now - lastFsTap < 100) return; // at most once per tap/gesture
-  lastFsTap = now;
-  tryFullscreen();
-}, { capture: true });
-document.addEventListener('touchend', () => {
-  const now = performance.now();
-  if (now - lastFsTap < 100) return;
-  lastFsTap = now;
-  tryFullscreen();
-}, { capture: true, passive: true });
-document.addEventListener('click', () => {
-  const now = performance.now();
-  if (now - lastFsTap < 100) return;
-  lastFsTap = now;
-  tryFullscreen();
-}, { capture: true });
-
-// Register the service worker (offline support) with a relative URL so it works
-// under both the GitHub Pages sub-path and a Netlify preview root. Failures are
-// ignored (e.g. plain-http origins where SWs are unavailable). updateViaCache:
-// 'none' makes the browser always re-fetch sw.js (never serving it from the
-// HTTP cache), and registration.update() on load checks for a new worker now,
-// so installed apps pick up a new sw.js as soon as it is deployed.
-addEventListener('load', () => {
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
-      .then((reg) => reg.update().catch(() => {}))
-      .catch(() => {});
-  }
+// Touch activation is available on release. Resume audio before fullscreen
+// consumes the activation, and retry even if a previous gesture was denied.
+function onGesture() {
+  if (!ready) return;
+  unlockAudio();
+  if (!document.fullscreenElement && !document.webkitFullscreenElement) tryFullscreen();
+}
+document.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'mouse') onGesture();
+  else if (ready) unlockAudio();
+}, true);
+document.addEventListener('pointerup', (e) => {
+  if (e.pointerType !== 'mouse') onGesture();
+}, true);
+document.addEventListener('keydown', (e) => {
+  if (ready && !e.repeat) unlockAudio();
 });
+
+// A new worker may claim the page, but the current game keeps its loaded
+// modules and sheets until the next natural navigation.
+let registration;
+let lastCheck = -Infinity;
+async function checkForUpdate() {
+  if (!('serviceWorker' in navigator) || performance.now() - lastCheck < 60000) return;
+  lastCheck = performance.now();
+  try {
+    registration ??= await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
+    await registration.update();
+  } catch { registration = null; /* retry on the next foreground check */ }
+}
+addEventListener('load', checkForUpdate);
 
 titleEl.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   if (!ready) return;
-  unlockAudio();
-  for (const b of bgs) if (b.playable) playVideo(b.video);
+  playVideo(bgs[0]);
   titleEl.hidden = true;
   input.reset();
   input.state.enabled = true;
@@ -280,10 +239,10 @@ titleEl.addEventListener('pointerdown', (e) => {
 overEl.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   if (performance.now() - overShownAt < 700) return; // avoid instant restart from a frantic tap
-  unlockAudio();
   overEl.hidden = true;
   input.reset();
   input.state.enabled = true;
+  backgroundsDirty = true;
   startGame(game); // resets to screen 1 with fresh state
 });
 
@@ -301,13 +260,38 @@ for (const ev of ['contextmenu', 'selectstart', 'dblclick', 'gesturestart']) {
   document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
 }
 document.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden || !ready) return;
-  for (const b of bgs) if (b.playable && b.video.style.visibility !== 'hidden') playVideo(b.video);
-});
 
 let last = performance.now();
 let acc = 0;
+function pauseMedia() {
+  input.reset();
+  for (const v of bgs) v.pause();
+}
+function restoreMedia() {
+  if (paused()) return;
+  last = performance.now();
+  acc = 0;
+  resumeAudio();
+  for (const v of bgs) if (v.style.visibility === 'visible') playVideo(v);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pauseMedia();
+  else { restoreMedia(); checkForUpdate(); }
+});
+addEventListener('pagehide', pauseMedia);
+addEventListener('pageshow', (e) => {
+  if (e.persisted) { restoreMedia(); checkForUpdate(); }
+});
+document.addEventListener('freeze', pauseMedia);
+document.addEventListener('resume', restoreMedia);
+portrait.addEventListener('change', () => portrait.matches ? pauseMedia() : restoreMedia());
+canvas.addEventListener('contextlost', () => { contextLost = true; pauseMedia(); });
+canvas.addEventListener('contextrestored', () => {
+  contextLost = false;
+  resize();
+  restoreMedia(); // the next animation frame repaints the entire 2D canvas
+});
+
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000);
@@ -320,7 +304,7 @@ function frame(now) {
     acc -= STEP;
   }
   if (ready) {
-    syncBackgrounds();
+    if (backgroundsDirty || game.slide) syncBackgrounds();
     render(ctx, game, img, view, input.state);
   }
 }

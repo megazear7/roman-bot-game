@@ -32,21 +32,20 @@ export function render(ctx, g, img, view, input) {
     ctx.save();
     ctx.translate(-shift, 0);
     drawStars(ctx, g, img.star, g.slideOut && g.slideOut.stars);
-    for (const e of (g.slideOut && g.slideOut.enemies) || []) drawSlime(ctx, e);
+    for (const e of (g.slideOut && g.slideOut.enemies) || []) drawSlime(ctx, e, g.time);
     ctx.restore();
     ctx.save();
     ctx.translate(W - shift, 0);
     drawStars(ctx, g, img.star, g.stars);
-    for (const e of g.enemies) if (e.alive) drawSlime(ctx, e);
-    drawPlayer(ctx, g, img);
-    drawParticles(ctx, g);
+    for (const e of g.enemies) if (e.alive) drawSlime(ctx, e, g.time);
     ctx.restore();
   } else {
     drawStars(ctx, g, img.star, g.stars);
-    for (const e of g.enemies) if (e.alive) drawSlime(ctx, e);
-    drawPlayer(ctx, g, img);
-    drawParticles(ctx, g);
+    for (const e of g.enemies) if (e.alive) drawSlime(ctx, e, g.time);
   }
+  // updateSlide already moves the player across the viewport.
+  drawPlayer(ctx, g, img);
+  drawParticles(ctx, g);
   ctx.restore();
 
   // ---- screen space (CSS px)
@@ -55,9 +54,10 @@ export function render(ctx, g, img, view, input) {
   if (g.state === 'playing') drawJoystick(ctx, input.joy);
 }
 
-function drawSlime(ctx, e) {
-  const sq = 1 + Math.sin(e.t * 7) * 0.08;
-  const grow = Math.min(1, e.spawnT / 0.35);
+function drawSlime(ctx, e, time) {
+  const age = time - e.spawnedAt;
+  const sq = 1 + Math.sin((e.phase + age) * 7) * 0.08;
+  const grow = Math.min(1, age / 0.35);
   const w = 46 / sq * grow, h = 34 * sq * grow;
   const x = e.x, y = e.y;
   ctx.fillStyle = 'rgba(0,0,0,0.25)';
@@ -114,7 +114,7 @@ function drawStars(ctx, g, sheet, stars) {
 function drawPlayer(ctx, g, img) {
   const p = g.player;
   if (p.dead) return;
-  if (p.invuln > 0 && Math.floor(p.invuln * 12) % 2 === 1) return;
+  if (!g.slide && p.invuln > 0 && Math.floor(p.invuln * 12) % 2 === 1) return;
   const attacking = p.attackT < ATTACK.dur;
   const m = attacking ? M.attack : M.idle;
   const f = attacking
@@ -187,7 +187,7 @@ function outlinedText(ctx, text, x, y, fill) {
 }
 
 function drawHud(ctx, g, img, view) {
-  const { scale, safe } = view;
+  const { scale, safe, ox, oy } = view;
   const vw = view.vw, vh = view.vh;
   // HUD is anchored to the safe-area corners of the FULL viewport (not the
   // 16:9 world rect), so hearts/score never hide under a cutout or rounded

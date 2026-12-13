@@ -135,35 +135,23 @@ player is invulnerable for the slide; score, hearts, star counter and best score
 persist. The last screen's right edge is a wall (no transition). Game over →
 "Tap to restart" resets to screen 1 with fresh state.
 
-During the slide both background videos are visible and kept frame-locked (the
-incoming video's `currentTime` is matched to the outgoing one's). Only the
-on-screen videos play; the other is paused. All backgrounds are preloaded during
-loading so the slide never stutters. If a video can't play (e.g. headless
-Chromium), the WebP poster is shown instead.
+At the start of the slide the incoming video seeks once to match the outgoing
+loop when both are ready. Only visible videos play. Each has a WebP poster for
+offline use or devices without H.264 support.
 
 ## PWA (installable, fullscreen)
 
-The game is an installable PWA: `docs/manifest.webmanifest` (display `fullscreen`,
-192/512 icons + maskable variants + apple-touch-icon in `docs/icons/`) and a service
-worker (`docs/sw.js`) that precaches the app shell (HTML/CSS/JS, manifest, icons,
-webp posters) and serves it offline. `main.js` registers the SW with a relative URL,
-so it works under both the GitHub Pages sub-path and the Netlify preview root.
-
-**Known limitations:**
-- **Video files are not cached by the service worker** — requests with a `Range`
-  header, `destination: video|audio`, and URLs ending in `.mp4/.webm/.mp3/.ogg/.wav/.m4a`
-  bypass the worker entirely and always go to the network. So the animated video
-  backgrounds need a network connection on every load (the static webp posters *are*
-  cached, and are also used full-viewport as the blurred backdrop, so offline the game
-  still looks right).
-- iOS Safari has no `display-mode: fullscreen`; the best it can do is
-  `apple-mobile-web-app-capable` (standalone).
-- Chrome only goes fullscreen when installed, or via the first-tap fullscreen
-  request in `main.js` (which may be blocked/ignored in some contexts).
-- The first load needs network: the service worker can only serve the app offline
-  after it has installed and precached.
-- **Bump `CACHE` in `docs/sw.js` on every release** that changes `docs/`; old
-  caches are deleted on activate.
+The slide used to freeze the player's blink on a hidden frame, apply the slide
+offset twice and stall slime growth, while clearing all stars could leave the
+canvas transparent after a HUD error.
+The renderer now keeps the player and slimes visible during the slide, and the
+game retries interrupted audio on return or the next gesture.
+After an online install, the scope-relative worker tries the network first for
+the app shell, icons, posters and sprite sheets, uses validated cached copies on
+failure or after five seconds, and saves late responses for next time.
+Media and range requests bypass the worker, and updates take effect on the next
+natural page load without interrupting play (bump `CACHE_VERSION` in `docs/sw.js`
+for each release).
 
 ## Smoke test (optional)
 

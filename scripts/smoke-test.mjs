@@ -33,11 +33,18 @@ try {
   const browser = await chromium.launch();
   const context = await browser.newContext({ viewport: { width: 915, height: 412 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   const page = await context.newPage();
+  await page.addInitScript(() => {
+    window.AudioContext = class extends AudioContext {
+      constructor(...args) { super(...args); window.gameAudio = this; }
+    };
+  });
   const errors = [];
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto(`http://localhost:${PORT}/`);
   await page.waitForSelector('#tap-start', { state: 'visible', timeout: 15000 });
+  await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated', null, { timeout: 15000 });
+  check('service worker active', await page.evaluate(async () => !!(await navigator.serviceWorker.ready).active));
   await page.screenshot({ path: 'test-results/start.png' });
 
   const cdp = await context.newCDPSession(page);
@@ -62,6 +69,23 @@ try {
     const v = document.getElementById(`bg${i}`);
     return v && v.style.visibility !== 'hidden';
   }, i);
+  // Sample the transparent world layer, away from the HUD and joystick.
+  const painted = () => {
+    const { game: g, view: { dpr, scale, ox, oy } } = romanBot;
+    const ctx = document.getElementById('game').getContext('2d');
+    const visible = (x, y, purple = false) => {
+      const pixels = ctx.getImageData((ox + x * scale) * dpr - 10, (oy + y * scale) * dpr - 10, 20, 20).data;
+      let count = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        const color = purple ? pixels[i + 2] > 170 && pixels[i + 1] < 100 : pixels[i] > 180;
+        if (color && pixels[i + 3] > 200) count++;
+      }
+      return count > 50;
+    };
+    const star = g.stars[3];
+    if (!visible(g.player.x, g.player.y - 50)) return false;
+    return !!g.slide || (visible(star.x, star.y) && g.enemies.some(e => e.alive && visible(e.x, e.y - 10, true)));
+  };
 
   await page.touchscreen.tap(450, 200);
   await sleep(300);
@@ -156,6 +180,8 @@ try {
   // Mid-slide: input locked, player invulnerable.
   const mid = await game(() => ({ slide: !!romanBot.game.slide, inv: romanBot.game.player.invuln }));
   check('slide locks input / player invulnerable', mid.slide && mid.inv > 0.5, JSON.stringify(mid));
+  await page.waitForFunction(() => romanBot.game.slide?.t >= 0.45, null, { timeout: 3000 });
+  check('player painted mid-slide', await game(painted));
   await page.screenshot({ path: 'test-results/slide-mid.png' });
   await page.waitForFunction(() => !romanBot.game.slide, null, { timeout: 3000 });
   await stopDrift;
@@ -172,6 +198,10 @@ try {
   check('after slide: screen 2 background visible, screen 1 hidden', s2.bg1 && !s2.bg0);
   const screen2StarCount = await game(() => romanBot.screens[1].stars.length);
   check('screen 2 has its own star set', s2.stars === screen2StarCount, `stars=${s2.stars}/${screen2StarCount}`);
+  // Allow for the normal invulnerability blink after landing.
+  check('screen 2 player, star and slime painted',
+    await page.waitForFunction(painted, null, { timeout: 1000 }).then(() => true, () => false));
+  check('audio running after slide', await game(() => window.gameAudio?.state === 'running'));
 
   // Screen 2's gap: falling in costs a heart and respawns on screen 2's left ledge.
   const livesBefore = await game(() => romanBot.game.lives);
@@ -245,14 +275,6 @@ try {
   const expectedSizes = ['192x192', '512x512', '192x192', '512x512'];
   check('icon files exist with declared sizes', iconOk.every((s, i) => s === expectedSizes[i]), iconOk.join(','));
 
-  // Service worker registers and becomes active.
-  const swActive = await game(async () => {
-    if (!('serviceWorker' in navigator)) return false;
-    const reg = await navigator.serviceWorker.ready;
-    return !!reg.active;
-  }).catch(() => false);
-  check('service worker active', swActive === true);
-
   await sleep(300);
   await page.setViewportSize({ width: 2340, height: 1080 });
   await sleep(300);
@@ -279,6 +301,11 @@ try {
   await touch('touchEnd', []);
   check('wide viewport: game still playing', (await game(() => romanBot.game.state)) === 'playing');
 
+  // Exercise the HUD message that used to throw and leave globalAlpha at zero.
+  await game(() => {
+    for (const star of romanBot.game.stars) Object.assign(star, { alive: false, timer: 10 });
+  });
+  await page.waitForFunction(() => romanBot.game.toast.t < 1, null, { timeout: 2000 });
   check('no console errors', errors.length === 0, errors.join(' | '));
   await browser.close();
 } finally {
