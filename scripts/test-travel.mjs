@@ -1,0 +1,370 @@
+// Exercise transitions with real engine ticks and in-memory links only.
+import assert from 'node:assert/strict';
+import { createGame, startGame, update, goToLevel, travelEdge, travelDoor, nearbyDoor } from '../docs/js/game.js';
+import { createInput } from '../docs/js/input.js';
+import { LEVELS, SCREENS } from '../docs/js/screens.js';
+import { STEP } from '../docs/js/world.js';
+
+Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => '250' } });
+const g = createGame();
+const p = g.player;
+const tick = (moveX = 0, jumpHeld = false, attack = false) => update(g, STEP, { moveX, jumpHeld, attack });
+function advance(seconds, moveX = 0) {
+  for (let i = 0; i < Math.round(seconds / STEP); i++) tick(moveX);
+}
+function peaceful() {
+  g.enemies.length = 0;
+  g.spawnTimer = 1e9;
+}
+function finishTravel() {
+  for (let i = 0; i < 150 && (g.slide || g.fade); i++) tick();
+  assert(!g.slide && !g.fade && p.onGround);
+}
+function position(x, y, dir) {
+  assert.deepEqual([p.x, p.y, p.dir], [x, y, dir]);
+}
+function totals() {
+  return [g.lives, g.score, g.starCount, g.best];
+}
+
+startGame(g);
+peaceful();
+advance(2, -1);
+position(30, 420, -1);
+assert(!g.slide && !g.fade);
+Object.assign(p, { x: 994, y: 245, vx: 0 });
+advance(.3, 1);
+assert(g.edgeT > .25 && !g.slide);
+tick();
+assert.equal(g.edgeT, 0);
+advance(.51, 1);
+assert.equal(g.slide.dir, 1);
+finishTravel();
+position(70, 243, 1);
+peaceful();
+advance(.5, -1);
+assert(!g.slide && g.edgeT > .25);
+advance(.25, -1);
+assert.equal(g.slide.dir, -1);
+const frozen = structuredClone(g.enemies);
+const before = totals();
+for (let i = 0; i < 60; i++) tick(1, true, true);
+assert.deepEqual(g.enemies, frozen);
+assert(p.x > 450 && p.x < 700 && p.invuln > 0 && p.attackT === 9);
+finishTravel();
+position(954, 245, -1);
+assert.deepEqual(totals(), before);
+Object.assign(p, { x: 523, y: 680 });
+advance(.1);
+position(934, 245, -1);
+assert.equal(g.lives, 2);
+console.log('PASS edge holds, slides, frozen enemies, totals and reverse respawn');
+
+// Walk down from the east, jump onto the stone and clear the gap heading west.
+assert(goToLevel(g, 'rome', 'gate'));
+peaceful();
+advance(2, 1);
+position(994, 444, 1);
+assert(!g.slide && !g.fade);
+assert(travelEdge(g, 'left'));
+finishTravel();
+position(954, 243, -1);
+peaceful();
+advance(2, -1);
+position(605, 392, -1);
+tick(-1, true);
+advance(.38, -1);
+advance(.4);
+assert(p.y === 318 && p.onGround && p.x >= 483 && p.x <= 575);
+for (let i = 0; p.x > 493 && i < 60; i++) tick(-1);
+tick(-1, true);
+advance(.75, -1);
+assert(p.y === 243 && p.onGround && p.x < 352 && g.lives === 2);
+console.log('PASS right wall and continuous east-to-west traversal of screen 2');
+
+function cross(fn, route, expected) {
+  assert(fn(g, route), route);
+  finishTravel();
+  assert.equal(g.screen.id, expected);
+}
+
+goToLevel(g, 'rome', 'gate');
+g.isScreenReady = () => false;
+assert(travelDoor(g, 'gate'));
+advance(1.1);
+assert.equal(g.screen.id, 'rome-3');
+assert.equal(g.fade.t, g.fade.half);
+assert(g.fade.wait > .35);
+g.isScreenReady = () => true;
+finishTravel();
+position(80, 333, 1);
+peaceful();
+Object.assign(p, { x: 994, y: 448 });
+g.isScreenReady = () => false;
+advance(.9, 1);
+assert(!g.slide && g.edgeT > .8);
+tick();
+assert.equal(g.edgeT, 0);
+g.isScreenReady = () => true;
+console.log('PASS fade waits for media and pending edge holds can be cancelled');
+
+cross(travelEdge, 'left', 'rome-3');
+assert(!travelEdge(g, 'right')); // wall, even with history
+cross(travelDoor, 'gate', 'fields-1');
+cross(travelEdge, 'right', 'fields-2');
+cross(travelEdge, 'right', 'fields-3');
+assert(!travelDoor(g, 'alps') && !travelEdge(g, 'right'));
+cross(travelEdge, 'left', 'fields-2');
+cross(travelDoor, 'ostia-path', 'docks-1');
+cross(travelDoor, 'boat', 'screen-1');
+assert(!travelEdge(g, 'left'));
+cross(travelEdge, 'right', 'screen-2');
+cross(travelDoor, 'ostia-road', 'docks-3');
+position(944, 411, -1);
+cross(travelEdge, 'right', 'screen-2');
+cross(travelDoor, 'ostia-road', 'docks-3');
+cross(travelEdge, 'left', 'docks-2');
+cross(travelEdge, 'left', 'docks-1');
+cross(travelEdge, 'left', 'fields-2');
+position(334, 448, -1);
+console.log('PASS all real door and edge routes, hard walls and inactive sign');
+
+function hold(seconds, controls = {}) {
+  for (let i = 0; i < Math.round(seconds / STEP); i++) {
+    update(g, STEP, { moveX: 0, doorHeld: true, ...controls });
+  }
+}
+
+function standAt(id) {
+  peaceful();
+  const door = g.screen.doors.find(d => d.id === id);
+  Object.assign(p, { x: door.x, y: door.y, onGround: true, vx: 0, vy: 0, invuln: 0 });
+  assert.equal(nearbyDoor(g), door);
+  return door;
+}
+
+function landed(level, name) {
+  const e = LEVELS[level].entries[name];
+  assert.equal(g.level.id, level);
+  assert.equal(g.screenIndex, e.screen);
+  position(e.x, e.y, e.facing === 'right' ? 1 : -1);
+  assert(p.onGround && !g.fade && !g.slide);
+}
+
+function enter(id, level, entry) {
+  const door = standAt(id);
+  const visits = g.travelStack.length;
+  const saved = totals();
+  hold(.5);
+  assert(Math.abs(g.doorProgress - .5) < .01 && !g.fade);
+  tick();
+  assert(g.doorProgress > 0 && g.doorProgress < .5);
+  advance(.2);
+  assert(!g.doorProgress && !g.fade && p.attackT > 1);
+  hold(1.1);
+  assert(g.fade.door === door && g.fade.walk > 0 && g.fade.walk < 1 && !g.fade.t);
+  assert(!travelDoor(g, id) && !travelEdge(g, 'left'));
+  assert.equal(g.travelStack.length, visits + 1);
+  assert(p.invuln > 0 && p.attackT > 1);
+  hold(.4, { jumpHeld: true, attack: true, moveX: -1 });
+  assert(g.fade.t > 0 && p.onGround && p.x === door.x && p.attackT > 1);
+  finishTravel();
+  landed(level, entry);
+  assert.deepEqual(totals(), saved);
+}
+
+// Walk from the current landing to the next screen or level without
+// repositioning. These routes have solid ground, so jump at each riser.
+function walkOut(dir, screen) {
+  peaceful();
+  for (let i = 0; i < 7 / STEP && !g.slide && !g.fade; i++) {
+    const blocked = p.onGround && !p.vx && p.x > 50 && p.x < 974;
+    tick(dir, i > 0 && blocked);
+  }
+  assert(g.slide || g.fade, 'walk out of ' + g.screen.id);
+  finishTravel();
+  assert.equal(g.screen.id, screen);
+}
+
+goToLevel(g, 'rome', 'gate');
+enter('gate', 'fields', 'west');
+walkOut(1, 'fields-2');
+enter('ostia-path', 'docks', 'west');
+enter('boat', 'rome', 'tiber');
+assert.deepEqual(g.travelStack.map(o => o.level), ['rome', 'fields', 'docks']);
+goToLevel(g, 'rome', 'ostia-road');
+enter('ostia-road', 'docks', 'east');
+walkOut(-1, 'docks-2');
+walkOut(-1, 'docks-1');
+walkOut(-1, 'fields-2');
+landed('fields', 'ostia-path');
+walkOut(-1, 'fields-1');
+walkOut(-1, 'rome-3');
+landed('rome', 'gate');
+goToLevel(g, 'docks', 'east');
+walkOut(1, 'screen-2');
+landed('rome', 'ostia-road');
+goToLevel(g, 'fields', 'ostia-path');
+walkOut(1, 'fields-3');
+standAt('alps');
+hold(1.1);
+assert(!g.doorProgress && !g.fade && !g.travelStack.length);
+console.log('PASS held doors, full loop, westbound docks and countryside, all static links and locked Alps');
+
+goToLevel(g, 'rome', 'gate');
+standAt('gate');
+hold(.4);
+hold(.01, { jumpHeld: true });
+assert(!nearbyDoor(g) && !g.doorHold);
+hold(2);
+assert(!g.fade && !g.doorProgress);
+tick();
+hold(.4);
+hold(.6, { moveX: 1 });
+assert(!nearbyDoor(g) && !g.fade && !g.doorProgress);
+tick();
+standAt('gate');
+const slime = { alive: true, x: 600, y: p.y, dir: 1, min: 560, max: 980, speed: 50, spawnT: 1 };
+g.enemies.push(slime);
+hold(.5, { moveX: 1 });
+assert(p.x === 746 && slime.x > 620 && g.doorProgress > .49);
+slime.x = p.x;
+const lives = g.lives;
+hold(.01);
+assert.equal(g.lives, lives - 1);
+assert(!g.doorHold && !p.onGround);
+peaceful();
+hold(2);
+assert(!g.fade && !g.doorProgress);
+console.log('PASS movement, jump and damage cancel holds until release, enemies move while filling');
+
+// Simulate two independent Pointer Events on a letterboxed mobile canvas.
+const canvas = new EventTarget();
+const win = new EventTarget();
+globalThis.addEventListener = win.addEventListener.bind(win);
+globalThis.matchMedia = () => ({ matches: false });
+const view = { ox: 120, oy: 12, scale: .65 };
+const input = createInput(canvas, g, view);
+input.layout(906, 400);
+input.state.enabled = true;
+function pointer(type, id, x, y, age = 0) {
+  const event = new Event(type);
+  Object.assign(event, { pointerId: id, clientX: x, clientY: y, pointerType: 'touch' });
+  Object.defineProperty(event, 'timeStamp', { value: performance.now() - age });
+  canvas.dispatchEvent(event);
+}
+function poll(seconds) {
+  for (let i = 0; i < Math.round(seconds / STEP); i++) {
+    input.poll();
+    update(g, STEP, input.state);
+  }
+}
+goToLevel(g, 'rome', 'ostia-road');
+standAt('ostia-road');
+pointer('pointerdown', 2, 800, 100);
+poll(.01);
+assert(p.attackT > 1 && !g.doorProgress);
+pointer('pointerup', 2, 800, 100);
+poll(.01);
+assert(p.attackT < .1 && !g.fade);
+poll(.5);
+const joy = input.state.joy;
+pointer('pointerdown', 1, joy.cx + 35, joy.cy);
+pointer('pointerdown', 2, 800, 100, 200);
+poll(.32);
+assert(joy.id === 1 && p.x === 190 && g.doorProgress > .35 && p.attackT > .5);
+pointer('pointerup', 2, 800, 100);
+poll(.18);
+assert(joy.id === 1 && p.x > 200 && !g.doorProgress && !g.fade && p.attackT > .5);
+pointer('pointerup', 1, joy.cx, joy.cy);
+for (const [x, y] of [[190, 85], [230, 200]]) {
+  standAt('ostia-road');
+  pointer('pointerdown', 3, view.ox + x * view.scale, view.oy + y * view.scale, 200);
+  poll(.35);
+  assert(g.doorProgress > .4);
+  pointer('pointercancel', 3);
+  poll(.25);
+  assert(!g.doorProgress && p.attackT > 1 && !g.fade);
+}
+pointer('pointerdown', 4, 800, 100, 200);
+poll(.9);
+assert(g.fade && !g.doorHold);
+pointer('pointerup', 4, 800, 100);
+finishTravel();
+landed('docks', 'east');
+console.log('PASS short tap, simultaneous stick and hold, padded sprite and ring hit tests, pointer cancellation');
+
+// An edge arrival inside the trigger zone cannot immediately send us back.
+goToLevel(g, 'fields', { screen: 0, x: 40, y: 333, facing: 'right' });
+peaceful();
+advance(1, -1);
+assert(!g.fade && !g.edgeT);
+advance(.3, 1);
+assert(p.x > 50);
+walkOut(-1, 'rome-3');
+landed('rome', 'gate');
+
+// Enter for real and temporarily remove the static link to test the
+// recorded approach side, including an input held through the fade.
+const staticLink = LEVELS.fields.edges.left;
+LEVELS.fields.edges.left = null;
+standAt('gate');
+p.x += 20;
+const key = (type, code) => win.dispatchEvent(Object.assign(new Event(type), { code }));
+key('keydown', 'KeyE');
+poll(1.1);
+assert(g.fade && g.fade.door.id === 'gate');
+const origin = g.travelStack.at(-1);
+assert(origin.level === 'rome' && origin.entry.x > 746);
+key('keydown', 'ArrowLeft');
+poll(2);
+key('keyup', 'ArrowLeft');
+key('keyup', 'KeyE');
+landed('fields', 'west');
+walkOut(-1, 'rome-3');
+position(origin.entry.x, origin.entry.y, 1);
+assert(!nearbyDoor(g) && g.travelStack.at(-1) !== origin);
+LEVELS.fields.edges.left = staticLink;
+console.log('PASS edge rearming, keyboard input lock and history return beside the gate');
+
+// Temporarily allow returns to exercise the optional history policy.
+LEVELS.rome.edges.left = null;
+// A test-only destination reuses screen 2 at local index 0. A static link
+// loops back into Rome, then two unlinked edges unwind in reverse order.
+LEVELS.fixture = {
+  id: 'fixture', name: 'Test', screens: ['screen-2'],
+  entries: { in: { ...SCREENS[1].respawn.right, screen: 0 } },
+  edges: { left: null, right: { level: 'rome', entry: 'start' } },
+};
+SCREENS[0].doors.push({
+  id: 'test', kind: 'gate', x: 260, y: 420, w: 72, h: 120, label: 'Test',
+  target: { level: 'fixture', entry: 'in' },
+});
+goToLevel(g, 'rome', 'start');
+const saved = totals();
+assert(!travelDoor(g, 'missing') && !goToLevel(g, 'rome', 'missing'));
+assert(travelDoor(g, 'test'));
+assert(!travelEdge(g, 'right') && !travelDoor(g, 'test'));
+advance(.3);
+assert.equal(g.level.id, 'rome');
+finishTravel();
+assert(g.level.id === 'fixture' && g.screen === SCREENS[1] && g.screenIndex === 0);
+position(934, 243, -1);
+assert(travelEdge(g, 'right'));
+finishTravel();
+position(90, 420, 1);
+assert.equal(g.travelStack.length, 2);
+assert(travelEdge(g, 'left'));
+finishTravel();
+position(954, 243, -1);
+assert(travelEdge(g, 'left'));
+finishTravel();
+position(190, 420, -1);
+assert.equal(g.travelStack.length, 0);
+assert.deepEqual(totals(), saved);
+assert(!travelEdge(g, 'left'));
+assert(travelDoor(g, 'test'));
+startGame(g);
+assert(!g.fade && !g.travelStack.length);
+position(90, 420, 1);
+console.log('PASS door, static edge, loop, nested returns, restart and invalid targets');

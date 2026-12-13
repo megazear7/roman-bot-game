@@ -1,41 +1,29 @@
-// Screen definitions for level 1.
-//
-// Each entry describes one 1024x576 world-space screen:
-//   id          unique string (used by the debug hook / analytics)
-//   background  { video, poster } file names under ./assets/ (poster shows if the video can't play)
-//   solids      walkable stone blocks: { x0, x1, top }. The top face is walkable and the
-//               vertical faces at x0/x1 are solid walls (see moveBody in world.js).
-//   gap         [x0, x1] horizontal span with NO floor (falling through costs a heart)
-//   bounds      { left, right } horizontal world bounds. left < 0 makes that edge a wall
-//               (blocks walking out); right > W leaves the edge open for a slide transition.
-//   spawn       player entry/respawn point { x, y } (y is the ledge top the player stands on)
-//   stars       star centre positions [{ x, y }]
-//   enemies     { max, lanes: [solidIndex...] } slime setup: lanes pick which solids slimes
-//               patrol (within the lane's own x-range only); max is the max simultaneously
-//               alive. Respawn rules: one spawns every few seconds while below max, never
-//               on top of the player.
-//
-// To add a screen 3 later: append an entry here and add its background files (video +
-// poster) to the asset pipeline (scripts/build_bg2.py shows the recipe for a continuation
-// background). No engine code needs to change.
+// 1024x576 world coordinates. Solids run left to right, with gaps wherever
+// consecutive blocks don't meet. Each top is walkable and each side is a wall.
+// Backgrounds are { video, poster } or { image }, relative to the document.
+// Doors use bottom-centre coordinates, like entries and respawn points.
+// A null door target marks a future route. Outer edges are 'wall', a
+// static { level, entry } link or null to retrace travel history.
+import M from './asset-manifest.js';
 
 export const W = 1024;
 export const H = 576;
-export const GRAVITY = 2300;
-export const MAX_FALL = 1400;
 
 const SCREEN_1 = {
   id: 'screen-1',
-  background: { video: './assets/bg.mp4', poster: './assets/bg.webp' },
+  background: M.background,
   solids: [
     { x0: 0, x1: 467, top: 420 }, // left ledge
     { x0: 578, x1: 750, top: 388 }, // step 1
     { x0: 750, x1: 835, top: 322 }, // step 2
     { x0: 835, x1: W, top: 245 }, // step 3 (highest)
   ],
-  gap: [467, 578],
-  bounds: { left: 0, right: W }, // right edge is open -> slide transition to screen 2
-  spawn: { x: 90, y: 420 },
+  bounds: { left: 0, right: W },
+  respawn: {
+    left: { x: 90, y: 420, facing: 'right' },
+    right: { x: W - 90, y: 245, facing: 'left' },
+  },
+  doors: [],
   stars: [
     { x: 190, y: 376 },
     { x: 380, y: 376 },
@@ -52,26 +40,168 @@ const SCREEN_1 = {
 // Screen 2 geometry was measured from its background (docs/assets/bg2.*), see README.
 const SCREEN_2 = {
   id: 'screen-2',
-  background: { video: './assets/bg2.mp4', poster: './assets/bg2.webp' },
+  background: M.backgrounds['screen-2'],
   solids: [
     { x0: 0, x1: 352, top: 243 }, // high left ledge (continues from screen 1's y 245 step)
-    { x0: 483, x1: 720, top: 392 }, // step A
+    { x0: 483, x1: 575, top: 318, stoneBase: 392 }, // limestone step on A
+    { x0: 575, x1: 720, top: 392 }, // step A
     { x0: 720, x1: 836, top: 325 }, // step B
     { x0: 836, x1: W, top: 243 }, // step C (touches the right edge)
   ],
-  gap: [352, 483],
-  bounds: { left: 0, right: W }, // left edge is a wall; right edge open for a future screen 3
-  spawn: { x: 90, y: 243 },
+  bounds: { left: 0, right: W },
+  respawn: {
+    left: { x: 90, y: 243, facing: 'right' },
+    right: { x: W - 90, y: 243, facing: 'left' },
+  },
+  doors: [{
+    id: 'ostia-road', kind: 'sign', x: 190, y: 243, w: 60, h: 126,
+    label: 'Via Ostiensis - to the Port of Ostia', target: { level: 'docks', entry: 'east' },
+  }],
   stars: [
     { x: 120, y: 199 }, // over the left ledge
-    { x: 280, y: 199 }, // over the left ledge
+    { x: 312, y: 199 }, // over the left ledge
     { x: 417, y: 260 }, // over the gap, on the jump arc
-    { x: 600, y: 348 }, // over step A
+    { x: 647, y: 348 }, // over step A
     { x: 778, y: 281 }, // over step B
     { x: 930, y: 199 }, // over step C
-    { x: 176, y: 116 }, // high above the left ledge, jump to reach
+    { x: 300, y: 110 }, // high above the left ledge, jump to reach
   ],
-  enemies: { max: 4, lanes: [0, 1, 3] }, // 2 on the left ledge (wide), 1 each on A and C
+  enemies: { max: 4, lanes: [0, 2, 4] }, // patrol the painted ledges, keeping the new step clear
 };
 
-export const SCREENS = [SCREEN_1, SCREEN_2];
+// New paintings have safe ground at both margins. Keep respawns on
+// those surfaces even when the two ends are at different elevations.
+function screen(id, solids, stars, enemies, doors = []) {
+  return {
+    id, background: M.backgrounds[id], solids, stars, enemies, doors,
+    bounds: { left: 0, right: W },
+    respawn: {
+      left: { x: 90, y: solids[0].top, facing: 'right' },
+      right: { x: W - 90, y: solids.at(-1).top, facing: 'left' },
+    },
+  };
+}
+
+const ROME_3 = screen('rome-3', [
+  { x0: 0, x1: 281, top: 243 },
+  { x0: 281, x1: 365, top: 324 },
+  { x0: 365, x1: 449, top: 348 },
+  { x0: 449, x1: 534, top: 389 },
+  { x0: 534, x1: W, top: 444 },
+], [
+  { x: 155, y: 198 }, { x: 248, y: 123 }, { x: 335, y: 276 },
+  { x: 462, y: 312 }, { x: 585, y: 396 }, { x: 950, y: 323 },
+], { max: 2, lanes: [0, 1, 2] }, [{
+  id: 'gate', kind: 'gate', x: 746, y: 444, w: 197, h: 179,
+  label: 'Porta - to the Italian countryside', target: { level: 'fields', entry: 'west' },
+}]);
+
+const FIELDS_1 = screen('fields-1', [
+  { x0: 0, x1: 428, top: 333 },
+  { x0: 428, x1: 715, top: 392 },
+  { x0: 715, x1: W, top: 448 },
+], [
+  { x: 198, y: 287 }, { x: 342, y: 209 }, { x: 478, y: 291 },
+  { x: 604, y: 345 }, { x: 780, y: 327 }, { x: 908, y: 401 },
+], { max: 3, lanes: [0, 1, 2] });
+
+const FIELDS_2 = screen('fields-2', [
+  { x0: 0, x1: 682, top: 448 },
+  { x0: 682, x1: 785, top: 382, stoneBase: 448 },
+  { x0: 785, x1: W, top: 316 },
+], [
+  { x: 133, y: 402 }, { x: 246, y: 313 }, { x: 535, y: 402 },
+  { x: 639, y: 307 }, { x: 737, y: 241 }, { x: 880, y: 270 },
+], { max: 2, lanes: [0, 2] }, [{
+  id: 'ostia-path', kind: 'sign', x: 410, y: 448, w: 60, h: 126,
+  label: 'Path to the Port of Ostia', target: { level: 'docks', entry: 'west' },
+}]);
+
+const FIELDS_3 = screen('fields-3', [
+  { x0: 0, x1: 295, top: 316 },
+  { x0: 295, x1: 503, top: 346 },
+  { x0: 503, x1: 708, top: 381 },
+  { x0: 708, x1: W, top: 442 },
+], [
+  { x: 178, y: 269 }, { x: 299, y: 203 }, { x: 411, y: 299 },
+  { x: 573, y: 334 }, { x: 682, y: 249 }, { x: 774, y: 395 },
+], { max: 3, lanes: [0, 1, 2] }, [{
+  id: 'alps', kind: 'sign', x: 906, y: 442, w: 60, h: 126,
+  label: 'The Alps (coming soon)', target: null,
+}]);
+
+const DOCKS_1 = screen('docks-1', [
+  { x0: 0, x1: 448, top: 411 },
+  { x0: 448, x1: 838, top: 338 },
+  { x0: 838, x1: W, top: 411 },
+], [
+  { x: 391, y: 287 }, { x: 527, y: 291 }, { x: 641, y: 204 },
+  { x: 758, y: 291 }, { x: 924, y: 364 },
+], { max: 2, lanes: [1, 2] }, [{
+  // Gangplank meets the walkway, hull ends 11 px above at the waterline.
+  id: 'boat', kind: 'boat', x: 219, y: 411, w: 273, h: 188,
+  label: 'Barge up the Tiber to Rome', target: { level: 'rome', entry: 'tiber' },
+}]);
+
+const DOCKS_2 = screen('docks-2', [
+  { x0: 0, x1: 442, top: 411 },
+  { x0: 442, x1: 840, top: 338 },
+  { x0: 840, x1: W, top: 411 },
+], [
+  { x: 151, y: 365 }, { x: 303, y: 292 }, { x: 431, y: 233 },
+  { x: 570, y: 291 }, { x: 737, y: 204 }, { x: 908, y: 365 },
+], { max: 3, lanes: [0, 1, 2] });
+
+const DOCKS_3 = screen('docks-3', [
+  { x0: 0, x1: 585, top: 411 },
+  { x0: 585, x1: 908, top: 452 }, // paved approach, above the steps
+  { x0: 908, x1: W, top: 411 },
+], [
+  { x: 148, y: 365 }, { x: 261, y: 289 }, { x: 377, y: 365 },
+  { x: 534, y: 271 }, { x: 661, y: 405 }, { x: 815, y: 333 },
+], { max: 2, lanes: [0, 1] });
+
+export const SCREENS = [
+  SCREEN_1, SCREEN_2, ROME_3,
+  FIELDS_1, FIELDS_2, FIELDS_3,
+  DOCKS_1, DOCKS_2, DOCKS_3,
+];
+
+export const LEVELS = {
+  rome: {
+    id: 'rome', name: 'Ruins of Rome',
+    screens: [SCREEN_1.id, SCREEN_2.id, ROME_3.id],
+    entries: {
+      start: { screen: 0, ...SCREEN_1.respawn.left },
+      gate: { screen: 2, x: 890, y: 444, facing: 'right' },
+      'ostia-road': { screen: 1, x: 260, y: 243, facing: 'right' },
+      tiber: { screen: 0, x: 285, y: 420, facing: 'right' },
+    },
+    edges: { left: 'wall', right: 'wall' },
+  },
+  fields: {
+    id: 'fields', name: 'Italian Countryside',
+    screens: [FIELDS_1.id, FIELDS_2.id, FIELDS_3.id],
+    entries: {
+      west: { screen: 0, x: 80, y: 333, facing: 'right' },
+      'ostia-path': { screen: 1, x: 334, y: 448, facing: 'left' },
+    },
+    edges: { left: { level: 'rome', entry: 'gate' }, right: 'wall' },
+  },
+  docks: {
+    id: 'docks', name: 'Port of Ostia',
+    screens: [DOCKS_1.id, DOCKS_2.id, DOCKS_3.id],
+    entries: {
+      west: { screen: 0, x: 80, y: 411, facing: 'right' },
+      east: { screen: 2, x: W - 80, y: 411, facing: 'left' },
+      boat: { screen: 0, x: 389, y: 411, facing: 'right' },
+    },
+    edges: {
+      left: { level: 'fields', entry: 'ostia-path' },
+      right: { level: 'rome', entry: 'ostia-road' },
+    },
+  },
+};
+
+export const START = { level: 'rome', entry: 'start' };
+export const screenAt = (level, index) => SCREENS.find(sc => sc.id === level.screens[index]);

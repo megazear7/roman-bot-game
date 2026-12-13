@@ -35,7 +35,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "source-assets")
 OUT = os.path.join(ROOT, "docs", "assets")
 REVIEW = os.path.join(SRC, "out")
-FFMPEG = "/opt/homebrew/bin/ffmpeg"
+FFMPEG = "ffmpeg"
 
 # raw x -> screen-2 x anchors for the piecewise-linear horizontal warp.
 # raw column 200 is the first column that comes after screen 1's last column.
@@ -53,6 +53,7 @@ EDGE_BLUR_SIGMA = 2.0               # blur for the gradient magnitude
 EDGE_MAG_SCALE = 40.0               # gradient magnitude normaliser
 N_FRAMES = 150                      # source GIF frames: 100 x 70 ms + 50 x 60 ms
 FPS = "100/7"
+VIDEO_FILTER = f"fps={FPS},scale={WORK_W}:{WORK_H}:flags=lanczos,hqdn3d=1.5:1.5:3:3,format=yuv420p"
 DURATIONS = [0.070] * 100 + [0.060] * 50
 MP4_MAX_BYTES = 650 * 1024
 WEBP_MAX_BYTES = 150 * 1024
@@ -122,6 +123,14 @@ def smoothstep(t):
     return t * t * (3.0 - 2.0 * t)
 
 
+def ambient_mask(warped):
+    lum = warped.mean(axis=2)
+    blur = np.asarray(Image.fromarray(lum.astype(np.uint8), "L")
+                      .filter(ImageFilter.GaussianBlur(EDGE_BLUR_SIGMA)), dtype=np.float32)
+    gy, gx = np.gradient(blur)
+    return 1.0 - 0.7 * np.clip(np.hypot(gx, gy) / EDGE_MAG_SCALE, 0.0, 1.0)
+
+
 def build_screen2(screen1, warped):
     """Return 150 uint8 (H, W, 3) frames of screen 2."""
     warped, gain, offset = tone_match(screen1, warped)
@@ -130,12 +139,7 @@ def build_screen2(screen1, warped):
     s1 = np.stack(screen1)                                     # (T, H, W, 3)
     temporal_mean = s1.mean(axis=0, dtype=np.float64).astype(np.float32)
 
-    lum = warped.mean(axis=2)
-    blur = np.asarray(Image.fromarray(lum.astype(np.uint8), "L")
-                      .filter(ImageFilter.GaussianBlur(EDGE_BLUR_SIGMA)), dtype=np.float32)
-    gy, gx = np.gradient(blur)
-    edge_mask = 1.0 - 0.7 * np.clip(np.hypot(gx, gy) / EDGE_MAG_SCALE, 0.0, 1.0)
-
+    edge_mask = ambient_mask(warped)
     x = np.arange(WORK_W)
     w_seam = 1.0 - smoothstep(x / SEAM_FADE_X)                   # 1 at x=0 -> 0 at x=80
     w_amb = smoothstep(x / AMBIENT_FADE_X)                        # 0 at x=0 -> 1 at x=120
@@ -181,7 +185,7 @@ def encode_mp4(frames_dir, path, crf):
     subprocess.run([
         FFMPEG, "-hide_banner", "-loglevel", "error", "-y",
         "-f", "concat", "-safe", "0", "-i", listing,
-        "-vf", f"fps={FPS},scale={WORK_W}:{WORK_H}:flags=lanczos,hqdn3d=1.5:1.5:3:3,format=yuv420p",
+        "-vf", VIDEO_FILTER,
         "-c:v", "libx264", "-preset", "veryslow", "-crf", str(crf), "-g", "300",
         "-an", "-movflags", "+faststart", path,
     ], check=True)

@@ -1,11 +1,34 @@
 // Virtual joystick + tap-to-attack (multi-touch via Pointer Events) and keyboard.
+import { nearbyDoor, ringY, W } from './game.js';
+
 const DEAD_ZONE = 0.18;
 const JUMP_PULL = 0.5; // fraction of max travel upwards that triggers a jump
+const TAP_MS = 180;
 
-export function createInput(canvas) {
+export function createInput(canvas, game, view) {
   const joy = { cx: 0, cy: 0, r: 55, knobR: 24, max: 44, id: -1, dx: 0, dy: 0 };
-  const state = { moveX: 0, jumpHeld: false, attack: false, joy, enabled: false };
+  const state = {
+    moveX: 0, jumpHeld: false, attack: false, joy, enabled: false,
+    doorHeld: false, doorLead: 0, showKeys: matchMedia('(pointer: fine)').matches,
+  };
   const keys = Object.create(null);
+  let press = null;
+
+  function hitsDoor(e, door) {
+    const x = (e.clientX - view.ox) / view.scale;
+    const y = (e.clientY - view.oy) / view.scale;
+    return x >= W / 2 || Math.hypot(x - door.x, y - ringY(door)) <= 36 ||
+      (Math.abs(x - door.x) <= door.w * .7 && Math.abs(y - door.y + door.h / 2) <= door.h * .7);
+  }
+
+  function reset() {
+    for (const k in keys) keys[k] = false;
+    joy.id = -1;
+    joy.dx = joy.dy = 0;
+    press = null;
+    state.doorHeld = state.attack = state.jumpHeld = false;
+    state.doorLead = state.moveX = 0;
+  }
 
   function setKnob(e) {
     let dx = e.clientX - joy.cx;
@@ -17,6 +40,12 @@ export function createInput(canvas) {
   }
 
   function release(e) {
+    if (press?.id === e.pointerId) {
+      if (e.type === 'pointerup' && e.timeStamp - press.start < TAP_MS && !game.fade && !game.slide) {
+        state.attack = true;
+      }
+      press = null;
+    }
     if (e.pointerId !== joy.id) return;
     joy.id = -1;
     joy.dx = joy.dy = 0;
@@ -24,14 +53,19 @@ export function createInput(canvas) {
 
   canvas.addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    if (!state.enabled) return;
+    if (!state.enabled || game.fade || game.slide) return;
     const onJoy = Math.hypot(e.clientX - joy.cx, e.clientY - joy.cy) <= joy.r * 1.4;
     if (onJoy && joy.id === -1) {
       joy.id = e.pointerId;
       try { canvas.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
       setKnob(e);
     } else if (e.button === 0 || e.pointerType !== 'mouse') {
-      state.attack = true;
+      const door = nearbyDoor(game);
+      if (door?.target && hitsDoor(e, door)) {
+        if (press) return;
+        press = { id: e.pointerId, start: e.timeStamp, door };
+        try { canvas.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
+      } else state.attack = true;
     }
   });
   canvas.addEventListener('pointermove', (e) => { if (e.pointerId === joy.id) setKnob(e); });
@@ -42,12 +76,12 @@ export function createInput(canvas) {
   const GAME_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'];
   addEventListener('keydown', (e) => {
     if (GAME_KEYS.includes(e.code)) e.preventDefault();
-    if (e.repeat) return;
+    if (e.repeat || game.fade) return;
     keys[e.code] = true;
     if (e.code === 'KeyJ' && state.enabled) state.attack = true;
   });
   addEventListener('keyup', (e) => { keys[e.code] = false; });
-  addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+  addEventListener('blur', reset);
 
   return {
     state,
@@ -57,12 +91,17 @@ export function createInput(canvas) {
       joy.cx = s.left + 24 + joy.r;
       joy.cy = vh - s.bottom - 24 - joy.r;
     },
-    reset() {
-      joy.id = -1;
-      joy.dx = joy.dy = 0;
-      state.attack = false;
-    },
+    reset,
     poll() {
+      if (game.fade) { reset(); return; }
+      // A pointer belongs to the door where it went down. It cannot
+      // re-engage after a jump, knockback, slide or walk away.
+      // Keep the pointer until release so a quick tap still attacks if
+      // the joystick carries the player out of range between events.
+      if (press?.door && nearbyDoor(game) !== press.door) press.door = null;
+      const longPress = press?.door && performance.now() - press.start >= TAP_MS;
+      state.doorHeld = !!(longPress || keys.KeyE || keys.ArrowDown || keys.KeyS);
+      state.doorLead = longPress ? TAP_MS / 1000 : 0;
       let mx = 0;
       if (joy.id !== -1) {
         const ax = joy.dx / joy.max;

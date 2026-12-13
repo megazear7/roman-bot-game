@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'roman-bot-';
-const CACHE_VERSION = 'v4'; // Bump on each release that changes docs/.
+const CACHE_VERSION = 'v8'; // Bump on each release that changes docs/.
 const CACHE = CACHE_PREFIX + CACHE_VERSION;
 const SCOPE = self.registration.scope;
 const INDEX_URL = new URL('./index.html', SCOPE).href;
@@ -17,12 +17,6 @@ const PRECACHE = [
   './js/audio.js',
   './js/screens.js',
   './js/asset-manifest.js',
-  // Precache the app icons at install only. All image requests bypass fetch handling.
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './icons/icon-maskable-192.png',
-  './icons/icon-maskable-512.png',
-  './icons/apple-touch-icon.png',
 ];
 const CORE_URLS = new Set(PRECACHE.map(path => new URL(path, SCOPE).href));
 const MEDIA_PATH = /\.(png|jpg|jpeg|webp|gif|svg|ico|avif|mp4|webm|mp3|ogg|wav|m4a)$/i;
@@ -37,8 +31,8 @@ function fullResponse(key, response) {
   return response && response.status === 200 && !response.redirected &&
     response.type !== 'opaque' && response.type !== 'opaqueredirect' &&
     !response.headers.has('content-range') &&
-    // Don't let a host's HTML fallback replace a script, image, or stylesheet.
-    !(/\.(js|css|webmanifest|png)$/i.test(new URL(key.url || key).pathname) &&
+    // Don't let a host's HTML fallback replace a script, manifest, or stylesheet.
+    !(/\.(js|css|webmanifest)$/i.test(new URL(key.url || key).pathname) &&
       /^text\/html/i.test(response.headers.get('content-type')));
 }
 

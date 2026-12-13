@@ -1,5 +1,5 @@
 // Headless smoke test (Galaxy S24-like landscape viewport, touch only).
-// Usage: npm i --no-save playwright && npx playwright install chromium && node scripts/smoke-test.mjs
+// Usage: npm ci && npx playwright install chromium && npm test
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 
@@ -7,14 +7,17 @@ const PORT = 8123;
 // Serve docs/ with python's http.server. It serves .js/.mp4 correctly but knows
 // nothing about .webmanifest, so run it through a tiny wrapper that adds the
 // right MIME type for the manifest.
-import { mkdtemp, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-const srvDir = await mkdtemp(join(tmpdir(), 'romanbot-srv-'));
+await mkdir('test-results', { recursive: true });
+const srvDir = await mkdtemp(join('test-results', 'romanbot-srv-'));
 const srvFile = join(srvDir, 'server.py');
 await writeFile(srvFile, `
 import http.server, functools
 class H(http.server.SimpleHTTPRequestHandler):
+    def translate_path(self, path):
+        if path.startswith('/roman-bot-game/'): path = path[len('/roman-bot-game'):]
+        return super().translate_path(path)
     def end_headers(self):
         self.send_header('Cache-Control', 'no-store')
         super().end_headers()
@@ -45,6 +48,15 @@ try {
   await page.waitForSelector('#tap-start', { state: 'visible', timeout: 15000 });
   await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated', null, { timeout: 15000 });
   check('service worker active', await page.evaluate(async () => !!(await navigator.serviceWorker.ready).active));
+  check('worker caches only core files, including the level data', await page.evaluate(async () => {
+    const keys = (await caches.keys()).filter(key => key.startsWith('roman-bot-'));
+    if (keys.length !== 1) return false;
+    const cache = await caches.open(keys[0]);
+    const { scope } = await navigator.serviceWorker.ready;
+    const paths = (await cache.keys()).map(req => req.url.startsWith(scope) && req.url.slice(scope.length));
+    return paths.includes('js/screens.js') && paths.every(path =>
+      ['index.html', 'style.css', 'manifest.webmanifest'].includes(path) || /^js\/[^/]+\.js$/.test(path));
+  }));
   await page.screenshot({ path: 'test-results/start.png' });
 
   const cdp = await context.newCDPSession(page);
@@ -211,20 +223,111 @@ try {
   check('screen 2 gap fall costs a heart, respawns on left ledge',
     Math.abs(p2.x - 90) < 5 && p2.y === 243 && p2.inv > 1, JSON.stringify(p2));
 
-  // Screen 2's left edge is a wall (no going back to screen 1).
-  await game(() => { Object.assign(romanBot.game.player, { x: 10, y: 243, vx: -270, vy: 0 }); });
-  await sleep(400);
-  const leftBlock = await game(() => romanBot.game.player.x);
-  check('screen 2 left edge blocks', leftBlock >= 29, `x=${leftBlock.toFixed(0)}`);
-
-  // Screen 2's right edge does not transition (no screen 3 yet).
+  await game(() => {
+    romanBot.game.enemies.forEach(e => { e.alive = false; });
+    romanBot.game.spawnTimer = 1e9;
+    romanBot.game.player.invuln = 0;
+  });
+  // Hold to cross the new Rome join in both directions.
   await game(() => { Object.assign(romanBot.game.player, { x: 994, y: 243, vx: 0, vy: 0, onGround: true }); romanBot.game.edgeT = 0; });
   await touch('touchStart', [{ x: joy.x, y: joy.y, id: 1 }]);
   await touch('touchMove', [{ x: joy.x + 44, y: joy.y, id: 1 }]);
-  await sleep(1200);
+  await page.waitForFunction(() => romanBot.game.slide?.dir === 1);
   await touch('touchEnd', []);
-  const noSlide = await game(() => ({ idx: romanBot.game.screenIndex, slide: !!romanBot.game.slide }));
-  check('screen 2 right edge does not transition', noSlide.idx === 1 && !noSlide.slide, JSON.stringify(noSlide));
+  await page.waitForFunction(() => romanBot.game.slide?.progress >= .45);
+  await page.screenshot({ path: 'test-results/rome-join.png' });
+  await page.waitForFunction(() => !romanBot.game.slide);
+  check('slide to Rome 3 continues step C', await game(() =>
+    romanBot.location().screen === 'rome-3' && romanBot.game.player.y === 243) && await bgVisible(2));
+  await page.keyboard.down('ArrowLeft');
+  await page.waitForFunction(() => romanBot.game.slide?.dir === -1);
+  await page.keyboard.up('ArrowLeft');
+  await page.waitForFunction(() => !romanBot.game.slide);
+  check('Rome 3 slides back to step C', await game(() =>
+    romanBot.location().index === 1 && romanBot.game.player.x === 954 && romanBot.game.player.y === 243));
+  await game(() => {
+    romanBot.game.enemies.length = 0;
+    romanBot.game.spawnTimer = 1e9;
+  });
+
+  // Keyboard hold at the left edge. Verify the incoming background is to
+  // the left of the departing one and the player rides their shared seam.
+  await game(() => Object.assign(romanBot.game.player, { x: 30, vx: 0 }));
+  await page.keyboard.down('ArrowLeft');
+  await page.waitForFunction(() => romanBot.game.edgeT > .1, null, { timeout: 2000 });
+  await page.keyboard.up('ArrowLeft');
+  await page.waitForFunction(() => !romanBot.game.edgeT);
+  check('release cancels left hold', await game(() => !romanBot.game.slide && romanBot.location().index === 1));
+  await page.keyboard.down('ArrowLeft');
+  await page.waitForFunction(() => romanBot.game.slide?.dir === -1, null, { timeout: 2500 });
+  await page.keyboard.up('ArrowLeft');
+  await page.waitForFunction(() => romanBot.game.slide?.t >= .4, null, { timeout: 2000 });
+  check('reverse strip is contiguous and moving right', await game(() => {
+    const a = document.getElementById('bg0').getBoundingClientRect();
+    const b = document.getElementById('bg1').getBoundingClientRect();
+    return a.left < romanBot.view.ox && b.left > romanBot.view.ox && Math.abs(a.right - b.left) < 1 &&
+      romanBot.game.player.dir === -1 && romanBot.game.player.invuln > 0;
+  }));
+  check('player painted during reverse slide', await game(painted));
+  await page.screenshot({ path: 'test-results/slide-back.png' });
+  await page.waitForFunction(() => !romanBot.game.slide, null, { timeout: 2500 });
+  check('reverse landing on screen 1', await game(() => {
+    const p = romanBot.game.player;
+    return romanBot.location().screen === 'screen-1' && p.onGround && p.x === 954 && p.y === 245 && p.dir === -1;
+  }) && await bgVisible(0) && !(await bgVisible(1)));
+  await game(() => {
+    const g = romanBot.game;
+    g.enemies.forEach(e => { e.alive = false; });
+    g.spawnTimer = 1e9;
+    Object.assign(g.player, { x: 30, y: 420, invuln: 0 });
+  });
+  await page.keyboard.down('ArrowLeft');
+  await sleep(900);
+  await page.keyboard.up('ArrowLeft');
+  check('Rome starts at a wall', await game(() =>
+    romanBot.game.player.x === 30 && !romanBot.game.slide && !romanBot.game.fade && !romanBot.travelEdge('left')));
+  check('teleport to Rome road entry', await game(() =>
+    romanBot.teleport('rome', 'ostia-road') && romanBot.location().index === 1 && romanBot.game.player.dir === 1));
+
+  // Use real touch events on the wide, scaled canvas. The road and ring
+  // are on the left, so the ring has to pass the world-space hit test.
+  const ring = await game(() => {
+    const { game: g, view: v } = romanBot;
+    const door = g.screen.doors[0];
+    g.enemies.length = 0;
+    g.spawnTimer = 1e9;
+    g.player.x = door.x;
+    return { x: v.ox + door.x * v.scale, y: v.oy + (door.y - door.h - 32) * v.scale, id: 3 };
+  });
+  await page.touchscreen.tap(800, 160);
+  check('quick tap at a door still attacks', await page.waitForFunction(() =>
+    romanBot.game.player.attackT < .3 && !romanBot.game.fade, null, { timeout: 1500 }).then(() => true, () => false));
+  await sleep(450);
+  const stick = { x: joy.x, y: joy.y, id: 1 };
+  const rightFinger = { x: 800, y: 160, id: 2 };
+  await touch('touchStart', [stick]);
+  await touch('touchStart', [stick, rightFinger]);
+  await page.waitForFunction(() => romanBot.game.doorProgress >= .39, null, { timeout: 2000 });
+  check('right hold fills without attacking or stealing the stick', await game(() =>
+    romanBot.input.joy.id !== -1 && !romanBot.input.showKeys && romanBot.game.player.attackT > .8));
+  await touch('touchEnd', []);
+  await page.waitForFunction(() => !romanBot.game.doorProgress, null, { timeout: 1000 });
+  check('early release drains without travel or attack', await game(() =>
+    !romanBot.game.fade && !romanBot.game.travelStack.length && romanBot.game.player.attackT > .75));
+  await touch('touchStart', [ring]);
+  await page.waitForFunction(() => romanBot.game.doorProgress > .35, null, { timeout: 2000 });
+  await page.screenshot({ path: 'test-results/door-ring.png' });
+  await page.waitForFunction(() => !!romanBot.game.fade, null, { timeout: 2500 });
+  await touch('touchEnd', []);
+  await page.waitForFunction(() => !romanBot.game.fade, null, { timeout: 5000 });
+  check('touch ring enters Ostia facing west', await game(() => romanBot.location().screen === 'docks-3' &&
+    romanBot.game.player.x === 944 && romanBot.game.player.dir === -1 && romanBot.game.travelStack.length === 1));
+  await page.keyboard.down('ArrowRight');
+  await page.waitForFunction(() => !!romanBot.game.fade, null, { timeout: 2500 });
+  await page.keyboard.up('ArrowRight');
+  await page.waitForFunction(() => !romanBot.game.fade);
+  check('east edge returns to Rome road with history', await game(() =>
+    romanBot.location().screen === 'screen-2' && romanBot.game.player.x === 260 && romanBot.game.travelStack.length === 2));
 
   // Game over and restart.
   await game(() => { romanBot.game.lives = 1; romanBot.game.player.x = 417; romanBot.game.player.y = 100; });
@@ -237,7 +340,8 @@ try {
   await sleep(200);
   check('restart', (await game(() => romanBot.game.lives + romanBot.game.state)) === '3playing');
   const restart = await game(() => ({ idx: romanBot.game.screenIndex, x: romanBot.game.player.x, y: romanBot.game.player.y }));
-  check('restart returns to screen 1', restart.idx === 0 && Math.abs(restart.x - 90) < 5 && restart.y === 420, JSON.stringify(restart));
+  check('restart returns to Rome screen 1 without history', restart.idx === 0 && Math.abs(restart.x - 90) < 5 && restart.y === 420 &&
+    await game(() => romanBot.location().level === 'rome' && !romanBot.game.travelStack.length), JSON.stringify(restart));
   const restored = await heartPixels();
   check('restart restores three full hearts', restored.every((n) => n > full * 0.8), `red px=${restored}`);
 
@@ -306,9 +410,187 @@ try {
     for (const star of romanBot.game.stars) Object.assign(star, { alive: false, timer: 10 });
   });
   await page.waitForFunction(() => romanBot.game.toast.t < 1, null, { timeout: 2000 });
+  // Use the actual map at the Pages prefix. Force poster fallback even
+  // on H.264 hosts and hold two images to exercise both loading barriers.
+  const fixture = await browser.newPage({ serviceWorkers: 'block', viewport: { width: 1024, height: 576 } });
+  fixture.on('pageerror', e => errors.push(String(e)));
+  // Observe actual label draws, including the sign with no target.
+  await fixture.addInitScript(() => {
+    const fill = CanvasRenderingContext2D.prototype.fillText;
+    window.drawnLabels = new Set();
+    CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+      window.drawnLabels.add(text);
+      return fill.call(this, text, ...args);
+    };
+    const draw = CanvasRenderingContext2D.prototype.drawImage;
+    window.doorSlides = new Set();
+    CanvasRenderingContext2D.prototype.drawImage = function (img, ...args) {
+      const slide = window.romanBot?.game.slide;
+      if (slide && img.src?.includes('/door-') && slide.progress > .2 && slide.progress < .8) {
+        // This fixture uses a 1024x576 viewport at DPR 1. The sprite
+        // transform should track the matching background's offset.
+        const outgoing = slide.out.screen.doors.some(d => d.x - d.w / 2 === args[0]);
+        const offset = slide.dir * 1024 * ((outgoing ? 0 : 1) - slide.progress);
+        const ok = Math.abs(this.getTransform().e - offset) < .01;
+        window.doorSlides.add(ok ? slide.dir : 'misaligned');
+      }
+      return draw.call(this, img, ...args);
+    };
+  });
+  const requests = [];
+  fixture.on('request', req => requests.push(req.url()));
+  await fixture.route('**/*.mp4', route => route.fulfill({ contentType: 'video/mp4', body: '' }));
+  let releaseFirst, releaseNext;
+  const first = new Promise(resolve => { releaseFirst = resolve; });
+  const next = new Promise(resolve => { releaseNext = resolve; });
+  await fixture.route('**/fields-1.webp', async route => { await first; await route.continue(); });
+  await fixture.route('**/fields-2.webp', async route => { await next; await route.continue(); });
+  await fixture.goto(`http://localhost:${PORT}/roman-bot-game/`);
+  await fixture.locator('#tap-start').click();
+  check('poster loaded at Pages prefix', await fixture.evaluate(() => {
+    const video = document.getElementById('bg0'), poster = document.getElementById('backdrop0');
+    return video.poster === poster.src && poster.naturalWidth > 0 && video.style.visibility === 'visible';
+  }));
+  check('other levels deferred at launch', !requests.some(url => /assets\/(fields|docks)-/.test(url)));
+  check('all active doors have valid destinations', await fixture.evaluate(() =>
+    romanBot.screens.every(sc => sc.doors.every(({ target, id }) => target === null ?
+      id === 'alps' : !!romanBot.levels[target.level]?.entries[target.entry]))));
+
+  const rendered = () => {
+    const { game: g, screens } = romanBot;
+    const i = screens.indexOf(g.screen);
+    const media = document.getElementById('bg' + i);
+    const still = document.getElementById('backdrop' + i);
+    if (g.fade || g.slide || !g.isScreenReady(g.screen) || media.style.visibility !== 'visible' ||
+        !still.naturalWidth || !(media.naturalWidth || media.poster === still.src)) return false;
+    const ctx = document.getElementById('game').getContext('2d');
+    const { x, y } = g.player;
+    const data = ctx.getImageData(x - 15, y - 68, 30, 30).data;
+    return data.some((v, j) => j % 4 === 0 && v > 180 && data[j + 3] > 200);
+  };
+  const arrive = async (level, entry) => {
+    await fixture.waitForFunction(rendered, null, { timeout: 5000 });
+    check(`painted ${level}.${entry}`, await fixture.evaluate(([id, key]) => {
+      const { game: g, levels } = romanBot;
+      const e = levels[id].entries[key];
+      return g.level.id === id && g.screen.id === g.level.screens[e.screen] &&
+        g.player.x === e.x && g.player.y === e.y && g.player.dir === (e.facing === 'left' ? -1 : 1);
+    }, [level, entry]));
+  };
+  const overlapDoor = async () => {
+    const label = await fixture.evaluate(() => {
+      const g = romanBot.game;
+      const door = g.screen.doors[0];
+      g.enemies.length = 0;
+      g.spawnTimer = 1e9;
+      Object.assign(g.player, { x: door.x, y: door.y, vx: 0, vy: 0, onGround: true });
+      window.drawnLabels.clear();
+      return door.label;
+    });
+    await fixture.waitForFunction(label => window.drawnLabels.has(label), label, { timeout: 2000 });
+    check(`overlap label: ${label}`, true);
+  };
+  const holdDoor = async (id, key) => {
+    await overlapDoor();
+    if (key) await fixture.keyboard.down(key);
+    else {
+      const { x, y, h } = await fixture.evaluate(() => romanBot.game.screen.doors[0]);
+      await fixture.mouse.move(x, y - h / 2);
+      await fixture.mouse.down();
+    }
+    await fixture.waitForFunction(() => romanBot.game.doorProgress >= .4, null, { timeout: 2000 });
+    check(`desktop hold at ${id}`, await fixture.evaluate(() =>
+      window.drawnLabels.has('E') && romanBot.game.player.attackT > 1 && !romanBot.game.fade));
+    await fixture.waitForFunction(() => !!romanBot.game.fade, null, { timeout: 2000 });
+    if (key) await fixture.keyboard.up(key);
+    else await fixture.mouse.up();
+    check(`entering ${id} locks travel`, await fixture.evaluate(id => {
+      const g = romanBot.game;
+      return g.fade.door.id === id && g.player.invuln > 0 && !romanBot.travelDoor(id) && !romanBot.travelEdge('left');
+    }, id));
+  };
+  await fixture.evaluate(() => romanBot.teleport('rome', 'gate'));
+  await fixture.waitForFunction(rendered);
+  await holdDoor('gate', 'e');
+  await fixture.waitForFunction(() => romanBot.game.fade?.wait > .4, null, { timeout: 3000 });
+  check('slow destination holds at black', await fixture.evaluate(() =>
+    romanBot.location().level === 'rome' && romanBot.game.fade.t === romanBot.game.fade.half &&
+    window.drawnLabels.has('Italian Countryside') && window.drawnLabels.has('Loading…')));
+  releaseFirst();
+  await arrive('fields', 'west');
+  check('slide blocked until neighbour loads', await fixture.evaluate(() => !romanBot.travelEdge('right')));
+  releaseNext();
+  await fixture.waitForFunction(() => romanBot.game.isScreenReady(romanBot.screens[4]));
+  check('slide released after decode', await fixture.evaluate(() => romanBot.travelEdge('right')));
+  await fixture.waitForFunction(rendered);
+  await holdDoor('ostia-path');
+  await arrive('docks', 'west');
+  await holdDoor('boat', 's');
+  await arrive('rome', 'tiber');
+  check('loop preserves all three visits', await fixture.evaluate(() =>
+    romanBot.game.travelStack.map(o => o.level).join(',') === 'rome,fields,docks'));
+
+  const entries = await fixture.evaluate(() => Object.values(romanBot.levels).flatMap(level =>
+    Object.keys(level.entries).map(key => [level.id, key])));
+  for (const [id, key] of entries) {
+    check(`teleport ${id}.${key}`, await fixture.evaluate(([level, entry]) =>
+      romanBot.teleport(level, entry), [id, key]));
+    await arrive(id, key);
+  }
+  // Include the two screens without named entries and check the inert sign.
+  for (const [id, key] of [['docks', 'west'], ['fields', 'ostia-path']]) {
+    await fixture.evaluate(([id, key]) => romanBot.teleport(id, key), [id, key]);
+    check(`${id} next screen`, await fixture.evaluate(() => romanBot.travelEdge('right')));
+    await fixture.waitForFunction(rendered);
+  }
+  await overlapDoor();
+  await fixture.keyboard.down('e');
+  await sleep(1100);
+  await fixture.keyboard.up('e');
+  check('Alps sign stays put', await fixture.evaluate(() =>
+    romanBot.location().screen === 'fields-3' && !romanBot.travelDoor('alps') && !romanBot.game.fade &&
+    !window.drawnLabels.has('E') && !romanBot.game.doorProgress));
+  await fixture.evaluate(() => romanBot.teleport('rome', 'ostia-road'));
+  await holdDoor('ostia-road', 'ArrowDown');
+  await arrive('docks', 'east');
+  // Walk the whole western route. Only jump when stopped against a
+  // vertical face. Release during each slide to check its exact landing.
+  async function west(screen) {
+    await fixture.evaluate(() => {
+      romanBot.game.enemies.length = 0;
+      romanBot.game.spawnTimer = 1e9;
+    });
+    await fixture.keyboard.down('ArrowLeft');
+    for (let jumps = 0; jumps <= 3; jumps++) {
+      const event = await fixture.waitForFunction(() => {
+        const { player: p, slide, fade } = romanBot.game;
+        if (slide || fade) return 'cross';
+        const moving = romanBot.input.moveX === -1 && p.dir === -1;
+        if (moving && p.onGround && p.vx === 0 && p.x > 50) return 'jump';
+      }, null, { timeout: 8000 });
+      if (await event.jsonValue() === 'cross') break;
+      await fixture.keyboard.down('ArrowUp');
+      await fixture.waitForFunction(() => !romanBot.game.player.onGround, null, { timeout: 1000 });
+      await fixture.keyboard.up('ArrowUp');
+    }
+    await fixture.keyboard.up('ArrowLeft');
+    await fixture.waitForFunction(rendered, null, { timeout: 5000 });
+    check(`walk west to ${screen}`, await fixture.evaluate(id => romanBot.game.screen.id === id, screen));
+  }
+  await west('docks-2');
+  await west('docks-1');
+  await west('fields-2');
+  await arrive('fields', 'ostia-path');
+  await west('fields-1');
+  await west('rome-3');
+  await arrive('rome', 'gate');
+  check('door sprites slide with their screens in both directions', await fixture.evaluate(() =>
+    doorSlides.has(1) && doorSlides.has(-1) && !doorSlides.has('misaligned')));
+  await fixture.close();
   check('no console errors', errors.length === 0, errors.join(' | '));
   await browser.close();
 } finally {
   server.kill();
+  await rm(srvDir, { recursive: true, force: true });
 }
 process.exit(results.every(Boolean) ? 0 : 1);
