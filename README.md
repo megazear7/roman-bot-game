@@ -137,7 +137,7 @@ persist. The last screen's right edge is a wall (no transition). Game over →
 
 At the start of the slide the incoming video seeks once to match the outgoing
 loop when both are ready. Only visible videos play. Each has a WebP poster for
-offline use or devices without H.264 support.
+devices without H.264 support.
 
 ## PWA (installable, fullscreen)
 
@@ -146,10 +146,14 @@ offset twice and stall slime growth, while clearing all stars could leave the
 canvas transparent after a HUD error.
 The renderer now keeps the player and slimes visible during the slide, and the
 game retries interrupted audio on return or the next gesture.
-After an online install, the scope-relative worker tries the network first for
-the app shell, icons, posters and sprite sheets, uses validated cached copies on
-failure or after five seconds, and saves late responses for next time.
-Media and range requests bypass the worker, and updates take effect on the next
+
+The service worker tries the network first for the home page, JavaScript modules,
+stylesheet and manifest. It saves complete, successful responses and uses a saved
+copy only if the network request fails. Installation also saves the five app
+icons, but all image, video, audio and range requests bypass the worker during
+play. The worker provides no offline copy of sprites or backgrounds.
+
+Activation clears previous Roman Bot caches. Updates take effect on the next
 natural page load without interrupting play (bump `CACHE_VERSION` in `docs/sw.js`
 for each release).
 
