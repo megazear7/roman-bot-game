@@ -294,6 +294,12 @@ finishTravel();
 landed('docks', 'east');
 console.log('PASS short tap, simultaneous stick and hold, padded sprite and ring hit tests, pointer cancellation');
 
+// The V key triggers the same sword attack as J / tap.
+win.dispatchEvent(Object.assign(new Event('keydown'), { code: 'KeyV' }));
+poll(.01);
+assert(p.attackT < .1 && !g.fade && !g.slide);
+console.log('PASS V key triggers sword attack');
+
 // An edge arrival inside the trigger zone cannot immediately send us back.
 goToLevel(g, 'fields', { screen: 0, x: 40, y: 333, facing: 'right' });
 peaceful();

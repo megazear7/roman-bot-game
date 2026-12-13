@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "check:levels": "node scripts/check-levels.mjs",
-    "test": "npm run check:levels && node scripts/test-travel.mjs && node scripts/smoke-test.mjs"
+    "test": "npm run check:levels && node scripts/test-travel.mjs && node scripts/smoke-test.mjs",
+    "verify": "npm test"
   },
   "devDependencies": {
     "playwright": "1.66.0"
