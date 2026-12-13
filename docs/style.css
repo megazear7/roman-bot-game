@@ -14,10 +14,12 @@ html, body {
 }
 body { position: fixed; inset: 0; }
 
-#bg {
+.bg-video {
   position: absolute;
   object-fit: fill;
   pointer-events: none;
+  visibility: hidden;
+  will-change: transform;
 }
 #game {
   position: fixed;
