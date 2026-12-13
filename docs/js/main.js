@@ -254,10 +254,15 @@ document.addEventListener('click', () => {
 
 // Register the service worker (offline support) with a relative URL so it works
 // under both the GitHub Pages sub-path and a Netlify preview root. Failures are
-// ignored (e.g. plain-http origins where SWs are unavailable).
+// ignored (e.g. plain-http origins where SWs are unavailable). updateViaCache:
+// 'none' makes the browser always re-fetch sw.js (never serving it from the
+// HTTP cache), and registration.update() on load checks for a new worker now,
+// so installed apps pick up a new sw.js as soon as it is deployed.
 addEventListener('load', () => {
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+      .then((reg) => reg.update().catch(() => {}))
+      .catch(() => {});
   }
 });
 

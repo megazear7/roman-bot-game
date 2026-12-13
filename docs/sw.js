@@ -1,12 +1,14 @@
-// Roman Bot service worker: precaches the app shell + game assets and serves
-// the app offline. Video/audio files and HTTP Range requests bypass the worker
-// entirely and go straight to the network (they are not cached).
+// Roman Bot service worker: precaches the app shell + game assets for offline
+// fallback, and serves every same-origin GET NETWORK-FIRST (fetch from the
+// network, update the cache with the fresh response; only fall back to the
+// cache when the network fetch fails). Requests with a Range header, non-GET
+// and cross-origin requests pass straight through to the network untouched.
 //
 // RELEASING: when you change anything under docs/, bump CACHE below (e.g.
 // 'roman-bot-v1' -> 'roman-bot-v2'). Old caches are deleted on activate, so
 // users pick up the new files on their next visit.
 
-const CACHE = 'roman-bot-v1'; // <-- bump on release (see note above)
+const CACHE = 'roman-bot-v2'; // <-- bump on release (see note above)
 
 // App shell + game assets, relative to this script's directory (the SW scope).
 const PRECACHE = [
@@ -57,51 +59,30 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
-  if (req.method !== 'GET') return;
+  if (req.method !== 'GET') return; // pass non-GET straight through
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin) return; // pass cross-origin through
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
-  // Video/audio: don't intercept at all — let the browser go straight to the
-  // network (Range requests for streaming aren't worth serving from cache).
-  if (req.headers.has('range')) return;
-  if (req.destination === 'video' || req.destination === 'audio') return;
-  if (/\.(mp4|webm|mp3|ogg|wav|m4a)$/i.test(url.pathname)) return;
-  event.respondWith(handle(req));
+  if (req.headers.has('range')) return; // never intercept ranged (streaming) requests
+  event.respondWith(networkFirst(req));
 });
 
-async function handle(req) {
-  const isNav = req.mode === 'navigate' ||
-    (req.headers.get('accept') || '').includes('text/html');
-  if (isNav) return navigationFirst(req);
-  return cacheFirst(req);
-}
-
-// Navigations: network first so deploys show up immediately; offline falls back
-// to the cached index.html (either runtime-cached for this URL, or the
-// precached one).
-async function navigationFirst(req) {
+// NETWORK-FIRST: always fetch from the network; cache the fresh response and
+// return it. Only when the network fetch fails (rejects) fall back to the
+// cache. The page-side registration asks the browser to re-check this worker
+// and calls registration.update() on load, so a new version activates quickly.
+async function networkFirst(req) {
   try {
     const res = await fetch(req);
-    const cache = await caches.open(CACHE);
-    cache.put(req, res.clone()).catch(() => {});
+    if (res && res.ok && res.status === 200 && !res.headers.has('content-range')) {
+      const cache = await caches.open(CACHE);
+      cache.put(req, res.clone()).catch(() => {});
+    }
     return res;
   } catch {
     const cache = await caches.open(CACHE);
-    return (await cache.match(req.url)) || (await cache.match(INDEX_URL)) ||
+    return (await cache.match(req)) || (await cache.match(req.url)) ||
+      (await cache.match(INDEX_URL)) ||
       new Response('offline', { status: 503, headers: { 'Content-Type': 'text/plain' } });
-  }
-}
-
-// Same-origin assets: cache first, network fallback with runtime caching.
-async function cacheFirst(req) {
-  const cache = await caches.open(CACHE);
-  const hit = await cache.match(req.url);
-  if (hit) return hit;
-  try {
-    const res = await fetch(req);
-    if (res && res.ok) cache.put(req, res.clone()).catch(() => {});
-    return res;
-  } catch (err) {
-    return new Response('', { status: 504, statusText: 'offline' });
   }
 }
