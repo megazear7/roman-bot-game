@@ -141,6 +141,30 @@ on-screen videos play; the other is paused. All backgrounds are preloaded during
 loading so the slide never stutters. If a video can't play (e.g. headless
 Chromium), the WebP poster is shown instead.
 
+## PWA (installable, fullscreen)
+
+The game is an installable PWA: `docs/manifest.webmanifest` (display `fullscreen`,
+192/512 icons + maskable variants + apple-touch-icon in `docs/icons/`) and a service
+worker (`docs/sw.js`) that precaches the app shell (HTML/CSS/JS, manifest, icons,
+webp posters) and serves it offline. `main.js` registers the SW with a relative URL,
+so it works under both the GitHub Pages sub-path and the Netlify preview root.
+
+**Known limitations:**
+- **Video files are not cached by the service worker** — requests with a `Range`
+  header, `destination: video|audio`, and URLs ending in `.mp4/.webm/.mp3/.ogg/.wav/.m4a`
+  bypass the worker entirely and always go to the network. So the animated video
+  backgrounds need a network connection on every load (the static webp posters *are*
+  cached, and are also used full-viewport as the blurred backdrop, so offline the game
+  still looks right).
+- iOS Safari has no `display-mode: fullscreen`; the best it can do is
+  `apple-mobile-web-app-capable` (standalone).
+- Chrome only goes fullscreen when installed, or via the first-tap fullscreen
+  request in `main.js` (which may be blocked/ignored in some contexts).
+- The first load needs network: the service worker can only serve the app offline
+  after it has installed and precached.
+- **Bump `CACHE` in `docs/sw.js` on every release** that changes `docs/`; old
+  caches are deleted on activate.
+
 ## Smoke test (optional)
 
 ```sh

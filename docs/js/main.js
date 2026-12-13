@@ -12,7 +12,7 @@ const titleEl = $('title');
 const overEl = $('gameover');
 const input = createInput(canvas);
 const game = createGame();
-const view = { dpr: 1, scale: 1, ox: 0, oy: 0, vw: 0, vh: 0 };
+const view = { dpr: 1, scale: 1, ox: 0, oy: 0, vw: 0, vh: 0, safe: { top: 0, right: 0, bottom: 0, left: 0 } };
 const img = {};
 const STEP = 1 / 120; // fixed physics timestep: same behaviour at 60 and 120 Hz
 const portrait = matchMedia('(orientation: portrait)');
@@ -40,12 +40,46 @@ const bgs = SCREENS.map((sc, i) => {
   return { video: v, poster: null, playable: false, failed: false };
 });
 
+// Full-viewport "side bar" backdrop: one cover-scaled, blurred, darkened copy of
+// each screen's poster, sitting behind everything. On wide screens the 16:9
+// background videos can't cover the extra width; the blurred backdrop fills it
+// so there are no dark bars. CSS (object-fit: cover + filter) does the work.
+const backdrops = SCREENS.map((sc, i) => {
+  const el = document.createElement('img');
+  el.src = sc.background.poster;
+  el.className = 'bg-backdrop';
+  el.id = `backdrop${i}`;
+  el.setAttribute('aria-hidden', 'true');
+  document.body.insertBefore(el, bgs[0].video);
+  return el;
+});
+
 function setVideoStyle(v, x) {
   Object.assign(v.style, {
     left: '0px', top: `${view.oy}px`,
     width: `${W * view.scale}px`, height: `${H * view.scale}px`,
     transform: `translateX(${x}px)`,
   });
+}
+
+// Measure the OS safe-area insets (camera cutout / rounded corners) via a
+// hidden probe element; env() resolves to 0 where there is no safe area.
+function readSafeInsets() {
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;' +
+    'box-sizing:content-box;width:0;height:0;' +
+    'padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) ' +
+    'env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);';
+  document.body.appendChild(probe);
+  const cs = getComputedStyle(probe);
+  const safe = {
+    top: parseFloat(cs.paddingTop) || 0,
+    right: parseFloat(cs.paddingRight) || 0,
+    bottom: parseFloat(cs.paddingBottom) || 0,
+    left: parseFloat(cs.paddingLeft) || 0,
+  };
+  probe.remove();
+  return safe;
 }
 
 function resize() {
@@ -56,12 +90,16 @@ function resize() {
   view.scale = Math.min(vw / W, vh / H);
   view.ox = (vw - W * view.scale) / 2;
   view.oy = (vh - H * view.scale) / 2;
+  view.safe = readSafeInsets();
   canvas.width = Math.round(vw * view.dpr);
   canvas.height = Math.round(vh * view.dpr);
   for (const b of bgs) setVideoStyle(b.video, view.ox);
-  input.layout(vw, vh);
+  input.layout(vw, vh, view.safe);
 }
 addEventListener('resize', resize);
+addEventListener('orientationchange', resize);
+addEventListener('fullscreenchange', resize);
+if (window.visualViewport) visualViewport.addEventListener('resize', resize);
 portrait.addEventListener('change', resize);
 resize();
 
@@ -124,6 +162,19 @@ function playVideo(v) {
 function syncBackgrounds() {
   const cur = game.screenIndex;
   const sliding = !!game.slide;
+  // Full-viewport backdrop: show only the current screen's copy (mid-slide,
+  // crossfade between the two so there is no visible pop).
+  for (let i = 0; i < backdrops.length; i++) {
+    const vis = i === cur || (sliding && i === cur - 1);
+    backdrops[i].style.visibility = vis ? 'visible' : 'hidden';
+    if (!vis) continue;
+    if (sliding) {
+      const q = easeSlide(Math.min(1, game.slide.t / game.slide.dur));
+      backdrops[i].style.opacity = String(i === cur ? q : 1 - q);
+    } else {
+      backdrops[i].style.opacity = '1';
+    }
+  }
   const off = sliding ? -view.ox : 0; // world x=0 sits at screen x=ox when not sliding
   for (let i = 0; i < bgs.length; i++) {
     const b = bgs[i];
@@ -155,6 +206,60 @@ function syncBackgrounds() {
     setVideoStyle(bgs[cur].video, view.ox);
   }
 }
+
+// --- Fullscreen on first user gesture (when not installed as a PWA) ---
+// If the page isn't already displayed fullscreen/standalone, request element
+// fullscreen + landscape lock on the first pointerdown/touchend. Feature-
+// detected, errors swallowed, and cheap enough that a later tap can re-request
+// if the document left fullscreen unexpectedly (at most once per tap).
+function tryFullscreen() {
+  if (matchMedia('(display-mode: fullscreen)').matches) return;
+  if (matchMedia('(display-mode: standalone)').matches) return;
+  const el = document.documentElement;
+  const rf = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (rf) {
+    try {
+      const p = rf.call(el, { navigationUI: 'hide' });
+      if (p && p.catch) p.catch(() => {});
+    } catch { /* ignore */ }
+  }
+  try {
+    const p = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape');
+    if (p && p.catch) p.catch(() => {});
+  } catch { /* ignore */ }
+}
+let lastFsTap = 0;
+// The game's own start/restart taps (pointerdown on an overlay) call
+// e.preventDefault(), which suppresses the capture-phase pointerdown here, so
+// the first fullscreen request comes from the "Tap to start" click instead —
+// still a user gesture, still on the same tap that starts the game.
+document.addEventListener('pointerdown', () => {
+  const now = performance.now();
+  if (now - lastFsTap < 100) return; // at most once per tap/gesture
+  lastFsTap = now;
+  tryFullscreen();
+}, { capture: true });
+document.addEventListener('touchend', () => {
+  const now = performance.now();
+  if (now - lastFsTap < 100) return;
+  lastFsTap = now;
+  tryFullscreen();
+}, { capture: true, passive: true });
+document.addEventListener('click', () => {
+  const now = performance.now();
+  if (now - lastFsTap < 100) return;
+  lastFsTap = now;
+  tryFullscreen();
+}, { capture: true });
+
+// Register the service worker (offline support) with a relative URL so it works
+// under both the GitHub Pages sub-path and a Netlify preview root. Failures are
+// ignored (e.g. plain-http origins where SWs are unavailable).
+addEventListener('load', () => {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+});
 
 titleEl.addEventListener('pointerdown', (e) => {
   e.preventDefault();

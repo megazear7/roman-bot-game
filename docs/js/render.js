@@ -187,12 +187,15 @@ function outlinedText(ctx, text, x, y, fill) {
 }
 
 function drawHud(ctx, g, img, view) {
-  const { scale, ox, oy } = view;
-  // Hearts sit where the old baked-in ones were (x ~15-105, y ~12-40 in world space).
+  const { scale, safe } = view;
+  const vw = view.vw, vh = view.vh;
+  // HUD is anchored to the safe-area corners of the FULL viewport (not the
+  // 16:9 world rect), so hearts/score never hide under a cutout or rounded
+  // corner on any screen shape.
   const hs = Math.max(32, Math.min(44, 30 * scale));
   const hh = hs * M.heart.h / M.heart.w;
-  const x0 = ox + Math.max(8, 15 * scale);
-  const y0 = oy + Math.max(8, 12 * scale);
+  const x0 = safe.left + Math.max(8, 15 * scale);
+  const y0 = safe.top + Math.max(8, 12 * scale);
   const hl = M.heartLose;
   const k = hs / hl.heartW;
   for (let i = 0; i < 3; i++) {
@@ -219,10 +222,10 @@ function drawHud(ctx, g, img, view) {
   ctx.textBaseline = 'middle';
   outlinedText(ctx, String(g.starCount), sxp + ss + 5, y0 + hh / 2 + 1, '#ffe27a');
 
-  // Main score, top-right of the play area.
+  // Main score, top-right of the viewport (safe-area corner).
   ctx.textAlign = 'right';
   ctx.font = `bold ${Math.round(Math.max(18, Math.min(26, 20 * scale)))}px system-ui, sans-serif`;
-  outlinedText(ctx, `SCORE ${g.score}`, ox + W * scale - Math.max(10, 14 * scale), y0 + hh / 2 + 1, '#fff');
+  outlinedText(ctx, `SCORE ${g.score}`, vw - safe.right - Math.max(10, 14 * scale), y0 + hh / 2 + 1, '#fff');
 
   if (g.toast.t < 2.2) {
     const a = Math.min(1, g.toast.t * 5, (2.2 - g.toast.t) * 3);
