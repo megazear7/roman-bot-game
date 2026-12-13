@@ -1,23 +1,51 @@
-// Physics for the current screen's definition (docs/js/screens.js).
-// All geometry lives in the 1024x576 world space of the screen definitions.
-import { W, H, GRAVITY, MAX_FALL, SCREENS } from './screens.js';
-
-export { W, H, SCREENS };
+// Shared by the fixed-step game loop and the level checker.
+export const STEP = 1 / 120;
+export const GRAVITY = 2300;
+export const MAX_FALL = 1400;
+export const RUN_SPEED = 270;
+export const JUMP_V = 830;
+export const PLAYER_W = 60;
 const EPS = 0.01;
 
-// Move an axis-aligned body whose (x, y) is its bottom-centre ("feet") on the
-// given screen. Horizontal walls are the vertical faces of the solids (x0/x1 of
-// any solid the body's feet hang below its top); the body lands on solid tops
-// when falling through them. The screen's bounds act as walls: bounds.left < 0
-// or bounds.right > W would clamp, but the engine keeps them at the world edge
-// and blocks transitions separately (see game.js).
+export function steer(p, moveX, dt) {
+  const k = Math.min(1, dt * (p.onGround ? 16 : 8));
+  p.vx += (moveX * RUN_SPEED - p.vx) * k;
+}
+
+// A standing point needs support under its centre and clearance on both sides.
+export function canStand(screen, { x, y }) {
+  const left = x - PLAYER_W / 2, right = x + PLAYER_W / 2;
+  return left >= screen.bounds.left && right <= screen.bounds.right &&
+    screen.solids.some(s => s.x0 <= x && x <= s.x1 && s.top === y) &&
+    !screen.solids.some(s => left < s.x1 && right > s.x0 && y > s.top);
+}
+
+// Walk in from a screen boundary, or return beside a door on the approach
+// side. If a wall or a drop blocks that side, try the other side.
+export function edgePoint(screen, side) {
+  const left = side === 'left';
+  const x = screen.bounds[side] + (left ? 70 : -70);
+  const solid = screen.solids.find(s => x >= s.x0 && x <= s.x1);
+  return { x, y: solid?.top, facing: left ? 'right' : 'left' };
+}
+
+export function besideDoor(screen, door, playerX) {
+  const preferred = playerX <= door.x ? -1 : 1;
+  for (const dir of [preferred, -preferred]) {
+    const x = door.x + dir * ((door.w + PLAYER_W) / 2 + 4);
+    const point = { x, y: door.y, facing: dir < 0 ? 'left' : 'right' };
+    if (canStand(screen, point)) return point;
+  }
+}
+
+// Bodies use bottom-centre coordinates. Missing floor between solids is a pit.
 export function moveBody(b, dt, screen) {
   const hw = b.w / 2;
   const solids = screen.solids;
   const prevX = b.x;
   b.x += b.vx * dt;
-  if (b.x < hw) { b.x = hw; b.vx = 0; }
-  if (b.x > W - hw) { b.x = W - hw; b.vx = 0; }
+  if (b.x < screen.bounds.left + hw) { b.x = screen.bounds.left + hw; b.vx = 0; }
+  if (b.x > screen.bounds.right - hw) { b.x = screen.bounds.right - hw; b.vx = 0; }
   // Horizontal: vertical faces of blocks are walls.
   for (let i = 0; i < solids.length; i++) {
     const s = solids[i];

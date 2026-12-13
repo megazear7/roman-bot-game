@@ -1,9 +1,8 @@
 const CACHE_PREFIX = 'roman-bot-';
-const CACHE_VERSION = 'v3'; // Bump on each release that changes docs/.
+const CACHE_VERSION = 'v5'; // Bump on each release that changes docs/.
 const CACHE = CACHE_PREFIX + CACHE_VERSION;
 const SCOPE = self.registration.scope;
 const INDEX_URL = new URL('./index.html', SCOPE).href;
-const TIMEOUT_MS = 5000;
 
 const PRECACHE = [
   './', // Some hosts redirect index.html to the directory.
@@ -18,27 +17,20 @@ const PRECACHE = [
   './js/audio.js',
   './js/screens.js',
   './js/asset-manifest.js',
+  // Precache the app icons at install only. All image requests bypass fetch handling.
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-192.png',
   './icons/icon-maskable-512.png',
   './icons/apple-touch-icon.png',
-  './assets/attack.webp',
-  './assets/bg.webp',
-  './assets/bg2.webp',
-  './assets/heart-lose.webp',
-  './assets/heart.webp',
-  './assets/idle.webp',
-  './assets/star.webp',
 ];
+const CORE_URLS = new Set(PRECACHE.map(path => new URL(path, SCOPE).href));
+const MEDIA_PATH = /\.(png|jpg|jpeg|webp|gif|svg|ico|avif|mp4|webm|mp3|ogg|wav|m4a)$/i;
 
 function eligible(request) {
-  const url = new URL(request.url);
-  return request.method === 'GET' && url.origin === self.location.origin &&
-    (url.protocol === 'https:' || url.protocol === 'http:') &&
-    !request.headers.has('range') &&
-    request.destination !== 'audio' && request.destination !== 'video' &&
-    !/\.(mp4|webm|mp3|ogg|wav|m4a)$/i.test(url.pathname);
+  if (request.method !== 'GET' || request.headers.has('range')) return false;
+  if (['image', 'video', 'audio'].includes(request.destination)) return false;
+  return CORE_URLS.has(request.url) && !MEDIA_PATH.test(new URL(request.url).pathname);
 }
 
 function fullResponse(key, response) {
@@ -46,7 +38,7 @@ function fullResponse(key, response) {
     response.type !== 'opaque' && response.type !== 'opaqueredirect' &&
     !response.headers.has('content-range') &&
     // Don't let a host's HTML fallback replace a script, image, or stylesheet.
-    !(/\.(js|css|webmanifest|webp|png)$/i.test(new URL(key.url || key).pathname) &&
+    !(/\.(js|css|webmanifest|png)$/i.test(new URL(key.url || key).pathname) &&
       /^text\/html/i.test(response.headers.get('content-type')));
 }
 
@@ -57,7 +49,7 @@ function keyFor(request) {
 
 async function save(request, response) {
   try {
-    if (!eligible(request) || !fullResponse(request, response)) return;
+    if (!fullResponse(request, response)) return;
     const copy = response.clone();
     const cache = await caches.open(CACHE);
     await cache.put(keyFor(request), copy);
@@ -67,18 +59,18 @@ async function save(request, response) {
 async function fallback(request) {
   try {
     const cache = await caches.open(CACHE);
-    const key = request.mode === 'navigate' ? INDEX_URL : keyFor(request);
+    const key = keyFor(request);
     const response = await cache.match(key);
     if (fullResponse(key, response)) return response;
   } catch { /* treat a cache failure as a miss */ }
 }
 
 self.addEventListener('install', (event) => {
+  event.waitUntil(Promise.allSettled([...CORE_URLS].map(async url => {
+    const request = new Request(url, { cache: 'reload' });
+    await save(request, await fetch(request));
+  })));
   event.waitUntil((async () => {
-    await Promise.allSettled(PRECACHE.map(async (path) => {
-      const request = new Request(new URL(path, SCOPE), { cache: 'reload' });
-      await save(request, await fetch(request));
-    }));
     try { await self.skipWaiting(); } catch { /* normal activation still works */ }
   })());
 });
@@ -94,31 +86,32 @@ self.addEventListener('activate', (event) => {
   })());
 });
 
-async function networkFirst(request, network) {
-  let timer;
-  try {
-    const timeout = new Promise(resolve => { timer = setTimeout(resolve, TIMEOUT_MS); });
-    const response = await Promise.race([network, timeout]);
-    if (response && response.status < 500) return response;
-    const cached = await fallback(request);
-    if (cached) return cached;
-    // A timeout without a cached copy must still wait for the original fetch.
-    return (await network) || new Response('Offline', { status: 503 });
-  } finally {
-    clearTimeout(timer);
+async function fetchCore(request) {
+  const options = { cache: 'no-cache' };
+  const response = await fetch(request, options);
+  // Hosts may redirect index.html to the directory. Fetch that entry directly
+  // so a navigation can still succeed without serving a redirect response.
+  if (request.url === INDEX_URL && (response.redirected || response.type === 'opaqueredirect')) {
+    return fetch(SCOPE, options);
   }
+  return response;
+}
+
+async function networkFirst(request, network) {
+  const response = await network;
+  // Only a failed fetch permits offline fallback. A slow response or an HTTP
+  // error must never silently substitute an older version of a core file.
+  if (!response) return (await fallback(request)) || Response.error();
+  return fullResponse(request, response) ? response : Response.error();
 }
 
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   try {
     if (!eligible(request)) return;
-    const network = fetch(request, { cache: 'no-cache' }).catch(() => null);
-    // Clone before the caller can consume the body. Even if a timeout wins,
-    // keep the network fetch and cache write alive without delaying the page.
+    const network = fetchCore(request).catch(() => null);
+    // Clone before the caller consumes the body, without waiting for storage.
     event.waitUntil(network.then(response => save(request, response)).catch(() => {}));
     event.respondWith(networkFirst(request, network).catch(() => fetch(request)));
-  } catch {
-    event.respondWith(fetch(request));
-  }
+  } catch { /* let the browser handle the request directly */ }
 });

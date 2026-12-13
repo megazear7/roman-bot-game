@@ -94,50 +94,103 @@ first column| = **9.06**, vs the typical mean adjacent-column difference *inside
 screen 1 of **9.27** — i.e. the join is no larger than ordinary content variation.
 The stone-ledge top edge (y≈224–227) continues across the join with no vertical line.
 
-## Screens (how to add one)
+## How levels, screens, doors and edge links work
 
-Level 1 is data-driven: `docs/js/screens.js` holds one entry per 1024x576 screen.
-Each entry defines:
+The game starts at `rome.start` in **Ruins of Rome**. To change screens, stand
+within 20 px of either edge and push outward for half a second. Releasing,
+jumping, moving away or getting hit cancels the hold. The scenery, stars and
+slimes slide together for one second while the HUD stays fixed. The player
+walks 70 px into the incoming screen, landing at x=70 or x=954. Only visible
+videos play. If both loops are ready, the incoming one seeks once to match the
+outgoing one. Devices without H.264 use the WebP posters.
 
-- `id`, `background: { video, poster }` (file names under `./assets/`)
-- `solids`: walkable blocks `{ x0, x1, top }` — the top is walkable and the
-  vertical faces at `x0`/`x1` are solid walls (physics in `docs/js/world.js`)
-- `gap`: `[x0, x1]` horizontal span with no floor (falling in costs a heart)
-- `bounds`: `{ left, right }` world bounds (walls where they meet the world edge)
-- `spawn`: player entry/respawn point
-- `stars`: star centre positions
-- `enemies`: `{ max, lanes }` — slime setup; `lanes` index into `solids`, and
-  slimes patrol only within their own lane's x-range, turning at lane edges
+[docs/js/screens.js](docs/js/screens.js) holds the map. Each `LEVELS` record
+has an `id`, display `name`, a left-to-right list of screen IDs, named `entries`
+and two outer `edges`. The screen index in an entry starts at zero within that
+level. Both doors and static edge links point to a named entry with
+`{ level: 'rome', entry: 'east' }`.
 
-The engine (`docs/js/game.js`) reads everything from the current screen's
-definition: physics, collisions, enemy spawning, star placement/respawn, falling
-into the gap and respawning. **To add a screen 3**: append an entry to `SCREENS`
-in `docs/js/screens.js` and add its background (video + poster) to the asset
-pipeline (`scripts/build_bg2.py` shows the recipe for a continuation background).
-No engine code changes are needed.
+1. An interior edge slides to its neighbour. At either end of the level, a
+   static edge link takes priority.
+2. Using a door or static link saves the origin on a stack of up to 16 visits.
+   A level change fades to black for 0.4 s and back for 0.4 s with the
+   destination name. Multiple routes and loops each record their own visits.
+3. An unlinked outer edge returns to the most recent origin and removes it
+   from the stack. The player faces away from the door or back into the
+   screen at an edge. With no history the edge is a wall. Both outer edges
+   of Rome currently work this way.
 
-Screen 2's geometry (measured from its background, in the 1024x576 world space):
-a high left ledge (top y=243, x 0–352) continuing from screen 1's highest step,
-a gap (x 352–483), step A (top y=392, x 483–720), step B (top y=325, x 720–836)
-and step C (top y=243, x 836–1024). Its vertical faces are solid walls. Screen 2
-has 7 stars and up to 4 slimes (2 on the left ledge, 1 each on steps A and C).
+During transitions, player controls and enemy movement pause and the player
+takes no damage. Each arrival refreshes the destination's stars and slimes.
+Hearts, score, star count and best score carry over. Falling costs a heart and
+respawns the player on the side nearest their arrival point. Restarting after
+game over clears travel history and begins a fresh run in Rome.
 
-### Slide transition
+Screen 2 keeps its 131 px gap (x=352–483). To cross heading left, jump from
+step A (y=392) onto the limestone step (x=483–575, y=318), then jump left
+from near its lip to the high ledge (y=243). This splits the climb into
+74 px and 75 px without changing jump speed or gravity.
 
-While the player stands within 20 px of the right edge of a screen that has a
-next screen and holds right for 0.5 s continuously (the timer resets if they
-release, jump, get hurt or move away), a ~1 s eased slide transition starts:
-the current background and everything on it slide out to the left while the next
-screen's background and its own stars/enemies slide in from the right, as one
-continuous strip. The player auto-walks right during the slide and ends at
-x≈70 on the new screen's left ledge. Input is locked, enemy AI is frozen and the
-player is invulnerable for the slide; score, hearts, star counter and best score
-persist. The last screen's right edge is a wall (no transition). Game over →
-"Tap to restart" resets to screen 1 with fresh state.
+## How to add a level
 
-At the start of the slide the incoming video seeks once to match the outgoing
-loop when both are ready. Only visible videos play. Each has a WebP poster for
-offline use or devices without H.264 support.
+1. In `docs/js/screens.js`, add each new screen to `SCREENS` with a unique
+   ID. Use `background: { image: './assets/example.webp' }` for a still or
+   `{ video: './assets/example.mp4', poster: './assets/example.webp' }` for
+   a loop. Paths resolve from the HTML page. Keep media out of the worker
+   precache.
+2. Use 1024×576 coordinates with y increasing downwards. Set
+   `bounds: { left: 0, right: W }`. List solid blocks `{ x0, x1, top }`
+   from left to right. Tops support feet, vertical faces block movement
+   and spaces between blocks are pits. Optional `stoneBase` draws limestone
+   from the top to that y coordinate. Match the floor heights at joins and
+   leave safe footing 70 px in from both edges.
+3. Give `respawn.left` and `respawn.right` safe feet positions
+   `{ x, y, facing }` facing into the screen. Add `stars` as centre positions
+   and `enemies: { max, lanes }` with zero-based indices into `solids`.
+   Set `doors: []` or supply a record like the following. Door coordinates
+   mark the bottom centre. Leave standing room beside the door for returns.
+   Door rendering and long-press controls are planned for a later release.
+
+   ```js
+   {
+     id: 'east-gate', kind: 'gate', x: 260, y: 420, w: 72, h: 120,
+     label: 'Ruins of Rome', // optional sprite key goes in sprite
+     target: { level: 'rome', entry: 'east' },
+   }
+   ```
+
+4. Add a record keyed by its ID in `LEVELS`. Replace the sample screen IDs
+   and coordinates with your own. Link an existing door or edge to the new
+   entry. Leave an edge `null` to allow a return along the route used to arrive.
+
+   ```js
+   example: {
+     id: 'example', name: 'Example',
+     screens: ['example-west', 'example-east'],
+     entries: {
+       west: { screen: 0, x: 90, y: 420, facing: 'right' },
+       east: { screen: 1, x: 934, y: 243, facing: 'left' },
+     },
+     edges: { left: null, right: { level: 'rome', entry: 'start' } },
+   },
+   ```
+
+5. Run `node scripts/check-levels.mjs`. The checker validates links,
+   standing points and every neighbouring pair in both directions. It uses
+   the physics constants from `docs/js/world.js`, limits climbs and gaps to
+   80% of the theoretical height and reach (including reduced reach uphill),
+   then simulates landings using the game's 120 Hz collision and steering code.
+
+After starting a run, try these console hooks. Teleport resets travel history.
+The travel hooks bypass the interaction timing and return false for a missing
+route. Rome ships with no doors.
+
+```js
+romanBot.location()
+romanBot.teleport('rome', 'east')
+romanBot.travelEdge('left')
+romanBot.travelDoor('east-gate')
+```
 
 ## PWA (installable, fullscreen)
 
@@ -146,24 +199,40 @@ offset twice and stall slime growth, while clearing all stars could leave the
 canvas transparent after a HUD error.
 The renderer now keeps the player and slimes visible during the slide, and the
 game retries interrupted audio on return or the next gesture.
-After an online install, the scope-relative worker tries the network first for
-the app shell, icons, posters and sprite sheets, uses validated cached copies on
-failure or after five seconds, and saves late responses for next time.
-Media and range requests bypass the worker, and updates take effect on the next
+
+The service worker tries the network first for the home page, JavaScript modules,
+stylesheet and manifest. It saves complete, successful responses and uses a saved
+copy only if the network request fails. Installation also saves the five app
+icons, but all image, video, audio and range requests bypass the worker during
+play. The worker provides no offline copy of sprites or backgrounds.
+
+Activation clears previous Roman Bot caches. Updates take effect on the next
 natural page load without interrupting play (bump `CACHE_VERSION` in `docs/sw.js`
 for each release).
 
-## Smoke test (optional)
+## Tests
+
+The two Node checks need no installed packages. The travel test drives the
+engine through edge holds, both slides, a fall, a westbound crossing of
+screen 2 and a loop using temporary door and edge data.
 
 ```sh
-npm i --no-save playwright && npx playwright install chromium
-node scripts/smoke-test.mjs
+node scripts/check-levels.mjs
+node scripts/test-travel.mjs
 ```
 
-It serves `docs/` locally, emulates a 915x412 touch phone and checks start, joystick move,
-jump, multi-touch attack, falling into the gap, star pickup, the slide transition to
-screen 2 (hold right at the edge), screen 2's gap/edges, game over/restart and the
-portrait overlay. Screenshots go to `test-results/` (gitignored).
+To run both checks and the Playwright smoke test, use Node 20+ and Python 3.
+
+```sh
+npm ci
+npx playwright install chromium
+npm test
+```
+
+The smoke test serves `docs/` locally and exercises touch and keyboard input,
+combat, stars, hearts, both slides, game over, restart and PWA behaviour.
+It also checks poster fallback, still images and a door round trip under
+`/roman-bot-game/`. Screenshots go to `test-results/` (gitignored).
 
 ## Hosting
 

@@ -1,5 +1,6 @@
 import M from './asset-manifest.js';
-import { W, H, PLAYER_H, ATTACK, easeSlide } from './game.js';
+import { RUN_SPEED } from './world.js';
+import { W, H, PLAYER_H, ATTACK } from './game.js';
 
 const STAR_SIZE = 50; // world px
 const TAU = Math.PI * 2;
@@ -24,24 +25,12 @@ export function render(ctx, g, img, view, input) {
   ctx.rect(0, 0, W, H);
   ctx.clip();
   if (g.slide) {
-    // Mid-slide: the old screen's objects slide out to the left while the new
-    // screen's slide in from the right, as one continuous strip. The strip
-    // offset (in world px) is ease(q) * W; the player rides it (see game.js).
-    const q = easeSlide(Math.min(1, g.slide.t / g.slide.dur));
-    const shift = q * W;
-    ctx.save();
-    ctx.translate(-shift, 0);
-    drawStars(ctx, g, img.star, g.slideOut && g.slideOut.stars);
-    for (const e of (g.slideOut && g.slideOut.enemies) || []) drawSlime(ctx, e, g.time);
-    ctx.restore();
-    ctx.save();
-    ctx.translate(W - shift, 0);
-    drawStars(ctx, g, img.star, g.stars);
-    for (const e of g.enemies) if (e.alive) drawSlime(ctx, e, g.time);
-    ctx.restore();
+    const { dir, progress, out } = g.slide;
+    const shift = dir * W * progress;
+    drawScreen(ctx, g, img, out, -shift);
+    drawScreen(ctx, g, img, g, dir * W - shift);
   } else {
-    drawStars(ctx, g, img.star, g.stars);
-    for (const e of g.enemies) if (e.alive) drawSlime(ctx, e, g.time);
+    drawScreen(ctx, g, img, g, 0);
   }
   // updateSlide already moves the player across the viewport.
   drawPlayer(ctx, g, img);
@@ -52,6 +41,63 @@ export function render(ctx, g, img, view, input) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   drawHud(ctx, g, img, view);
   if (g.state === 'playing') drawJoystick(ctx, input.joy);
+  if (g.fade) {
+    ctx.save();
+    ctx.globalAlpha = 1 - Math.abs(1 - g.fade.t / g.fade.half);
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, view.vw, view.vh);
+    ctx.textAlign = 'center';
+    ctx.font = `bold ${Math.max(24, 40 * scale)}px system-ui, sans-serif`;
+    outlinedText(ctx, g.fade.level.name, view.vw / 2, view.vh / 2, '#ffd56a');
+    ctx.restore();
+  }
+}
+
+function drawScreen(ctx, g, img, { screen, stars, enemies }, offset) {
+  ctx.save();
+  ctx.translate(offset, 0);
+  for (const solid of screen.solids) {
+    if (solid.stoneBase != null) drawStone(ctx, solid);
+  }
+  drawStars(ctx, g, img.star, stars);
+  for (const e of enemies) if (e.alive) drawSlime(ctx, e, g.time);
+  ctx.restore();
+}
+
+// Two courses of warm limestone with a projecting sunlit cap.
+function drawStone(ctx, { x0, x1, top, stoneBase }) {
+  const w = x1 - x0, h = stoneBase - top;
+  ctx.save();
+  ctx.translate(x0, top);
+  ctx.fillStyle = 'rgba(70,40,18,.4)';
+  ctx.fillRect(-2, h - 4, w + 9, 8);
+  function block(x, y, width, height, color) {
+    ctx.fillStyle = '#68442d';
+    ctx.beginPath();
+    ctx.roundRect(x, y, width, height, 4);
+    ctx.fill();
+    const face = ctx.createLinearGradient(x, y, x + width, y + height);
+    face.addColorStop(0, '#ffe0a4');
+    face.addColorStop(.35, color);
+    face.addColorStop(1, '#996843');
+    ctx.fillStyle = face;
+    ctx.fillRect(x + 2, y + 2, width - 4, height - 5);
+    ctx.fillStyle = '#ffdf9f';
+    ctx.fillRect(x + 3, y + 2, width - 6, 3);
+    ctx.fillStyle = 'rgba(95,54,28,.28)';
+    ctx.fillRect(x + width - 8, y + 5, 6, height - 7);
+    ctx.fillRect(x + 7, y + height - 8, 8, 2);
+    ctx.fillRect(x + width * .58, y + 6, 3, 2);
+    ctx.fillRect(x + width * .68, y + 8, 2, 2);
+  }
+  const row = (h - 16) / 2;
+  block(3, 16 + row, w * .55, row, '#ba885b');
+  block(3 + w * .55, 16 + row, w * .45 - 6, row, '#ce9d6b');
+  block(3, 16, w - 6, row, '#d5a975');
+  block(0, 0, w, 17, '#e8bd84');
+  ctx.fillStyle = '#fff2c4';
+  ctx.fillRect(4, 1, w - 8, 4);
+  ctx.restore();
 }
 
 function drawSlime(ctx, e, time) {
@@ -114,7 +160,7 @@ function drawStars(ctx, g, sheet, stars) {
 function drawPlayer(ctx, g, img) {
   const p = g.player;
   if (p.dead) return;
-  if (!g.slide && p.invuln > 0 && Math.floor(p.invuln * 12) % 2 === 1) return;
+  if (!g.slide && !g.fade && p.invuln > 0 && Math.floor(p.invuln * 12) % 2 === 1) return;
   const attacking = p.attackT < ATTACK.dur;
   const m = attacking ? M.attack : M.idle;
   const f = attacking
@@ -125,7 +171,7 @@ function drawPlayer(ctx, g, img) {
   ctx.save();
   ctx.translate(p.x, p.y);
   ctx.scale(p.dir, 1);
-  ctx.rotate(Math.min(1, Math.abs(p.vx) / 270) * 0.07);
+  ctx.rotate(Math.min(1, Math.abs(p.vx) / RUN_SPEED) * 0.07);
   ctx.drawImage(attacking ? img.attack : img.idle, fr.x, fr.y, m.w, m.h, -m.anchorX * k, -m.anchorY * k, m.w * k, m.h * k);
   ctx.restore();
   if (attacking) drawSlash(ctx, p);

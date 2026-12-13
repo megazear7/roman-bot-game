@@ -1,0 +1,12 @@
+{
+  "name": "roman-bot-game",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check:levels": "node scripts/check-levels.mjs",
+    "test": "npm run check:levels && node scripts/test-travel.mjs && node scripts/smoke-test.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.66.0"
+  }
+}

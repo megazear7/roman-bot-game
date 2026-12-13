@@ -1,10 +1,9 @@
 import M from './asset-manifest.js';
-import { W, H, SCREENS, moveBody } from './world.js';
+import { W, H, LEVELS, START, screenAt } from './screens.js';
+import { JUMP_V, PLAYER_W, moveBody, steer, edgePoint, besideDoor, canStand } from './world.js';
 import { sfx } from './audio.js';
 
 export const PLAYER_H = 105; // on-screen body height (helmet top to bottom) in world px
-const RUN_SPEED = 270;
-const JUMP_V = 830; // ~150 px jump height, comfortably clears the 66-77 px steps
 const COYOTE = 0.08;
 const INVULN = 1.5;
 export const ATTACK = {
@@ -21,18 +20,19 @@ const STAR_RESPAWN = [15, 20];
 const ENEMY_W = 46;
 const ENEMY_H = 34;
 const BEST_KEY = 'romanBot.best';
-// Slide transition between screens: hold right at the right edge for EDGE_HOLD s,
-// then slide for SLIDE_DUR s (eased). Input is locked, enemy AI frozen, player
-// invulnerable for the whole slide.
+const FADE_HALF = 0.4;
+const HISTORY_LIMIT = 16;
 export const EDGE_HOLD = 0.5;
-export const EDGE_DIST = 20; // px from the right bound that count as "at the edge"
+export const EDGE_DIST = 20;
 export const SLIDE_DUR = 1.0;
 export const easeSlide = (q) => q * q * (3 - 2 * q); // smoothstep
 
 const rand = (a, b) => a + Math.random() * (b - a);
 
 export function createGame() {
-  const g = {
+  const level = LEVELS[START.level];
+  const entry = level.entries[START.entry];
+  return {
     state: 'title', // title | playing | over
     time: 0,
     score: 0,
@@ -41,12 +41,15 @@ export function createGame() {
     lives: 3,
     heartFx: [9, 9, 9], // seconds since each heart slot was lost (drives the one-shot heart-lose animation)
     toast: { text: '', t: 9 },
-    screenIndex: 0,
-    screen: SCREENS[0],
-    slide: null, // { t, dur } while a slide transition is running
-    edgeT: 0, // seconds the player has held right at the right edge (reset by moving/jumping/releasing)
+    level,
+    screenIndex: entry.screen,
+    screen: screenAt(level, entry.screen),
+    travelStack: [],
+    fade: null,
+    slide: null,
+    edgeT: 0,
     player: {
-      x: SCREENS[0].spawn.x, y: SCREENS[0].spawn.y, w: 60, h: 95, vx: 0, vy: 0, onGround: true, dir: 1,
+      x: entry.x, y: entry.y, w: PLAYER_W, h: 95, vx: 0, vy: 0, onGround: true, dir: entry.facing === 'left' ? -1 : 1,
       invuln: 0, stun: 0, coyote: 0, attackT: 9, cooldown: 0, attackBuffer: 0, dead: false, deadT: 0,
     },
     enemies: [],
@@ -59,8 +62,6 @@ export function createGame() {
     onSlideStart: null,
     onSlideEnd: null,
   };
-  g.enemies = Array.from({ length: 8 }, () => ({ alive: false, x: 0, y: 0, min: 0, max: 0, dir: 1, speed: 50, phase: 0, spawnedAt: 0, spawnT: 0 }));
-  return g;
 }
 
 export function startGame(g) {
@@ -70,29 +71,44 @@ export function startGame(g) {
   g.lives = 3;
   g.heartFx.fill(9);
   g.toast.t = 9;
-  enterScreen(g, 0, false);
-  respawnPlayer(g, 0.8);
-  resetScreenEntities(g);
+  goToLevel(g, START.level, START.entry);
 }
 
-// Make `index` the current screen. `slide` marks a transition (main.js animates
-// the backgrounds); a fresh game / restart enters screen 0 without one.
-function enterScreen(g, index, slide) {
-  g.screenIndex = index;
-  g.screen = SCREENS[index];
-  g.edgeT = 0;
-  if (slide) {
-    g.slide = { t: 0, dur: SLIDE_DUR };
-    if (g.onSlideStart) g.onSlideStart(g);
+// Named entries and recorded return positions use the same placement path.
+// No via means a fresh start or debug teleport. A real crossing switches
+// screens under black, and records exactly one origin (or consumes one).
+export function goToLevel(g, levelId, entryId, { via } = {}) {
+  const level = LEVELS[levelId];
+  const entry = typeof entryId === 'string' ? level?.entries?.[entryId] : entryId;
+  const screen = entry && level && screenAt(level, entry.screen);
+  if (!screen || !canStand(screen, entry)) return false;
+  if (!via) {
+    g.travelStack.length = 0;
+    g.slide = g.fade = null;
+    enterScreen(g, level, entry);
   } else {
-    g.slide = null;
+    if (via === 'return') g.travelStack.pop();
+    else {
+      g.travelStack.push({ level: g.level.id, entry: { screen: g.screenIndex, ...via } });
+      if (g.travelStack.length > HISTORY_LIMIT) g.travelStack.shift();
+    }
+    g.fade = { t: 0, half: FADE_HALF, level, entry };
   }
+  return true;
 }
 
-function resetScreenEntities(g) {
+function enterScreen(g, level, entry) {
+  g.level = level;
+  g.screenIndex = entry.screen;
+  g.screen = screenAt(level, entry.screen);
+  g.edgeT = 0;
+  const { left, right } = g.screen.respawn;
+  g.respawn = Math.abs(entry.x - right.x) < Math.abs(entry.x - left.x) ? right : left;
+  placePlayer(g, entry, 0.8);
+  // Place first so the spawn exclusion zone surrounds the landing point.
   const sc = g.screen;
-  for (const e of g.enemies) e.alive = false;
-  for (let i = 0; i < 3; i++) spawnEnemy(g);
+  g.enemies = Array.from({ length: sc.enemies.max }, () => ({ alive: false }));
+  for (let i = 0; i < Math.min(3, sc.enemies.max); i++) spawnEnemy(g);
   g.spawnTimer = -1;
   g.stars = sc.stars.map((s, i) => ({ x: s.x, y: s.y, alive: true, timer: 0, phase: (i * 0.37) % 1 }));
   g.starsClearTimer = -1;
@@ -100,9 +116,11 @@ function resetScreenEntities(g) {
   for (const t of g.texts) t.life = 0;
 }
 
-function respawnPlayer(g, invuln) {
+function placePlayer(g, point, invuln) {
   const p = g.player;
-  p.x = g.screen.spawn.x; p.y = g.screen.spawn.y; p.vx = 0; p.vy = 0; p.dir = 1; p.onGround = true;
+  p.x = point.x; p.y = point.y; p.vx = 0; p.vy = 0;
+  p.dir = point.facing === 'left' ? -1 : 1;
+  p.onGround = true; p.coyote = 0;
   p.invuln = invuln; p.stun = 0; p.attackT = 9; p.cooldown = 0; p.attackBuffer = 0;
   p.dead = false; p.deadT = 0;
 }
@@ -112,15 +130,16 @@ function respawnPlayer(g, invuln) {
 function spawnEnemy(g) {
   const lanes = g.screen.enemies.lanes;
   const e = g.enemies.find((en) => !en.alive);
-  if (!e) return;
+  if (!e || !lanes.length) return;
   const p = g.player;
   let lane, x;
   for (let tries = 0; tries < 30; tries++) {
     lane = g.screen.solids[lanes[Math.floor(Math.random() * lanes.length)]];
     x = rand(lane.x0 + ENEMY_W / 2, lane.x1 - ENEMY_W / 2);
     // Narrow ledges hold one slime, wide ones two; never spawn on top of the player.
-    const crowd = g.enemies.filter((en) => en.alive && en.y === lane.top).length;
+    const crowd = g.enemies.filter((en) => en.alive && en.min === lane.x0 + ENEMY_W / 2).length;
     if (crowd < (lane.x1 - lane.x0 > 150 ? 2 : 1) && Math.hypot(x - p.x, lane.top - p.y) > 230) break;
+    if (tries === 29) return;
   }
   e.alive = true;
   e.x = x;
@@ -163,7 +182,7 @@ function loseHeart(g) {
 
 function hurtPlayer(g, fromX) {
   const p = g.player;
-  if (g.slide) return; // invulnerable mid-slide
+  g.edgeT = 0;
   loseHeart(g);
   if (g.lives <= 0) {
     p.dead = true;
@@ -189,71 +208,84 @@ function gameOver(g) {
   if (g.onGameOver) g.onGameOver(g);
 }
 
-// True while the player stands near the right edge of a screen that has a next
-// screen, holding right. The hold timer resets whenever they release right,
-// leave the edge zone, jump or get hurt.
+function canTravel(g) {
+  return g.state === 'playing' && !g.player.dead && !g.slide && !g.fade;
+}
+
+export function travelDoor(g, id) {
+  if (!canTravel(g)) return false;
+  const door = g.screen.doors.find(d => d.id === id);
+  if (!door) return false;
+  const via = besideDoor(g.screen, door, g.player.x);
+  return !!via && goToLevel(g, door.target.level, door.target.entry, { via });
+}
+
+export function travelEdge(g, side) {
+  if (!canTravel(g) || (side !== 'left' && side !== 'right')) return false;
+  const dir = side === 'left' ? -1 : 1;
+  const next = g.screenIndex + dir;
+  if (g.level.screens[next]) {
+    startSlide(g, next, dir);
+    return true;
+  }
+  const link = g.level.edges[side];
+  if (link) return goToLevel(g, link.level, link.entry, { via: edgePoint(g.screen, side) });
+  const origin = g.travelStack.at(-1);
+  return !!origin && goToLevel(g, origin.level, origin.entry, { via: 'return' });
+}
+
 function updateEdgeHold(g, dt, input) {
-  if (g.slide || g.state !== 'playing') return;
   const p = g.player;
-  const hasNext = g.screenIndex < SCREENS.length - 1;
-  // moveBody clamps x to W - p.w/2, so "at the edge" is measured from there.
-  const atEdge = p.x >= W - p.w / 2 - EDGE_DIST && p.onGround;
-  if (!hasNext || !atEdge || input.moveX < 0.5 || !p.onGround || p.stun > 0 || p.invuln > 0) {
+  const { left, right } = g.screen.bounds;
+  const atLeft = input.moveX <= -0.5 && p.x - p.w / 2 <= left + EDGE_DIST;
+  const atRight = input.moveX >= 0.5 && p.x + p.w / 2 >= right - EDGE_DIST;
+  const side = atLeft ? 'left' : 'right';
+  const next = g.screenIndex + (atLeft ? -1 : 1);
+  const open = g.level.screens[next] || g.level.edges[side] || g.travelStack.length;
+  if (!open || (!atLeft && !atRight) || !p.onGround || p.stun > 0) {
     g.edgeT = 0;
     return;
   }
   g.edgeT += dt;
   if (g.edgeT >= EDGE_HOLD) {
     g.edgeT = 0;
-    startSlide(g);
+    travelEdge(g, side);
   }
 }
 
-// Strip model: old screen [0..W] then new screen [W..2W]; the strip slides left
-// by shift = ease(q)*W. The player walks RIGHT relative to the strip from the
-// old screen's right edge (strip x W-30) to x=70 on the new screen, so in the
-// new screen's own coordinates they travel from -30 to 70.
-function startSlide(g) {
-  const next = g.screenIndex + 1;
-  if (next >= SCREENS.length) return;
+// Keep the outgoing objects frozen. The strip and player share one eased
+// progress value, with the player's position already in viewport coordinates.
+function startSlide(g, next, dir) {
+  const out = { screen: g.screen, stars: g.stars, enemies: g.enemies };
+  const fromX = g.player.x, fromY = g.player.y;
+  const target = edgePoint(screenAt(g.level, next), dir > 0 ? 'left' : 'right');
+  enterScreen(g, g.level, { screen: next, ...target });
+  g.slide = { out, fromX, fromY, target, dir, t: 0, dur: SLIDE_DUR, progress: 0 };
+  g.player.x = fromX;
+  g.player.y = fromY;
+  g.player.invuln = SLIDE_DUR + 0.3;
   sfx.slide();
-  // Snapshot the outgoing screen's objects so they can slide out to the left.
-  g.slideOut = {
-    stars: g.stars.map((s) => ({ ...s })),
-    enemies: g.enemies.filter((e) => e.alive).map((e) => ({ ...e })),
-  };
-  enterScreen(g, next, true);
-  resetScreenEntities(g);
-  const p = g.player;
-  p.invuln = Math.max(p.invuln, SLIDE_DUR + 0.3);
-  p.stun = 0;
-  p.vx = 0;
-  p.vy = 0;
-  p.x = W - p.w / 2; // standing at the old screen's right edge (moveBody's clamp)
-  p.y = g.screen.spawn.y;
-  p.onGround = true;
-  p.dir = 1;
+  if (g.onSlideStart) g.onSlideStart(g);
 }
 
 function updateSlide(g, dt) {
   const s = g.slide;
   s.t += dt;
-  const p = g.player;
-  const q = Math.min(1, s.t / s.dur);
-  // Player x is already in viewport coordinates, including the strip's movement.
-  const startX = W - p.w / 2, target = 70;
-  const e = easeSlide(q); // smoothstep
-  p.x = startX + (target - startX) * e;
-  p.y = g.screen.spawn.y;
-  p.onGround = true;
-  p.vy = 0;
-  p.dir = 1;
-  if (q >= 1) {
+  s.progress = easeSlide(Math.min(1, s.t / s.dur));
+  g.player.x = s.fromX + (s.target.x - s.fromX) * s.progress;
+  g.player.y = s.fromY + (s.target.y - s.fromY) * s.progress;
+  if (s.t >= s.dur) {
     g.slide = null;
-    g.slideOut = null;
-    p.invuln = Math.max(p.invuln, 0.5);
     if (g.onSlideEnd) g.onSlideEnd(g);
   }
+}
+
+function updateFade(g, dt) {
+  const f = g.fade;
+  const outgoing = f.t < f.half;
+  f.t += dt;
+  if (outgoing && f.t >= f.half) enterScreen(g, f.level, f.entry);
+  if (f.t >= 2 * f.half) g.fade = null;
 }
 
 export function update(g, dt, input) {
@@ -261,7 +293,12 @@ export function update(g, dt, input) {
   updateEffects(g, dt);
   if (g.state !== 'playing') { input.attack = false; return; }
 
-  if (g.slide) { updateSlide(g, dt); return; } // input locked, AI frozen mid-slide
+  if (g.slide || g.fade) {
+    input.attack = false;
+    if (g.slide) updateSlide(g, dt);
+    else updateFade(g, dt);
+    return;
+  }
 
   const p = g.player;
   if (p.dead) {
@@ -274,9 +311,7 @@ export function update(g, dt, input) {
   p.invuln = Math.max(0, p.invuln - dt);
   p.stun = Math.max(0, p.stun - dt);
   if (p.stun <= 0) {
-    const target = input.moveX * RUN_SPEED;
-    const k = Math.min(1, dt * (p.onGround ? 16 : 8));
-    p.vx += (target - p.vx) * k;
+    steer(p, input.moveX, dt);
     if (input.moveX > 0.05) p.dir = 1;
     else if (input.moveX < -0.05) p.dir = -1;
   }
@@ -303,13 +338,13 @@ export function update(g, dt, input) {
 
   moveBody(p, dt, g.screen);
   updateEdgeHold(g, dt, input);
-  if (g.slide) return; // avoid collisions on the new screen using the old screen's x
+  if (g.slide || g.fade) return;
 
   // --- fell into the gap
   if (p.y > H + 110) {
     loseHeart(g);
     if (g.lives <= 0) { p.dead = true; return; }
-    respawnPlayer(g, INVULN);
+    placePlayer(g, g.respawn, INVULN);
   }
 
   // --- enemies
@@ -340,7 +375,7 @@ export function update(g, dt, input) {
       if (p.dead) return;
     }
   }
-  const targetEnemies = g.score >= 150 ? 4 : 3;
+  const targetEnemies = Math.min(g.screen.enemies.max, g.score >= 150 ? 4 : 3);
   if (alive < targetEnemies && g.spawnTimer < 0) g.spawnTimer = rand(2.5, 4.5);
   if (g.spawnTimer >= 0) {
     g.spawnTimer -= dt;
@@ -369,7 +404,7 @@ export function update(g, dt, input) {
     }
     remaining++;
   }
-  if (remaining === 0 && g.starsClearTimer < 0) {
+  if (g.stars.length && remaining === 0 && g.starsClearTimer < 0) {
     g.starsClearTimer = 1.6;
     g.toast.text = 'Stars cleared!';
     g.toast.t = 0;
