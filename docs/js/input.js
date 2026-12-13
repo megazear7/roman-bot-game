@@ -78,7 +78,7 @@ export function createInput(canvas, game, view) {
     if (GAME_KEYS.includes(e.code)) e.preventDefault();
     if (e.repeat || game.fade) return;
     keys[e.code] = true;
-    if (e.code === 'KeyJ' && state.enabled) state.attack = true;
+    if ((e.code === 'KeyJ' || e.code === 'KeyV') && state.enabled) state.attack = true;
   });
   addEventListener('keyup', (e) => { keys[e.code] = false; });
   addEventListener('blur', reset);
