@@ -36,11 +36,18 @@ python3 -m http.server -d docs 8000
 
 The original art lives in `source-assets/` (gitignored, not committed). It is far too
 large for a phone, so `scripts/optimize-assets` produces small versions in `docs/assets/`
-plus `docs/js/asset-manifest.js` (sprite-sheet metadata):
+plus `docs/js/asset-manifest.js` for the game.
 
 ```sh
-./scripts/optimize-assets   # needs python3 and ffmpeg; installs Pillow into ./.venv
+./scripts/optimize-assets --levels   # level art and manifest only
+./scripts/optimize-assets            # also rebuild the character and HUD sheets
 ```
+
+Use Python 3.10+ and ffmpeg with libx264. The wrapper installs Pillow and
+NumPy in `.venv/`. For a level rebuild, put the ten original JPEGs in
+`source-assets/levels/` as `<output-stem>-raw.jpg`. Keep the existing
+manifest and `bg2` pair in place. Neither command re-encodes existing
+`bg` or `bg2` pairs. Keep the source directory out of Git.
 
 | Source | Original | Optimized output |
 | --- | --- | --- |
@@ -52,8 +59,28 @@ plus `docs/js/asset-manifest.js` (sprite-sheet metadata):
 | `heart.png` (lives HUD) | 936 KB | `heart.webp` 3 KB (96 px) |
 | `heart-lose.gif` (life lost, plays once) | 675 KB | `heart-lose.webp` 44 KB (28 frames, 25 fps, ~100 px cells, cropped to content) |
 
-Total `docs/` (HTML + CSS + JS + assets) is about 1.9 MB (was ~1.25 MB before
-screen 2's background added ~680 KB).
+### Level art
+
+New files live directly in `docs/assets/`. Each screen uses its ID as the
+filename stem. Door sprites use `door-<kind>`. The original Rome screens
+keep their `bg` and `bg2` names.
+
+| Output | Format | Size |
+| --- | --- | --- |
+| `rome-3.mp4`, `rome-3.webp` | 960×540 H.264 loop and WebP poster | 421 and 105 KiB |
+| `fields-1.webp` through `fields-3.webp` | 960×540 stills | 112–115 KiB each |
+| `docks-1.webp` through `docks-3.webp` | 960×540 stills | 90–105 KiB each |
+| `door-gate.webp`, `door-sign.webp`, `door-boat.webp` | transparent WebP at twice the display size | 14–56 KiB each |
+
+`scripts/build_levels.py` matches the edge colours and copies 24 columns
+from the left neighbour before compression. The renderer crops the shared
+strip once. The next 160 columns blend into the new painting with a smoothstep
+curve. The stills reserve extra scenery beyond each outgoing edge. The fork's
+road is lifted to meet the terrace. Rome 3 aligns the overhanging branch and
+reuses the motion and encoding settings of `bg2.mp4`. Both encoded loops
+have 143 frames at 100/7 fps and run for 10.01 seconds. The door key uses
+the median colour from four corner patches, removes spill and trims the alpha
+bounds before resizing.
 
 Notes:
 - Both character animations are cropped and normalised to the same body size and
@@ -104,21 +131,48 @@ walks 70 px into the incoming screen, landing at x=70 or x=954. Only visible
 videos play. If both loops are ready, the incoming one seeks once to match the
 outgoing one. Devices without H.264 use the WebP posters.
 
+The title loads the starting poster and essential sprites. The remaining
+Rome screens load next. Entering another level requests its destination
+first, then the other screens in that level. Slides wait for the incoming
+still or poster and door sprites to decode. A slow level change holds at
+black with a loading hint until the destination is ready.
+
+### Map and routes
+
+| Level | Screens from west to east | Entries | West edge | East edge |
+| --- | --- | --- | --- | --- |
+| Ruins of Rome (`rome`) | `screen-1`, `screen-2`, `rome-3` | `start`, `tiber`, `ostia-road`, `gate` | wall | wall |
+| Italian Countryside (`fields`) | `fields-1`, `fields-2`, `fields-3` | `west`, `ostia-path` | `rome.gate` | wall |
+| Port of Ostia (`docks`) | `docks-1`, `docks-2`, `docks-3` | `west`, `boat`, `east` | `fields.ostia-path` | `rome.ostia-road` |
+
+Walk over a door to see its label. Door travel currently uses the console
+hook below. Long-press interaction is planned for the next run. Edge links
+already work with movement controls.
+
+| Screen | Door ID | Label | Destination |
+| --- | --- | --- | --- |
+| `screen-2` | `ostia-road` | Via Ostiensis - to the Port of Ostia | `docks.east`, facing left |
+| `rome-3` | `gate` | Porta - to the Italian countryside | `fields.west` |
+| `fields-2` | `ostia-path` | Path to the Port of Ostia | `docks.west` |
+| `fields-3` | `alps` | The Alps (coming soon) | inactive |
+| `docks-1` | `boat` | Barge up the Tiber to Rome | `rome.tiber` |
+
+### Travel rules
+
 [docs/js/screens.js](docs/js/screens.js) holds the map. Each `LEVELS` record
 has an `id`, display `name`, a left-to-right list of screen IDs, named `entries`
 and two outer `edges`. The screen index in an entry starts at zero within that
 level. Both doors and static edge links point to a named entry with
-`{ level: 'rome', entry: 'east' }`.
+`{ level: 'rome', entry: 'gate' }`.
 
 1. An interior edge slides to its neighbour. At either end of the level, a
    static edge link takes priority.
 2. Using a door or static link saves the origin on a stack of up to 16 visits.
    A level change fades to black for 0.4 s and back for 0.4 s with the
    destination name. Multiple routes and loops each record their own visits.
-3. An unlinked outer edge returns to the most recent origin and removes it
-   from the stack. The player faces away from the door or back into the
-   screen at an edge. With no history the edge is a wall. Both outer edges
-   of Rome currently work this way.
+3. An edge set to `'wall'` stays closed even with history. An edge set to
+   `null` returns to the most recent origin and removes it from the stack.
+   With no history that edge also stays closed.
 
 During transitions, player controls and enemy movement pause and the player
 takes no damage. Each arrival refreshes the destination's stars and slimes.
@@ -149,13 +203,14 @@ from near its lip to the high ledge (y=243). This splits the climb into
    and `enemies: { max, lanes }` with zero-based indices into `solids`.
    Set `doors: []` or supply a record like the following. Door coordinates
    mark the bottom centre. Leave standing room beside the door for returns.
-   Door rendering and long-press controls are planned for a later release.
+   Use a `kind` from the manifest's `doors` table. A `null` target shows the
+   label but disables travel.
 
    ```js
    {
-     id: 'east-gate', kind: 'gate', x: 260, y: 420, w: 72, h: 120,
-     label: 'Ruins of Rome', // optional sprite key goes in sprite
-     target: { level: 'rome', entry: 'east' },
+     id: 'east-gate', kind: 'gate', x: 260, y: 420, w: 197, h: 179,
+     label: 'Ruins of Rome',
+     target: { level: 'rome', entry: 'gate' },
    }
    ```
 
@@ -182,14 +237,16 @@ from near its lip to the high ledge (y=243). This splits the climb into
    then simulates landings using the game's 120 Hz collision and steering code.
 
 After starting a run, try these console hooks. Teleport resets travel history.
-The travel hooks bypass the interaction timing and return false for a missing
-route. Rome ships with no doors.
+The travel hooks bypass interaction timing and return false for a missing
+route, inactive door, busy transition or slide awaiting media. Wait for each
+transition to finish before triggering another.
 
 ```js
 romanBot.location()
-romanBot.teleport('rome', 'east')
-romanBot.travelEdge('left')
-romanBot.travelDoor('east-gate')
+romanBot.teleport('rome', 'gate')
+romanBot.travelDoor('gate')  // enter fields.west
+// After the fade
+romanBot.travelEdge('left')  // return to rome.gate
 ```
 
 ## PWA (installable, fullscreen)
@@ -213,8 +270,8 @@ for each release).
 ## Tests
 
 The two Node checks need no installed packages. The travel test drives the
-engine through edge holds, both slides, a fall, a westbound crossing of
-screen 2 and a loop using temporary door and edge data.
+engine through edge holds, a fall, a westbound crossing of screen 2, the
+real door and edge routes, and nested returns with temporary map data.
 
 ```sh
 node scripts/check-levels.mjs
@@ -230,9 +287,10 @@ npm test
 ```
 
 The smoke test serves `docs/` locally and exercises touch and keyboard input,
-combat, stars, hearts, both slides, game over, restart and PWA behaviour.
-It also checks poster fallback, still images and a door round trip under
-`/roman-bot-game/`. Screenshots go to `test-results/` (gitignored).
+stars, hearts, slides in both directions, game over, restart and PWA behaviour.
+Under `/roman-bot-game/` it forces poster fallback, delays two stills, checks
+every entry for decoded media and painted canvas pixels, and exercises all
+door labels and routes. Screenshots go to `test-results/` (gitignored).
 
 ## Hosting
 

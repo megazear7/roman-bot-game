@@ -58,6 +58,8 @@ export function createGame() {
     starsClearTimer: -1,
     particles: Array.from({ length: 160 }, () => ({ life: 0, max: 1, x: 0, y: 0, vx: 0, vy: 0, size: 3, color: '#fff' })),
     texts: Array.from({ length: 10 }, () => ({ life: 0, x: 0, y: 0, text: '', color: '#fff' })),
+    prepareLevel: null,
+    isScreenReady: () => true, // headless simulation has no media
     onGameOver: null,
     onSlideStart: null,
     onSlideEnd: null,
@@ -82,6 +84,7 @@ export function goToLevel(g, levelId, entryId, { via } = {}) {
   const entry = typeof entryId === 'string' ? level?.entries?.[entryId] : entryId;
   const screen = entry && level && screenAt(level, entry.screen);
   if (!screen || !canStand(screen, entry)) return false;
+  g.prepareLevel?.(level, entry.screen);
   if (!via) {
     g.travelStack.length = 0;
     g.slide = g.fade = null;
@@ -132,13 +135,16 @@ function spawnEnemy(g) {
   const e = g.enemies.find((en) => !en.alive);
   if (!e || !lanes.length) return;
   const p = g.player;
+  const entries = Object.values(g.level.entries).filter(entry => entry.screen === g.screenIndex);
   let lane, x;
   for (let tries = 0; tries < 30; tries++) {
     lane = g.screen.solids[lanes[Math.floor(Math.random() * lanes.length)]];
     x = rand(lane.x0 + ENEMY_W / 2, lane.x1 - ENEMY_W / 2);
     // Narrow ledges hold one slime, wide ones two; never spawn on top of the player.
     const crowd = g.enemies.filter((en) => en.alive && en.min === lane.x0 + ENEMY_W / 2).length;
-    if (crowd < (lane.x1 - lane.x0 > 150 ? 2 : 1) && Math.hypot(x - p.x, lane.top - p.y) > 230) break;
+    const nearRoute = entries.some(entry => Math.abs(x - entry.x) < 90) ||
+      g.screen.doors.some(door => Math.abs(x - door.x) < door.w / 2 + 60);
+    if (!nearRoute && crowd < (lane.x1 - lane.x0 > 150 ? 2 : 1) && Math.hypot(x - p.x, lane.top - p.y) > 230) break;
     if (tries === 29) return;
   }
   e.alive = true;
@@ -215,7 +221,7 @@ function canTravel(g) {
 export function travelDoor(g, id) {
   if (!canTravel(g)) return false;
   const door = g.screen.doors.find(d => d.id === id);
-  if (!door) return false;
+  if (!door?.target) return false;
   const via = besideDoor(g.screen, door, g.player.x);
   return !!via && goToLevel(g, door.target.level, door.target.entry, { via });
 }
@@ -225,10 +231,12 @@ export function travelEdge(g, side) {
   const dir = side === 'left' ? -1 : 1;
   const next = g.screenIndex + dir;
   if (g.level.screens[next]) {
+    if (!g.isScreenReady(screenAt(g.level, next))) return false;
     startSlide(g, next, dir);
     return true;
   }
   const link = g.level.edges[side];
+  if (link === 'wall') return false;
   if (link) return goToLevel(g, link.level, link.entry, { via: edgePoint(g.screen, side) });
   const origin = g.travelStack.at(-1);
   return !!origin && goToLevel(g, origin.level, origin.entry, { via: 'return' });
@@ -241,16 +249,15 @@ function updateEdgeHold(g, dt, input) {
   const atRight = input.moveX >= 0.5 && p.x + p.w / 2 >= right - EDGE_DIST;
   const side = atLeft ? 'left' : 'right';
   const next = g.screenIndex + (atLeft ? -1 : 1);
-  const open = g.level.screens[next] || g.level.edges[side] || g.travelStack.length;
+  const link = g.level.edges[side];
+  const open = g.level.screens[next] || (link !== 'wall' && (link || g.travelStack.length));
   if (!open || (!atLeft && !atRight) || !p.onGround || p.stun > 0) {
     g.edgeT = 0;
     return;
   }
   g.edgeT += dt;
-  if (g.edgeT >= EDGE_HOLD) {
-    g.edgeT = 0;
-    travelEdge(g, side);
-  }
+  // While the incoming image decodes, keep the hold cancellable.
+  if (g.edgeT >= EDGE_HOLD && travelEdge(g, side)) g.edgeT = 0;
 }
 
 // Keep the outgoing objects frozen. The strip and player share one eased
@@ -282,9 +289,17 @@ function updateSlide(g, dt) {
 
 function updateFade(g, dt) {
   const f = g.fade;
-  const outgoing = f.t < f.half;
   f.t += dt;
-  if (outgoing && f.t >= f.half) enterScreen(g, f.level, f.entry);
+  if (!f.entered && f.t >= f.half) {
+    if (!g.isScreenReady(screenAt(f.level, f.entry.screen))) {
+      f.t = f.half;
+      f.wait = (f.wait || 0) + dt;
+      return;
+    }
+    enterScreen(g, f.level, f.entry);
+    f.entered = true;
+    f.wait = 0;
+  }
   if (f.t >= 2 * f.half) g.fade = null;
 }
 

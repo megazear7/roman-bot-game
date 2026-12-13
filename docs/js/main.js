@@ -4,7 +4,7 @@ import { createGame, startGame, update, goToLevel, travelDoor, travelEdge, W, H 
 import { render } from './render.js';
 import { unlockAudio, resumeAudio } from './audio.js';
 import { STEP } from './world.js';
-import { LEVELS, SCREENS } from './screens.js';
+import { LEVELS, SCREENS, screenAt } from './screens.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
@@ -23,13 +23,11 @@ let overShownAt = 0;
 const bgs = SCREENS.map(({ background }, i) => {
   const el = document.createElement(background.video ? 'video' : 'img');
   if (background.video) {
-    el.poster = background.poster;
     el.muted = true;
     el.loop = true;
     el.playsInline = true;
     el.preload = 'auto';
   }
-  el.src = background.video || background.image;
   el.setAttribute('aria-hidden', 'true');
   el.className = 'bg-video';
   el.id = `bg${i}`;
@@ -43,7 +41,6 @@ const bgs = SCREENS.map(({ background }, i) => {
 // so there are no dark bars. CSS (object-fit: cover + filter) does the work.
 const backdrops = SCREENS.map((sc, i) => {
   const el = document.createElement('img');
-  el.src = sc.background.poster || sc.background.image;
   el.className = 'bg-backdrop';
   el.id = `backdrop${i}`;
   el.setAttribute('aria-hidden', 'true');
@@ -88,10 +85,15 @@ function resize() {
   const width = Math.round(vw * view.dpr), height = Math.round(vh * view.dpr);
   if (canvas.width !== width) canvas.width = width;
   if (canvas.height !== height) canvas.height = height;
-  for (const v of bgs) {
+  for (const [i, v] of bgs.entries()) {
+    // The first 24 source pixels overlap the previous painting. Display
+    // them once, keeping the remaining art in the 1024-unit world rect.
+    const overlap = SCREENS[i].background.overlap || 0;
+    const extra = W * view.scale * overlap / (960 - overlap);
     Object.assign(v.style, {
-      left: '0px', top: `${view.oy}px`,
-      width: `${W * view.scale}px`, height: `${H * view.scale}px`,
+      left: `${-extra}px`, top: `${view.oy}px`,
+      clipPath: extra ? `inset(0 0 0 ${extra}px)` : 'none',
+      width: `${W * view.scale + extra}px`, height: `${H * view.scale}px`,
     });
   }
   backgroundsDirty = true;
@@ -118,26 +120,70 @@ function loadImage(src) {
   });
 }
 
+// Doors share their sprites across levels.
+const doorImages = new Map();
+function loadDoor({ kind }) {
+  if (!doorImages.has(kind)) {
+    const job = loadImage(M.doors[kind].src).then(im => { img[kind] = im; }).catch(err => {
+      doorImages.delete(kind);
+      throw err;
+    });
+    doorImages.set(kind, job);
+  }
+  return doorImages.get(kind);
+}
+
+// Decode the full-size still or video poster before revealing a new
+// screen. An unsupported or slow video never blocks play.
+const loading = new Map();
+const decoded = new Set();
+function loadBackground(screen) {
+  if (loading.has(screen)) return loading.get(screen);
+  const i = SCREENS.indexOf(screen);
+  const { poster, video, image } = screen.background;
+  const media = bgs[i], backdrop = backdrops[i];
+  backdrop.src = poster || image;
+  if (video) media.poster = poster;
+  media.src = video || image;
+  const images = video ? [backdrop] : [backdrop, media];
+  const job = Promise.all([
+    ...images.map(el => el.decode()),
+    ...screen.doors.map(loadDoor),
+  ]).then(() => {
+    decoded.add(screen);
+  }).catch(err => {
+    // Retry interrupted downloads without exposing a blank slide or fade.
+    loading.delete(screen);
+    if (!ready) throw err;
+    setTimeout(() => loadBackground(screen), 1200);
+  });
+  loading.set(screen, job);
+  return job;
+}
+
+game.isScreenReady = screen => decoded.has(screen);
+game.prepareLevel = (level, index) => {
+  loadBackground(screenAt(level, index));
+  level.screens.forEach((_, i) => { if (i !== index) loadBackground(screenAt(level, i)); });
+};
+
 async function preload() {
   const jobs = [
     ['idle', M.idle.src], ['attack', M.attack.src], ['star', M.star.src],
     ['heart', M.heart.src], ['heartLose', M.heartLose.src],
   ];
   let done = 0;
-  const total = jobs.length + backdrops.length;
+  const total = jobs.length + 1;
   const tick = () => { $('pct').textContent = `${Math.round((++done / total) * 100)}%`; };
   await Promise.all([
     ...jobs.map(([key, src]) => loadImage(src).then((im) => { img[key] = im; tick(); })),
-    // A slow or unsupported video must never hold up the title screen.
-    ...backdrops.map(async (el) => {
-      try { await el.decode(); } catch { /* the video can still play */ }
-      tick();
-    }),
+    loadBackground(game.screen).then(tick),
   ]);
   ready = true;
   syncBackgrounds(); // show screen 1's background before the first frame
   $('loading').hidden = true;
   $('tap-start').hidden = false;
+  game.prepareLevel(game.level, game.screenIndex);
 }
 
 async function playVideo(v) {

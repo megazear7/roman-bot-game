@@ -1,5 +1,6 @@
 // Plain Node, no browser or npm dependencies.
 import assert from 'node:assert/strict';
+import M from '../docs/js/asset-manifest.js';
 import { LEVELS, SCREENS, START, W, H, screenAt } from '../docs/js/screens.js';
 import {
   STEP, GRAVITY, JUMP_V, RUN_SPEED, PLAYER_W, steer, moveBody, canStand, edgePoint, besideDoor,
@@ -57,7 +58,13 @@ for (const [id, level] of Object.entries(LEVELS)) {
   assert.equal(level.id, id);
   assert(level.screens.length && level.name, id);
   for (const [index, screenId] of level.screens.entries()) {
-    assert(screenAt(level, index), `${id}: unknown screen ${screenId}`);
+    const sc = screenAt(level, index);
+    assert(sc, `${id}: unknown screen ${screenId}`);
+    if (index > 0) {
+      const previous = screenAt(level, index - 1);
+      const dy = edgePoint(previous, 'right').y - edgePoint(sc, 'left').y;
+      assert(Math.abs(dy) <= 2, `${screenId}: mismatched floor at join`);
+    }
   }
   for (const [key, entry] of Object.entries(level.entries)) {
     const sc = screenAt(level, entry.screen);
@@ -65,7 +72,7 @@ for (const [id, level] of Object.entries(LEVELS)) {
     checkStanding(sc, entry, `${id}.${key}`);
   }
   for (const side of ['left', 'right']) {
-    if (level.edges[side] !== null) checkLink(level.edges[side], `${id}.${side}`);
+    if (level.edges[side] !== null && level.edges[side] !== 'wall') checkLink(level.edges[side], `${id}.${side}`);
   }
 }
 
@@ -84,9 +91,10 @@ for (const sc of SCREENS) {
   assert.equal(new Set(doors.map(d => d.id)).size, doors.length, `${id}: duplicate door id`);
   for (const d of doors) {
     const label = `${id} door ${d.id}`;
+    assert(M.doors[d.kind]?.src, label + ' sprite');
     assert(d.id && d.kind && d.label && d.w > 0 && d.h > 0 && canStand(sc, d), label);
     checkStanding(sc, besideDoor(sc, d, d.x), label + ' return');
-    checkLink(d.target, label);
+    if (d.target !== null) checkLink(d.target, label);
   }
   for (const dir of [1, -1]) {
     const path = dir > 0 ? solids : [...solids].reverse();

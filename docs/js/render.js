@@ -1,6 +1,6 @@
 import M from './asset-manifest.js';
 import { RUN_SPEED } from './world.js';
-import { W, H, PLAYER_H, ATTACK } from './game.js';
+import { W, H, PLAYER_H, ATTACK, EDGE_HOLD } from './game.js';
 
 const STAR_SIZE = 50; // world px
 const TAU = Math.PI * 2;
@@ -35,6 +35,9 @@ export function render(ctx, g, img, view, input) {
   // updateSlide already moves the player across the viewport.
   drawPlayer(ctx, g, img);
   drawParticles(ctx, g);
+  if (!g.slide && !g.fade && !g.player.dead) {
+    for (const door of g.screen.doors) drawDoorLabel(ctx, g.player, door);
+  }
   ctx.restore();
 
   // ---- screen space (CSS px)
@@ -51,6 +54,13 @@ export function render(ctx, g, img, view, input) {
     outlinedText(ctx, g.fade.level.name, view.vw / 2, view.vh / 2, '#ffd56a');
     ctx.restore();
   }
+  if (g.fade?.wait > .35 || g.edgeT > EDGE_HOLD + .35) {
+    ctx.save();
+    ctx.font = 'bold 16px monospace';
+    ctx.textAlign = 'center';
+    outlinedText(ctx, 'Loading…', view.vw / 2, view.vh / 2 + 44, '#fff');
+    ctx.restore();
+  }
 }
 
 function drawScreen(ctx, g, img, { screen, stars, enemies }, offset) {
@@ -59,8 +69,34 @@ function drawScreen(ctx, g, img, { screen, stars, enemies }, offset) {
   for (const solid of screen.solids) {
     if (solid.stoneBase != null) drawStone(ctx, solid);
   }
+  for (const { kind, x, y, w, h } of screen.doors) {
+    if (!img[kind]) continue; // a debug teleport can precede decoding
+    ctx.fillStyle = 'rgba(54, 29, 15, .32)';
+    ctx.beginPath();
+    ctx.ellipse(x, y - (kind === 'boat' ? 12 : 2), w * .51, 5, 0, 0, TAU);
+    ctx.fill();
+    ctx.drawImage(img[kind], x - w / 2, y - h, w, h);
+  }
   drawStars(ctx, g, img.star, stars);
   for (const e of enemies) if (e.alive) drawSlime(ctx, e, g.time);
+  ctx.restore();
+}
+
+function drawDoorLabel(ctx, p, { x, y, w, h, label }) {
+  if (Math.abs(p.x - x) >= (p.w + w) / 2 || p.y <= y - h || p.y - p.h >= y) return;
+  ctx.save();
+  ctx.font = 'bold 20px monospace';
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'center';
+  const width = Math.ceil(ctx.measureText(label).width) + 28;
+  const left = Math.max(8, Math.min(W - width - 8, Math.round(x - width / 2)));
+  const top = y - h - 48;
+  ctx.fillStyle = '#3b200fee';
+  ctx.fillRect(left, top, width, 38);
+  ctx.strokeStyle = '#e6b762';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(left + 3, top + 3, width - 6, 32);
+  outlinedText(ctx, label, left + width / 2, top + 20, '#ffe49c');
   ctx.restore();
 }
 

@@ -65,5 +65,55 @@ export default {
     "heartY": 4.15,
     "heartW": 96.0,
     "heartH": 83.56
+  },
+  "backgrounds": {
+    "screen-2": {
+      "poster": "./assets/bg2.webp",
+      "video": "./assets/bg2.mp4"
+    },
+    "rome-3": {
+      "poster": "./assets/rome-3.webp",
+      "video": "./assets/rome-3.mp4",
+      "overlap": 24
+    },
+    "fields-1": {
+      "image": "./assets/fields-1.webp"
+    },
+    "fields-2": {
+      "image": "./assets/fields-2.webp",
+      "overlap": 24
+    },
+    "fields-3": {
+      "image": "./assets/fields-3.webp",
+      "overlap": 24
+    },
+    "docks-1": {
+      "image": "./assets/docks-1.webp"
+    },
+    "docks-2": {
+      "image": "./assets/docks-2.webp",
+      "overlap": 24
+    },
+    "docks-3": {
+      "image": "./assets/docks-3.webp",
+      "overlap": 24
+    }
+  },
+  "doors": {
+    "gate": {
+      "src": "./assets/door-gate.webp",
+      "w": 394,
+      "h": 358
+    },
+    "sign": {
+      "src": "./assets/door-sign.webp",
+      "w": 119,
+      "h": 252
+    },
+    "boat": {
+      "src": "./assets/door-boat.webp",
+      "w": 546,
+      "h": 375
+    }
   }
 };
