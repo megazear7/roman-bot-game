@@ -160,3 +160,24 @@ push to `main` (or manually via "Run workflow"). It uploads `docs/` as the Pages
 (`docs/.nojekyll` disables Jekyll). In the repo settings, Pages → Source must be
 "GitHub Actions". Live at https://megazear7.github.io/roman-bot-game/. All asset paths
 are relative, so it works under `/roman-bot-game/`.
+
+### Deploy previews
+
+Every pull request also gets a live preview on Netlify, deployed by
+`.github/workflows/netlify-preview.yml`. The workflow publishes `docs/` (no build step)
+with the Netlify CLI under an alias `pr-<PR number>`, and posts/updates one sticky
+comment on the PR with the preview URL. `netlify.toml` sets the publish directory and
+sends `X-Robots-Tag: noindex` headers so previews are never indexed.
+
+**GitHub Pages remains the production deploy** — only `main` is pushed there; previews
+never touch it.
+
+To enable previews, add two repository secrets:
+
+| Secret | Value |
+| --- | --- |
+| `NETLIFY_AUTH_TOKEN` | A Netlify personal access token from https://app.netlify.com/user/applications |
+| `NETLIFY_SITE_ID` | `8e1eb80f-a1cf-4a49-84d1-43374c572e9f` |
+
+Without these secrets (or on PRs from forks, where secrets aren't available) the
+workflow is a clean no-op: it logs a `::notice::` and succeeds.

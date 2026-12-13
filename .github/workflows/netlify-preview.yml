@@ -1,0 +1,103 @@
+name: Netlify deploy preview
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: netlify-preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check Netlify configuration
+        id: config
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_REPO: ${{ github.repository }}
+        run: |
+          if [ "$HEAD_REPO" != "$BASE_REPO" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Netlify preview skipped: this pull request comes from a fork, so repository secrets are not available."
+          elif [ -z "$NETLIFY_AUTH_TOKEN" ] || [ -z "$NETLIFY_SITE_ID" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Netlify preview skipped: the NETLIFY_AUTH_TOKEN and/or NETLIFY_SITE_ID repository secrets are not set. The job succeeded on purpose (no-op)."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Deploy preview to Netlify
+        if: steps.config.outputs.configured == 'true'
+        id: deploy
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+        run: |
+          set -euo pipefail
+          npx --yes netlify-cli@latest deploy \
+            --dir=docs \
+            --site "$NETLIFY_SITE_ID" \
+            --auth "$NETLIFY_AUTH_TOKEN" \
+            --alias "pr-${{ github.event.pull_request.number }}" \
+            --message "PR #${{ github.event.pull_request.number }} $(git rev-parse --short HEAD)" \
+            --json > deploy.json
+          DEPLOY_URL="$(jq -r '.deploy_url' deploy.json)"
+          echo "deploy_url=$DEPLOY_URL" >> "$GITHUB_OUTPUT"
+          echo "alias_url=https://pr-${{ github.event.pull_request.number }}--roman-bot-game.netlify.app" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Comment preview URL on PR
+        if: steps.config.outputs.configured == 'true'
+        uses: actions/github-script@v7
+        env:
+          ALIAS_URL: ${{ steps.deploy.outputs.alias_url }}
+          DEPLOY_URL: ${{ steps.deploy.outputs.deploy_url }}
+          SHA: ${{ steps.deploy.outputs.sha }}
+        with:
+          script: |
+            const marker = '<!-- netlify-preview -->';
+            const body = [
+              marker,
+              '### Netlify deploy preview',
+              '',
+              `- Preview (alias): ${process.env.ALIAS_URL}`,
+              `- Deploy URL: ${process.env.DEPLOY_URL}`,
+              `- Commit: ${process.env.SHA}`,
+            ].join('\n');
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner, repo, issue_number, per_page: 100,
+            });
+            const existing = comments.find(c => c.body && c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }
+
+      - name: Add preview URL to job summary
+        if: steps.config.outputs.configured == 'true'
+        run: |
+          {
+            echo "## Netlify deploy preview"
+            echo ""
+            echo "- Preview (alias): ${{ steps.deploy.outputs.alias_url }}"
+            echo "- Deploy URL: ${{ steps.deploy.outputs.deploy_url }}"
+            echo "- Commit: ${{ steps.deploy.outputs.sha }}"
+          } >> "$GITHUB_STEP_SUMMARY"
