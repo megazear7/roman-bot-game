@@ -21,6 +21,8 @@ but also playable with keyboard/mouse on desktop.
   revisit a screen or respawn after losing a heart. Starting a new run restores
   every star. The star counter sits next to the hearts.
 - **Slimes**: one sword hit pops a slime for +10 points. Touching one costs a heart.
+  New slimes spawn at least 230 world pixels from the bot and its active
+  respawn point. If the game finds no safe spot, it tries again later.
 - **Lives**: 3 hearts. Falling into the gap or touching a slime costs a heart (rightmost
   first): that heart plays a one-shot "heart lost" animation and then disappears. You
   respawn with a moment of invulnerability. Your best score is saved in `localStorage`.
@@ -304,10 +306,10 @@ for each release).
 ## Tests
 
 The Node checks need no installed packages. The travel test drives the
-engine through all 15 screens in both directions, checks slime spawn
-clearance at arrivals and covers held doors, the Rome–countryside–Ostia
-loop, every edge link and nested returns with temporary map data. It also checks
-that stars stay collected until a new run begins.
+engine through all 15 screens in both directions and checks slime spawn
+clearance at arrivals and after heart loss. It covers held doors, the
+Rome–countryside–Ostia loop, every edge link and nested returns with temporary
+map data. It also checks that stars stay collected until a new run begins.
 The heart test covers pickups, the three-life cap, travel, reload and restart.
 The idle test covers delays, playback, repeat prevention and cancellation.
 

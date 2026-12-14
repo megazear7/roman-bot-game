@@ -22,6 +22,7 @@ const STAR_SCORE = 25;
 const STAR_PICKUP_R = 48;
 const ENEMY_W = 46;
 const ENEMY_H = 34;
+const ENEMY_SPAWN_RADIUS = 230;
 const BEST_KEY = 'romanBot.best';
 const HEARTS_KEY = 'romanBot.collectedHearts';
 const FADE_HALF = 0.4;
@@ -233,17 +234,19 @@ function spawnEnemy(g) {
   const lanes = g.screen.enemies.lanes;
   const e = g.enemies.find((en) => !en.alive);
   if (!e || !lanes.length) return;
-  const p = g.player;
+  // A fall can return the bot to its checkpoint immediately after a spawn.
+  const protectedPoints = [g.player, g.respawn];
   const entries = Object.values(g.level.entries).filter(entry => entry.screen === g.screenIndex);
   let lane, x;
   for (let tries = 0; tries < 30; tries++) {
     lane = g.screen.solids[lanes[Math.floor(Math.random() * lanes.length)]];
     x = rand(lane.x0 + ENEMY_W / 2, lane.x1 - ENEMY_W / 2);
-    // Narrow ledges hold one slime, wide ones two; never spawn on top of the player.
+    // Narrow ledges hold one slime, wide ones two.
     const crowd = g.enemies.filter((en) => en.alive && en.min === lane.x0 + ENEMY_W / 2).length;
     const nearRoute = entries.some(entry => Math.abs(x - entry.x) < 90) ||
       g.screen.doors.some(door => Math.abs(x - door.x) < door.w / 2 + 60);
-    if (!nearRoute && crowd < (lane.x1 - lane.x0 > 150 ? 2 : 1) && Math.hypot(x - p.x, lane.top - p.y) > 230) break;
+    const nearPlayer = protectedPoints.some(point => Math.hypot(x - point.x, lane.top - point.y) <= ENEMY_SPAWN_RADIUS);
+    if (!nearRoute && !nearPlayer && crowd < (lane.x1 - lane.x0 > 150 ? 2 : 1)) break;
     if (tries === 29) return;
   }
   e.alive = true;

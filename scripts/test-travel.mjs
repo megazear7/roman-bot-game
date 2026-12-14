@@ -84,6 +84,7 @@ function cross(fn, route, expected) {
   assert(fn(g, route), route);
   finishTravel();
   assert.equal(g.screen.id, expected);
+  checkSpawns();
 }
 
 goToLevel(g, 'rome', 'gate');
@@ -173,6 +174,7 @@ function enter(id, level, entry) {
   assert(g.fade.t > 0 && p.onGround && p.x === door.x && p.attackT > 1);
   finishTravel();
   landed(level, entry);
+  checkSpawns();
   assert.deepEqual(totals(), saved);
 }
 
@@ -191,7 +193,9 @@ function walkOut(dir, screen) {
 
 function checkSpawns() {
   for (const slime of g.enemies.filter(e => e.alive)) {
-    assert(Math.hypot(slime.x - p.x, slime.y - p.y) > 230, `${g.screen.id}: slime spawned near player`);
+    for (const point of [p, g.respawn]) {
+      assert(Math.hypot(slime.x - point.x, slime.y - point.y) > 230, `${g.screen.id}: slime spawned near player or checkpoint`);
+    }
     for (const door of g.screen.doors) {
       assert(Math.abs(slime.x - door.x) >= door.w / 2 + 60, `${g.screen.id}: slime spawned near ${door.id}`);
     }
@@ -497,3 +501,41 @@ assert.deepEqual([g.score, g.starCount], [25, 1]);
 cross(travelEdge, 'right', 'screen-2');
 assert(g.stars[0].alive);
 console.log('PASS stars persist through edge and door travel, heart loss and time, and reset after game over');
+
+const random = Math.random;
+try {
+  // Arrive from the east, with the checkpoint on screen 2's right ledge.
+  assert(goToLevel(g, 'rome', 'gate'));
+  cross(travelEdge, 'left', 'screen-2');
+  for (const slime of g.enemies) slime.alive = false;
+  Object.assign(p, { x: 70, y: 243 });
+
+  Math.random = () => 0;
+  g.spawnTimer = 0;
+  tick();
+  assert(!g.enemies.some(slime => slime.alive), 'a refill must keep clear of the player away from the checkpoint');
+
+  // Every roll picks the right ledge near the checkpoint, far from the bot.
+  Math.random = () => 0.99;
+  g.spawnTimer = 0;
+  tick();
+  assert(!g.enemies.some(slime => slime.alive), 'a refill must keep the active checkpoint clear');
+
+  // A refill can also fall due in the very tick that returns the bot there.
+  Object.assign(p, { x: 523, y: 700 });
+  g.spawnTimer = 0;
+  tick();
+  assert.equal(g.lives, 2);
+  position(934, 243, -1);
+  assert(!g.enemies.some(slime => slime.alive), 'a refill must defer on the respawn tick');
+
+  // Once a later attempt samples the middle ledge, the refill can succeed.
+  Math.random = () => 0.5;
+  for (let i = 0; i < 4 / STEP && !g.enemies.some(slime => slime.alive); i++) tick();
+  assert.equal(g.enemies.filter(slime => slime.alive).length, 1);
+  checkSpawns();
+} finally {
+  Math.random = random;
+}
+
+console.log('PASS enemy refill protects the checkpoint, defers on heart loss and retries safely');
