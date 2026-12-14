@@ -10,7 +10,9 @@ import os
 import shutil
 import subprocess
 import sys
+from itertools import accumulate
 
+import numpy as np
 from PIL import Image, ImageSequence
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -120,6 +122,51 @@ def character_sheets():
     return idle, attack
 
 
+def idle_animations(standing):
+    # The standing sheet's frame 0 uses this crop in char2 coordinates.
+    # All four GIFs share its registration, including the stretch and helmet
+    # adjustment. Extend the crop on the same pixel grid to fit each motion.
+    x0, y0, x1, y1 = (112, 81, 732, 694)
+    w, h = standing["w"], standing["h"]
+    sx, sy = w / (x1 - x0), h / (y1 - y0)
+    pad = standing["pad"]
+    with Image.open(os.path.join(OUT, os.path.basename(standing["src"]))) as sheet:
+        reference = np.asarray(sheet.getchannel("A").crop((pad, pad, pad + w, pad + h))) > 128
+
+    animations = []
+    for i in range(1, 5):
+        name = f"idle-{i}.webp"
+        source = frames(f"idle/idle{i}.gif")
+        for endpoint in (source[0], source[-1]):
+            neutral = endpoint.resize((w, h), Image.LANCZOS, box=(x0, y0, x1, y1))
+            mask = np.asarray(neutral.getchannel("A")) > 128
+            if np.count_nonzero(mask & reference) / np.count_nonzero(mask | reference) < 0.99:
+                raise ValueError(f"{name}: neutral pose does not match the standing sheet")
+
+        # Keep the original timing, including longer holds in idle3 and idle4.
+        # The game draws the standing frame during the neutral bookends.
+        ends = list(accumulate(frame.info["duration"] for frame in source))
+        step = 2 if i <= 2 else 1
+        indices = range(1, len(source) - 1, step)
+        left, top, right, bottom = union(alpha_bbox(source[j]) for j in indices)
+        bx0 = math.floor((left - 4 - x0) * sx)
+        by0 = math.floor((top - 4 - y0) * sy)
+        bx1 = math.ceil((right + 4 - x0) * sx)
+        by1 = math.ceil((bottom + 4 - y0) * sy)
+        box = (x0 + bx0 / sx, y0 + by0 / sy, x0 + bx1 / sx, y0 + by1 / sy)
+        cells = [source[j].resize((bx1 - bx0, by1 - by0), Image.LANCZOS, box=box) for j in indices]
+        meta = save_sheet(cells, name, cols=7, quality=65)
+        meta.update({
+            "anchorX": round(standing["anchorX"] - bx0, 2),
+            "anchorY": round(standing["anchorY"] - by0, 2),
+            "bodyH": standing["bodyH"],
+            "frameTimes": [ends[j - 1] / 1000 for j in indices] + [ends[-2] / 1000],
+            "duration": ends[-1] / 1000,
+        })
+        animations.append(meta)
+    return animations
+
+
 def star_sheet():
     src = frames("star.gif")
     box = union([alpha_bbox(f) for f in src])
@@ -174,6 +221,36 @@ def heart_lose():
     return meta
 
 
+def collectible_heart():
+    src = frames("hearts/floating-heart.gif")
+    box = union([alpha_bbox(f, 8) for f in src])
+    scale = 104 / max(box[2] - box[0], box[3] - box[1])
+    size = (round((box[2] - box[0]) * scale), round((box[3] - box[1]) * scale))
+    cells = [f.crop(box).resize(size, Image.LANCZOS) for f in src]
+    meta = save_sheet(cells, "floating-heart.webp", cols=7, quality=80)
+    # The first five frames show the heart alone. The rest are the +1 effect.
+    meta.update({"idleCount": 5, "fps": 30})
+    return meta
+
+
+def gain_life_sound():
+    name = "gain-life.mp3"
+    subprocess.run([
+        "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+        "-i", os.path.join(SRC, "hearts", "gain-life.wav"),
+        "-ac", "1", "-c:a", "libmp3lame", "-b:a", "64k", os.path.join(OUT, name),
+    ], check=True)
+    return {"src": "./assets/" + name}
+
+
+def sword_swipe_sounds():
+    names = [f"sounds/sword-swipe-{i}.mp3" for i in range(1, 5)]
+    os.makedirs(os.path.join(OUT, "sounds"), exist_ok=True)
+    for name in names:
+        shutil.copyfile(os.path.join(SRC, name), os.path.join(OUT, name))
+    return names
+
+
 def background():
     meta = {"poster": "./assets/bg.webp", "video": "./assets/bg.mp4", "w": 1024, "h": 576}
     # Keep the existing loop intact when rebuilding the sprite sheets.
@@ -199,12 +276,16 @@ def human(n):
 
 
 def main():
-    from build_levels import build_levels
     parser = argparse.ArgumentParser()
-    parser.add_argument("--levels", action="store_true", help="only build level art, preserving existing sheets and loops")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--levels", action="store_true", help="only build level art, preserving existing sheets and loops")
+    mode.add_argument("--hearts", action="store_true", help="only build collectible heart art and sound")
+    mode.add_argument("--idle", action="store_true", help="only build player idle animations")
+    mode.add_argument("--sounds", action="store_true", help="only copy sword swipe sounds")
     args = parser.parse_args()
+    full_build = not any(vars(args).values())
     os.makedirs(OUT, exist_ok=True)
-    if args.levels:
+    if not full_build:
         with open(MANIFEST) as f:
             manifest = json.loads(f.read().split("export default ", 1)[1].strip().removesuffix(";"))
     else:
@@ -213,7 +294,17 @@ def main():
         manifest["star"] = star_sheet()
         manifest["heart"] = hearts()
         manifest["heartLose"] = heart_lose()
-    manifest.update(build_levels())
+    if full_build or args.hearts:
+        manifest["floatingHeart"] = collectible_heart()
+        manifest["gainLife"] = gain_life_sound()
+    if full_build or args.levels:
+        from build_levels import build_levels
+        manifest.update(build_levels())
+    if full_build or args.sounds:
+        swipe_names = sword_swipe_sounds()
+        manifest["swordSwipes"] = ["./assets/" + name for name in swipe_names]
+    if full_build or args.idle:
+        manifest["idleAnimations"] = idle_animations(manifest["idle"])
     with open(MANIFEST, "w") as f:
         f.write("// Generated by scripts/optimize-assets. Do not edit by hand.\n")
         f.write("export default " + json.dumps(manifest, indent=2) + ";\n")
@@ -221,15 +312,23 @@ def main():
     if args.levels:
         return
 
-    pairs = [("bg-nohearts.gif", ["bg.mp4", "bg.webp"]), ("char2.gif", ["idle.webp"]),
-             ("char1.gif", ["attack.webp"]), ("star.gif", ["star.webp"]),
-             ("heart.png", ["heart.webp"]),
-             ("heart-lose.gif", ["heart-lose.webp"])]
-    print(f"{'source':18} {'original':>10}  ->  optimized")
+    pairs = []
+    if full_build:
+        pairs.extend([("bg-nohearts.gif", ["bg.mp4", "bg.webp"]), ("char2.gif", ["idle.webp"]),
+                      ("char1.gif", ["attack.webp"]), ("star.gif", ["star.webp"]),
+                      ("heart.png", ["heart.webp"]), ("heart-lose.gif", ["heart-lose.webp"])])
+    if full_build or args.hearts:
+        pairs.extend([("hearts/floating-heart.gif", ["floating-heart.webp"]),
+                      ("hearts/gain-life.wav", ["gain-life.mp3"])])
+    if full_build or args.sounds:
+        pairs += [(name, [name]) for name in swipe_names]
+    if full_build or args.idle:
+        pairs += [(f"idle/idle{i}.gif", [f"idle-{i}.webp"]) for i in range(1, 5)]
+    print(f"{'source':25} {'original':>10}  ->  optimized")
     for src, outs in pairs:
         o = os.path.getsize(os.path.join(SRC, src))
         n = sum(os.path.getsize(os.path.join(OUT, x)) for x in outs)
-        print(f"{src:18} {human(o):>10}  ->  {human(n):>8}  ({', '.join(outs)})")
+        print(f"{src:25} {human(o):>10}  ->  {human(n):>8}  ({', '.join(outs)})")
 
 
 if __name__ == "__main__":

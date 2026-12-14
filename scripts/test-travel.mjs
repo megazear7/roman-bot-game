@@ -2,10 +2,16 @@
 import assert from 'node:assert/strict';
 import { createGame, startGame, update, goToLevel, travelEdge, travelDoor, nearbyDoor } from '../docs/js/game.js';
 import { createInput } from '../docs/js/input.js';
-import { LEVELS, SCREENS } from '../docs/js/screens.js';
-import { STEP } from '../docs/js/world.js';
+import { LEVELS, SCREENS, screenAt } from '../docs/js/screens.js';
+import { STEP, edgePoint } from '../docs/js/world.js';
+import { planCrossing } from './screen-crossing.mjs';
 
-Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => '250' } });
+const storage = new Map([['romanBot.best', '250']]);
+Object.defineProperty(globalThis, 'localStorage', { value: {
+  getItem: key => storage.get(key) ?? null,
+  setItem: (key, value) => storage.set(key, value),
+  removeItem: key => storage.delete(key),
+} });
 const g = createGame();
 const p = g.player;
 const tick = (moveX = 0, jumpHeld = false, attack = false) => update(g, STEP, { moveX, jumpHeld, attack });
@@ -63,9 +69,6 @@ console.log('PASS edge holds, slides, frozen enemies, totals and reverse respawn
 // Walk down from the east, jump onto the stone and clear the gap heading west.
 assert(goToLevel(g, 'rome', 'gate'));
 peaceful();
-advance(2, 1);
-position(994, 444, 1);
-assert(!g.slide && !g.fade);
 assert(travelEdge(g, 'left'));
 finishTravel();
 position(954, 243, -1);
@@ -80,12 +83,13 @@ for (let i = 0; p.x > 493 && i < 60; i++) tick(-1);
 tick(-1, true);
 advance(.75, -1);
 assert(p.y === 243 && p.onGround && p.x < 352 && g.lives === 2);
-console.log('PASS right wall and continuous east-to-west traversal of screen 2');
+console.log('PASS continuous east-to-west traversal of screen 2');
 
 function cross(fn, route, expected) {
   assert(fn(g, route), route);
   finishTravel();
   assert.equal(g.screen.id, expected);
+  checkSpawns();
 }
 
 goToLevel(g, 'rome', 'gate');
@@ -109,11 +113,14 @@ g.isScreenReady = () => true;
 console.log('PASS fade waits for media and pending edge holds can be cancelled');
 
 cross(travelEdge, 'left', 'rome-3');
-assert(!travelEdge(g, 'right')); // wall, even with history
 cross(travelDoor, 'gate', 'fields-1');
 cross(travelEdge, 'right', 'fields-2');
 cross(travelEdge, 'right', 'fields-3');
+cross(travelEdge, 'right', 'fields-4');
+cross(travelEdge, 'right', 'fields-5');
 assert(!travelDoor(g, 'alps') && !travelEdge(g, 'right'));
+cross(travelEdge, 'left', 'fields-4');
+cross(travelEdge, 'left', 'fields-3');
 cross(travelEdge, 'left', 'fields-2');
 cross(travelDoor, 'ostia-path', 'docks-1');
 cross(travelDoor, 'boat', 'screen-1');
@@ -123,6 +130,8 @@ cross(travelDoor, 'ostia-road', 'docks-3');
 position(944, 411, -1);
 cross(travelEdge, 'right', 'screen-2');
 cross(travelDoor, 'ostia-road', 'docks-3');
+cross(travelEdge, 'left', 'docks-cranes');
+cross(travelEdge, 'left', 'docks-quay');
 cross(travelEdge, 'left', 'docks-2');
 cross(travelEdge, 'left', 'docks-1');
 cross(travelEdge, 'left', 'fields-2');
@@ -170,6 +179,7 @@ function enter(id, level, entry) {
   assert(g.fade.t > 0 && p.onGround && p.x === door.x && p.attackT > 1);
   finishTravel();
   landed(level, entry);
+  checkSpawns();
   assert.deepEqual(totals(), saved);
 }
 
@@ -186,6 +196,52 @@ function walkOut(dir, screen) {
   assert.equal(g.screen.id, screen);
 }
 
+function checkSpawns() {
+  for (const slime of g.enemies.filter(e => e.alive)) {
+    for (const point of [p, g.respawn]) {
+      assert(Math.hypot(slime.x - point.x, slime.y - point.y) > 230, `${g.screen.id}: slime spawned near player or checkpoint`);
+    }
+    for (const door of g.screen.doors) {
+      assert(Math.abs(slime.x - door.x) >= door.w / 2 + 60, `${g.screen.id}: slime spawned near ${door.id}`);
+    }
+  }
+}
+
+// Traverse from one outer edge of each level to the other using engine
+// input, including every interior slide. Start each return run at its
+// opposite edge so the traversal also covers the dead ends and shortcuts.
+for (const level of Object.values(LEVELS)) {
+  for (const dir of [1, -1]) {
+    const from = dir > 0 ? 'left' : 'right';
+    const to = dir > 0 ? 'right' : 'left';
+    const first = dir > 0 ? 0 : level.screens.length - 1;
+    const last = dir > 0 ? level.screens.length - 1 : 0;
+    const label = `${level.id} ${from} to ${to}`;
+    const start = edgePoint(screenAt(level, first), from);
+    startGame(g);
+    assert(goToLevel(g, level.id, { screen: first, ...start }), label);
+    for (let index = first; level.screens[index]; index += dir) {
+      const sc = screenAt(level, index);
+      assert.equal(g.screen, sc, label);
+      checkSpawns();
+      peaceful();
+      for (const { moveX, jumpHeld } of planCrossing(sc, p, dir)) tick(moveX, jumpHeld);
+      assert(p.onGround && g.lives === 3 && !g.slide && !g.fade, `${label}: ${sc.id} crossing`);
+      const link = index === last && level.edges[to];
+      for (let i = 0; i < 3 / STEP && !g.slide && !g.fade; i++) tick(dir);
+      if (link === 'wall') {
+        assert(!g.slide && !g.fade && p.onGround && g.lives === 3, `${label}: outer wall`);
+        assert.equal(p.x, sc.bounds[to] - dir * p.w / 2);
+      } else {
+        assert(link ? g.fade : g.slide?.dir === dir, `${label}: exit from ${sc.id}`);
+        finishTravel();
+        if (link) landed(link.level, link.entry);
+      }
+    }
+    console.log(`PASS ${label}: all ${level.screens.length} screens and their exits`);
+  }
+}
+
 goToLevel(g, 'rome', 'gate');
 enter('gate', 'fields', 'west');
 walkOut(1, 'fields-2');
@@ -194,6 +250,8 @@ enter('boat', 'rome', 'tiber');
 assert.deepEqual(g.travelStack.map(o => o.level), ['rome', 'fields', 'docks']);
 goToLevel(g, 'rome', 'ostia-road');
 enter('ostia-road', 'docks', 'east');
+walkOut(-1, 'docks-cranes');
+walkOut(-1, 'docks-quay');
 walkOut(-1, 'docks-2');
 walkOut(-1, 'docks-1');
 walkOut(-1, 'fields-2');
@@ -206,6 +264,8 @@ walkOut(1, 'screen-2');
 landed('rome', 'ostia-road');
 goToLevel(g, 'fields', 'ostia-path');
 walkOut(1, 'fields-3');
+walkOut(1, 'fields-4');
+walkOut(1, 'fields-5');
 standAt('alps');
 hold(1.1);
 assert(!g.doorProgress && !g.fade && !g.travelStack.length);
@@ -372,5 +432,118 @@ assert(!travelEdge(g, 'left'));
 assert(travelDoor(g, 'test'));
 startGame(g);
 assert(!g.fade && !g.travelStack.length);
-position(90, 420, 1);
+assert.equal(g.screen.id, g.checkpoint.screen);
+position(g.checkpoint.x, g.checkpoint.y, -1);
 console.log('PASS door, static edge, loop, nested returns, restart and invalid targets');
+
+function touchStar(star) {
+  Object.assign(p, { x: star.x, y: star.y + 30, vx: 0, vy: 0 });
+  tick();
+}
+
+function checkCollectedStar(index) {
+  const before = totals();
+  const star = g.stars[index];
+  assert.equal(star.alive, false);
+  peaceful();
+  touchStar(star);
+  assert.deepEqual(totals(), before);
+}
+
+const firstStar = SCREENS[0].stars[0];
+assert(goToLevel(g, 'rome', 'start'));
+peaceful();
+touchStar(firstStar);
+assert.deepEqual([g.score, g.starCount], [25, 1]);
+advance(21);
+assert.deepEqual([g.score, g.starCount], [25, 1]);
+checkCollectedStar(0);
+Object.assign(p, { x: 523, y: 700 });
+tick();
+assert.equal(g.lives, 2);
+checkCollectedStar(0);
+
+cross(travelEdge, 'right', 'screen-2');
+peaceful();
+assert(g.stars[0].alive);
+touchStar(g.stars[0]);
+assert.deepEqual([g.score, g.starCount], [50, 2]);
+cross(travelDoor, 'ostia-road', 'docks-3');
+cross(travelEdge, 'right', 'screen-2');
+checkCollectedStar(0);
+cross(travelEdge, 'left', 'screen-1');
+checkCollectedStar(0);
+assert(goToLevel(g, 'docks', 'boat'));
+cross(travelDoor, 'boat', 'screen-1');
+checkCollectedStar(0);
+
+for (const star of g.stars) {
+  if (star.alive) touchStar(star);
+}
+assert(g.stars.every(star => !star.alive));
+assert.equal(g.toast.text, 'Stars cleared!');
+assert.equal(g.toast.t, 0);
+const cleared = totals();
+advance(21);
+assert(g.stars.every(star => !star.alive));
+assert.deepEqual(totals(), cleared);
+cross(travelEdge, 'right', 'screen-2');
+cross(travelEdge, 'left', 'screen-1');
+checkCollectedStar(0);
+assert(g.stars.every(star => !star.alive));
+assert(g.toast.t > 2.2);
+
+for (let i = 0; i < 2; i++) {
+  Object.assign(p, { x: 523, y: 700 });
+  tick();
+}
+advance(1);
+assert.equal(g.state, 'over');
+startGame(g);
+assert.deepEqual([g.score, g.starCount], [0, 0]);
+assert(goToLevel(g, 'rome', 'start'));
+assert(g.stars.every(star => star.alive));
+peaceful();
+touchStar(firstStar);
+assert.deepEqual([g.score, g.starCount], [25, 1]);
+cross(travelEdge, 'right', 'screen-2');
+assert(g.stars[0].alive);
+console.log('PASS stars persist through edge and door travel, heart loss and time, and reset after game over');
+
+const random = Math.random;
+try {
+  // Arrive from the east, with the checkpoint on screen 2's right ledge.
+  assert(goToLevel(g, 'rome', 'gate'));
+  cross(travelEdge, 'left', 'screen-2');
+  for (const slime of g.enemies) slime.alive = false;
+  Object.assign(p, { x: 70, y: 243 });
+
+  Math.random = () => 0;
+  g.spawnTimer = 0;
+  tick();
+  assert(!g.enemies.some(slime => slime.alive), 'a refill must keep clear of the player away from the checkpoint');
+
+  // Every roll picks the right ledge near the checkpoint, far from the bot.
+  Math.random = () => 0.99;
+  g.spawnTimer = 0;
+  tick();
+  assert(!g.enemies.some(slime => slime.alive), 'a refill must keep the active checkpoint clear');
+
+  // A refill can also fall due in the very tick that returns the bot there.
+  Object.assign(p, { x: 523, y: 700 });
+  g.spawnTimer = 0;
+  tick();
+  assert.equal(g.lives, 2);
+  position(934, 243, -1);
+  assert(!g.enemies.some(slime => slime.alive), 'a refill must defer on the respawn tick');
+
+  // Once a later attempt samples the middle ledge, the refill can succeed.
+  Math.random = () => 0.5;
+  for (let i = 0; i < 4 / STEP && !g.enemies.some(slime => slime.alive); i++) tick();
+  assert.equal(g.enemies.filter(slime => slime.alive).length, 1);
+  checkSpawns();
+} finally {
+  Math.random = random;
+}
+
+console.log('PASS enemy refill protects the checkpoint, defers on heart loss and retries safely');

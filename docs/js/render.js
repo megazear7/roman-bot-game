@@ -1,8 +1,9 @@
 import M from './asset-manifest.js';
 import { RUN_SPEED } from './world.js';
-import { W, H, PLAYER_H, ATTACK, EDGE_HOLD, nearbyDoor, ringY, easeSlide } from './game.js';
+import { W, H, PLAYER_H, MAX_LIVES, floatingHeartY, ATTACK, EDGE_HOLD, nearbyDoor, ringY, easeSlide, playerIsStill } from './game.js';
 
 const STAR_SIZE = 50; // world px
+const HEART_SIZE = 88; // includes room for the pickup animation around the heart
 const TAU = Math.PI * 2;
 
 const fr = { x: 0, y: 0 }; // reused to avoid per-frame allocations
@@ -62,7 +63,7 @@ export function render(ctx, g, img, view, input) {
   }
 }
 
-function drawScreen(ctx, g, img, { screen, stars, enemies }, offset) {
+function drawScreen(ctx, g, img, { screen, stars, hearts, enemies }, offset) {
   ctx.save();
   ctx.translate(offset, 0);
   for (const solid of screen.solids) {
@@ -76,9 +77,36 @@ function drawScreen(ctx, g, img, { screen, stars, enemies }, offset) {
     ctx.fill();
     ctx.drawImage(img[kind], x - w / 2, y - h, w, h);
   }
+  if (screen.flag) drawFlag(ctx, screen.flag, g.checkpoint?.screen === screen.id);
   drawStars(ctx, g, img.star, stars);
+  drawHearts(ctx, g, img.floatingHeart, hearts);
   for (const e of enemies) if (e.alive) drawSlime(ctx, e, g.time);
   ctx.restore();
+}
+
+function drawFlag(ctx, { x, y }, saved) {
+  const top = y - 92;
+  ctx.fillStyle = '#432717';
+  ctx.fillRect(x - 4, top, 8, 92);
+  ctx.fillStyle = '#eed39a';
+  ctx.fillRect(x - 2, top, 4, 90);
+  ctx.beginPath();
+  ctx.moveTo(x, top + 5);
+  ctx.lineTo(x - 52, top + 5);
+  ctx.lineTo(x - 42, top + 21);
+  ctx.lineTo(x - 52, top + 37);
+  ctx.lineTo(x, top + 37);
+  ctx.closePath();
+  ctx.fillStyle = saved ? '#f4c955' : '#b52835';
+  ctx.fill();
+  ctx.strokeStyle = '#432717';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(x, top, 5, 0, TAU);
+  ctx.fillStyle = '#f4c955';
+  ctx.fill();
+  ctx.stroke();
 }
 
 function drawDoorPrompt(ctx, door, progress, showKeys) {
@@ -224,15 +252,52 @@ function drawStars(ctx, g, sheet, stars) {
   }
 }
 
+function drawHearts(ctx, g, sheet, hearts) {
+  if (!hearts.length) return;
+  const m = M.floatingHeart;
+  const dw = HEART_SIZE, dh = dw * m.h / m.w;
+  const loop = 2 * (m.idleCount - 1);
+  const pulse = Math.floor(g.time * 10) % loop;
+  const idleFrame = Math.min(pulse, loop - pulse);
+  for (const heart of hearts) {
+    const { x, collectedAt, pickupY } = heart;
+    const collected = collectedAt != null;
+    const f = collected ? m.idleCount + Math.floor((g.time - collectedAt) * m.fps) : idleFrame;
+    if (f >= m.count) continue;
+    const y = collected ? pickupY : floatingHeartY(heart, g.time);
+    ctx.save();
+    if (!collected) {
+      ctx.globalAlpha = g.lives === MAX_LIVES ? .65 : 1;
+      const glow = ctx.createRadialGradient(x, y, 10, x, y, 44);
+      glow.addColorStop(0, 'rgba(255, 137, 126, .42)');
+      glow.addColorStop(1, 'rgba(255, 137, 126, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(x - 44, y - 44, 88, 88);
+    }
+    frameXY(m, f);
+    ctx.drawImage(sheet, fr.x, fr.y, m.w, m.h, x - dw / 2, y - dh / 2, dw, dh);
+    ctx.restore();
+  }
+}
+
 function drawPlayer(ctx, g, img) {
   const p = g.player;
   if (p.dead) return;
   if (!g.slide && !g.fade && p.invuln > 0 && Math.floor(p.invuln * 12) % 2 === 1) return;
   const attacking = p.attackT < ATTACK.dur;
-  const m = attacking ? M.attack : M.idle;
-  const f = attacking
-    ? Math.min(m.count - 1, Math.floor(p.attackT * m.fps))
-    : Math.floor(g.time * m.fps) % m.count;
+  const { last, frame } = g.playerIdle;
+  const clip = M.idleAnimations[last];
+  let m = M.idle, sheet = img.idle;
+  let f = playerIsStill(p) && !g.fade && !g.slide ? 0 : Math.floor(g.time * m.fps) % m.count;
+  if (attacking) {
+    m = M.attack;
+    sheet = img.attack;
+    f = Math.min(m.count - 1, Math.floor(p.attackT * m.fps));
+  } else if (clip && frame >= 0 && frame < clip.count && img.idleAnimations?.[last]) {
+    m = clip;
+    sheet = img.idleAnimations[last];
+    f = frame;
+  }
   frameXY(m, f);
   const k = PLAYER_H / m.bodyH;
   ctx.save();
@@ -243,7 +308,7 @@ function drawPlayer(ctx, g, img) {
   ctx.translate(entering ? p.x + (g.fade.door.x - p.x) * q : p.x, p.y - 12 * q);
   ctx.scale(p.dir * size, size);
   ctx.rotate(Math.min(1, Math.abs(p.vx) / RUN_SPEED) * 0.07);
-  ctx.drawImage(attacking ? img.attack : img.idle, fr.x, fr.y, m.w, m.h, -m.anchorX * k, -m.anchorY * k, m.w * k, m.h * k);
+  ctx.drawImage(sheet, fr.x, fr.y, m.w, m.h, -m.anchorX * k, -m.anchorY * k, m.w * k, m.h * k);
   ctx.restore();
   if (attacking) drawSlash(ctx, p);
 }
@@ -315,10 +380,12 @@ function drawHud(ctx, g, img, view) {
   const y0 = safe.top + Math.max(8, 12 * scale);
   const hl = M.heartLose;
   const k = hs / hl.heartW;
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < MAX_LIVES; i++) {
     const x = x0 + i * (hs + 5), y = y0;
     if (i < g.lives || g.state === 'title') {
-      ctx.drawImage(img.heart, x, y, hs, hh);
+      const t = (g.time - g.heartGainAt[i]) / .32;
+      const pop = t < 1 ? .26 * Math.sin(Math.PI * t) : 0;
+      ctx.drawImage(img.heart, x - hs * pop / 2, y - hh * pop / 2, hs * (1 + pop), hh * (1 + pop));
       continue;
     }
     // A lost heart plays heart-lose once from frame 0, then its slot stays empty.
@@ -331,7 +398,7 @@ function drawHud(ctx, g, img, view) {
   // Stars collected this run, next to the hearts.
   const m = M.star;
   const ss = hs * 0.95;
-  const sxp = x0 + 3 * (hs + 5) + 8;
+  const sxp = x0 + MAX_LIVES * (hs + 5) + 8;
   frameXY(m, Math.floor(g.time * m.fps) % m.count);
   ctx.drawImage(img.star, fr.x, fr.y, m.w, m.h, sxp, y0 + hh / 2 - ss / 2, ss, ss * m.h / m.w);
   ctx.font = `bold ${Math.round(hs * 0.62)}px system-ui, sans-serif`;

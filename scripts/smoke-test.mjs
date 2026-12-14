@@ -164,7 +164,7 @@ try {
   const before = await game(() => ({ n: romanBot.game.starCount, score: romanBot.game.score }));
   await game(() => {
     const s = romanBot.game.stars.find((st) => st.alive);
-    Object.assign(romanBot.game.player, { x: s.x, y: s.y + 50, vy: 0 });
+    Object.assign(romanBot.game.player, { x: s.x, y: s.y + 30, vx: 0, vy: 0 });
   });
   await sleep(100);
   const st = await game(() => ({ n: romanBot.game.starCount, score: romanBot.game.score }));
@@ -328,6 +328,8 @@ try {
   await page.waitForFunction(() => !romanBot.game.fade);
   check('east edge returns to Rome road with history', await game(() =>
     romanBot.location().screen === 'screen-2' && romanBot.game.player.x === 260 && romanBot.game.travelStack.length === 2));
+  const checkpoint = await game(() => JSON.parse(localStorage.getItem('romanBot.checkpoint')));
+  check('passing the Ostia flag saves the checkpoint', checkpoint?.level === 'docks' && checkpoint.screen === 'docks-3');
 
   // Game over and restart.
   await game(() => { romanBot.game.lives = 1; romanBot.game.player.x = 417; romanBot.game.player.y = 100; });
@@ -339,9 +341,10 @@ try {
   await page.touchscreen.tap(450, 200);
   await sleep(200);
   check('restart', (await game(() => romanBot.game.lives + romanBot.game.state)) === '3playing');
-  const restart = await game(() => ({ idx: romanBot.game.screenIndex, x: romanBot.game.player.x, y: romanBot.game.player.y }));
-  check('restart returns to Rome screen 1 without history', restart.idx === 0 && Math.abs(restart.x - 90) < 5 && restart.y === 420 &&
-    await game(() => romanBot.location().level === 'rome' && !romanBot.game.travelStack.length), JSON.stringify(restart));
+  const restart = await game(() => ({ ...romanBot.location(), x: romanBot.game.player.x, y: romanBot.game.player.y }));
+  check('restart returns to the Ostia flag without history', restart.level === 'docks' && restart.screen === 'docks-3' &&
+    restart.x === checkpoint?.x && restart.y === checkpoint?.y &&
+    await game(() => !romanBot.game.travelStack.length), JSON.stringify(restart));
   const restored = await heartPixels();
   check('restart restores three full hearts', restored.every((n) => n > full * 0.8), `red px=${restored}`);
 
@@ -407,7 +410,7 @@ try {
 
   // Exercise the HUD message that used to throw and leave globalAlpha at zero.
   await game(() => {
-    for (const star of romanBot.game.stars) Object.assign(star, { alive: false, timer: 10 });
+    for (const star of romanBot.game.stars) star.alive = false;
   });
   await page.waitForFunction(() => romanBot.game.toast.t < 1, null, { timeout: 2000 });
   // Use the actual map at the Pages prefix. Force poster fallback even
@@ -520,7 +523,7 @@ try {
   await arrive('fields', 'west');
   check('slide blocked until neighbour loads', await fixture.evaluate(() => !romanBot.travelEdge('right')));
   releaseNext();
-  await fixture.waitForFunction(() => romanBot.game.isScreenReady(romanBot.screens[4]));
+  await fixture.waitForFunction(() => romanBot.game.isScreenReady(romanBot.screens.find(sc => sc.id === 'fields-2')));
   check('slide released after decode', await fixture.evaluate(() => romanBot.travelEdge('right')));
   await fixture.waitForFunction(rendered);
   await holdDoor('ostia-path');
@@ -537,18 +540,25 @@ try {
       romanBot.teleport(level, entry), [id, key]));
     await arrive(id, key);
   }
-  // Include the two screens without named entries and check the inert sign.
-  for (const [id, key] of [['docks', 'west'], ['fields', 'ostia-path']]) {
+  // Visit the next dock screen and follow the countryside to the inert sign.
+  for (const [id, key, steps] of [['docks', 'west', 1], ['fields', 'ostia-path', 3]]) {
     await fixture.evaluate(([id, key]) => romanBot.teleport(id, key), [id, key]);
-    check(`${id} next screen`, await fixture.evaluate(() => romanBot.travelEdge('right')));
-    await fixture.waitForFunction(rendered);
+    for (let i = 0; i < steps; i++) {
+      await fixture.waitForFunction(() => {
+        const { game, screens } = romanBot;
+        const next = screens.find(sc => sc.id === game.level.screens[game.screenIndex + 1]);
+        return game.isScreenReady(next);
+      });
+      check(`${id} next screen`, await fixture.evaluate(() => romanBot.travelEdge('right')));
+      await fixture.waitForFunction(rendered);
+    }
   }
   await overlapDoor();
   await fixture.keyboard.down('e');
   await sleep(1100);
   await fixture.keyboard.up('e');
   check('Alps sign stays put', await fixture.evaluate(() =>
-    romanBot.location().screen === 'fields-3' && !romanBot.travelDoor('alps') && !romanBot.game.fade &&
+    romanBot.location().screen === 'fields-5' && !romanBot.travelDoor('alps') && !romanBot.game.fade &&
     !window.drawnLabels.has('E') && !romanBot.game.doorProgress));
   await fixture.evaluate(() => romanBot.teleport('rome', 'ostia-road'));
   await holdDoor('ostia-road', 'ArrowDown');
@@ -577,6 +587,8 @@ try {
     await fixture.waitForFunction(rendered, null, { timeout: 5000 });
     check(`walk west to ${screen}`, await fixture.evaluate(id => romanBot.game.screen.id === id, screen));
   }
+  await west('docks-cranes');
+  await west('docks-quay');
   await west('docks-2');
   await west('docks-1');
   await west('fields-2');

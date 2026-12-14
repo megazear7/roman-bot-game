@@ -1,6 +1,6 @@
 import M from './asset-manifest.js';
 import { createInput } from './input.js';
-import { createGame, startGame, update, goToLevel, travelDoor, travelEdge, W, H } from './game.js';
+import { cancelPlayerIdle, createGame, startGame, update, goToLevel, travelDoor, travelEdge, W, H } from './game.js';
 import { render } from './render.js';
 import { unlockAudio, resumeAudio } from './audio.js';
 import { STEP } from './world.js';
@@ -42,6 +42,7 @@ const bgs = SCREENS.map(({ background }, i) => {
 const backdrops = SCREENS.map((sc, i) => {
   const el = document.createElement('img');
   el.className = 'bg-backdrop';
+  if (sc.background.mirrored) el.style.transform = 'scale(-1.1, 1.1)';
   el.id = `backdrop${i}`;
   el.setAttribute('aria-hidden', 'true');
   document.body.insertBefore(el, bgs[0]);
@@ -88,10 +89,11 @@ function resize() {
   for (const [i, v] of bgs.entries()) {
     // The first 24 source pixels overlap the previous painting. Display
     // them once, keeping the remaining art in the 1024-unit world rect.
-    const overlap = SCREENS[i].background.overlap || 0;
+    const { overlap = 0, mirrored } = SCREENS[i].background;
     const extra = W * view.scale * overlap / (960 - overlap);
     Object.assign(v.style, {
-      left: `${-extra}px`, top: `${view.oy}px`,
+      // After mirroring, the cropped strip sits beyond the right edge.
+      left: `${mirrored ? 0 : -extra}px`, top: `${view.oy}px`,
       clipPath: extra ? `inset(0 0 0 ${extra}px)` : 'none',
       width: `${W * view.scale + extra}px`, height: `${H * view.scale}px`,
     });
@@ -107,9 +109,10 @@ portrait.addEventListener('change', resize);
 resize();
 
 // Sprites are static sheets. Retain one loaded image per sheet for the whole run.
-function loadImage(src) {
+function loadImage(src, priority = 'auto') {
   return new Promise((resolve, reject) => {
     const im = new Image();
+    im.fetchPriority = priority;
     im.onload = async () => {
       try { await im.decode(); } catch { /* drawImage can decode a loaded sheet */ }
       if (im.complete && im.naturalWidth && im.naturalHeight) resolve(im);
@@ -170,7 +173,7 @@ game.prepareLevel = (level, index) => {
 async function preload() {
   const jobs = [
     ['idle', M.idle.src], ['attack', M.attack.src], ['star', M.star.src],
-    ['heart', M.heart.src], ['heartLose', M.heartLose.src],
+    ['heart', M.heart.src], ['heartLose', M.heartLose.src], ['floatingHeart', M.floatingHeart.src],
   ];
   let done = 0;
   const total = jobs.length + 1;
@@ -180,10 +183,14 @@ async function preload() {
     loadBackground(game.screen).then(tick),
   ]);
   ready = true;
-  syncBackgrounds(); // show screen 1's background before the first frame
+  syncBackgrounds(); // show the starting screen's background before the first frame
   $('loading').hidden = true;
   $('tap-start').hidden = false;
   game.prepareLevel(game.level, game.screenIndex);
+  Promise.all(M.idleAnimations.map(({ src }) => loadImage(src, 'low'))).then(sheets => {
+    img.idleAnimations = sheets;
+    game.playerIdle.ready = true;
+  }).catch(() => { /* keep using the standing sprite if optional art fails */ });
 }
 
 async function playVideo(v) {
@@ -217,7 +224,8 @@ function syncBackgrounds() {
     if (!visible) continue;
     backdrop.style.opacity = String(current ? q : 1 - q);
     const x = view.ox + (current ? 1 - q : -q) * (slide?.dir ?? 1) * W * view.scale;
-    v.style.transform = `translateX(${x}px)`;
+    const flip = SCREENS[i].background.mirrored ? ' scaleX(-1)' : '';
+    v.style.transform = `translateX(${x}px)${flip}`;
   }
   backgroundsDirty = !!slide; // one final pass after landing
 }
@@ -292,7 +300,7 @@ overEl.addEventListener('pointerdown', (e) => {
   input.reset();
   input.state.enabled = true;
   backgroundsDirty = true;
-  startGame(game); // resets to screen 1 with fresh state
+  startGame(game);
 });
 
 game.onGameOver = (g) => {
@@ -313,6 +321,7 @@ document.addEventListener('touchmove', (e) => e.preventDefault(), { passive: fal
 let last = performance.now();
 let acc = 0;
 function pauseMedia() {
+  cancelPlayerIdle(game);
   input.reset();
   for (const v of bgs) v.pause?.();
 }

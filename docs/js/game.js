@@ -1,10 +1,15 @@
 import M from './asset-manifest.js';
 import { W, H, LEVELS, START, screenAt } from './screens.js';
-import { JUMP_V, PLAYER_W, moveBody, steer, edgePoint, besideDoor, canStand } from './world.js';
+import { JUMP_V, PLAYER_W, RUN_SPEED, moveBody, steer, touchesWall, edgePoint, besideDoor, canStand } from './world.js';
 import { sfx } from './audio.js';
 
 export const PLAYER_H = 105; // on-screen body height (helmet top to bottom) in world px
+export const MAX_LIVES = 3;
+export const HEART_BOB = 5;
+export const floatingHeartY = (heart, time) => heart.y + Math.sin(time * 2.6) * HEART_BOB;
+export const touchesHeart = (p, x, y) => Math.hypot(p.x - x, p.y - PLAYER_H / 2 - y) < 34;
 const COYOTE = 0.08;
+const WALL_JUMP_V = JUMP_V * 1.05;
 const INVULN = 1.5;
 export const ATTACK = {
   dur: M.attack.count / M.attack.fps,
@@ -16,10 +21,15 @@ export const ATTACK = {
 const KILL_SCORE = 10;
 const STAR_SCORE = 25;
 const STAR_PICKUP_R = 48;
-const STAR_RESPAWN = [15, 20];
+const FLAG_REACH = 24;
 const ENEMY_W = 46;
 const ENEMY_H = 34;
+const ENEMY_CONTACT_X = ENEMY_W / 2 - 6 + 24;
+const ENEMY_SPAWN_RADIUS = 230;
+const STOMP_BOUNCE_V = 360;
 const BEST_KEY = 'romanBot.best';
+const HEARTS_KEY = 'romanBot.collectedHearts';
+const CHECKPOINT_KEY = 'romanBot.checkpoint';
 const FADE_HALF = 0.4;
 const DOOR_WALK = 0.3;
 const DOOR_HOLD = 1;
@@ -31,18 +41,95 @@ export const easeSlide = (q) => q * q * (3 - 2 * q); // smoothstep
 
 const rand = (a, b) => a + Math.random() * (b - a);
 
+// Horizontal friction approaches zero asymptotically.
+export const playerIsStill = p => p.onGround && Math.abs(p.vx) < 0.01 && p.vy === 0;
+
+export function cancelPlayerIdle(g) {
+  const idle = g.playerIdle;
+  idle.delay = null;
+  idle.elapsed = null;
+  idle.frame = -1;
+}
+
+function updatePlayerIdle(g, dt, hasInput) {
+  const p = g.player;
+  if (hasInput || g.doorHold || g.fade || !playerIsStill(p) ||
+      p.stun > 0 || p.attackT < ATTACK.dur || p.attackBuffer > 0) {
+    cancelPlayerIdle(g);
+    return;
+  }
+
+  const idle = g.playerIdle;
+  if (idle.elapsed !== null) {
+    const clip = M.idleAnimations[idle.last];
+    idle.elapsed += dt;
+    if (idle.elapsed >= clip.duration) {
+      cancelPlayerIdle(g);
+      idle.delay = rand(3, 7);
+    } else {
+      // A frame index outside the sheet displays the neutral pose.
+      while (idle.frame < clip.count && idle.elapsed >= clip.frameTimes[idle.frame + 1]) idle.frame++;
+    }
+    return;
+  }
+
+  idle.delay ??= rand(3, 5);
+  idle.delay = Math.max(0, idle.delay - dt);
+  if (idle.delay > 0 || !idle.ready) return;
+  const count = M.idleAnimations.length;
+  const choice = Math.floor(Math.random() * (idle.last < 0 ? count : count - 1));
+  idle.last = idle.last >= 0 && choice >= idle.last ? choice + 1 : choice;
+  idle.elapsed = 0;
+}
+
+function readStorage(key) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+
+function readCollectedHearts() {
+  try {
+    const saved = JSON.parse(readStorage(HEARTS_KEY));
+    if (Array.isArray(saved)) return new Set(saved.filter(id => typeof id === 'string'));
+  } catch { /* ignore malformed saves */ }
+  return new Set();
+}
+
+function readCheckpoint() {
+  try {
+    const saved = JSON.parse(readStorage(CHECKPOINT_KEY));
+    if (typeof saved?.level !== 'string' || !Object.hasOwn(LEVELS, saved.level)) return null;
+    const level = LEVELS[saved.level];
+    const screen = screenAt(level, level.screens.indexOf(saved.screen));
+    if (screen?.flag && saved.x === screen.flag.x && saved.y === screen.flag.y && canStand(screen, saved)) return saved;
+  } catch { /* ignore malformed saves */ }
+  return null;
+}
+
+function startingPoint(checkpoint) {
+  const level = LEVELS[checkpoint?.level ?? START.level];
+  const entry = checkpoint
+    ? { screen: level.screens.indexOf(checkpoint.screen), x: checkpoint.x, y: checkpoint.y, facing: 'left' }
+    : level.entries[START.entry];
+  return { level, entry };
+}
+
 export function createGame() {
-  const level = LEVELS[START.level];
-  const entry = level.entries[START.entry];
+  const checkpoint = readCheckpoint();
+  const { level, entry } = startingPoint(checkpoint);
   return {
     state: 'title', // title | playing | over
     time: 0,
     score: 0,
     starCount: 0,
-    best: Number(localStorage.getItem(BEST_KEY)) || 0,
-    lives: 3,
+    collectedStars: new Set(),
+    best: Number(readStorage(BEST_KEY)) || 0,
+    lives: MAX_LIVES,
     heartFx: [9, 9, 9], // seconds since each heart slot was lost (drives the one-shot heart-lose animation)
+    heartGainAt: [-Infinity, -Infinity, -Infinity],
+    collectedHearts: readCollectedHearts(),
+    hearts: [],
     toast: { text: '', t: 9 },
+    checkpoint,
     level,
     screenIndex: entry.screen,
     screen: screenAt(level, entry.screen),
@@ -56,12 +143,14 @@ export function createGame() {
     doorBlocked: false,
     player: {
       x: entry.x, y: entry.y, w: PLAYER_W, h: 95, vx: 0, vy: 0, onGround: true, dir: entry.facing === 'left' ? -1 : 1,
+      wallJumpUsed: false,
       invuln: 0, stun: 0, coyote: 0, attackT: 9, cooldown: 0, attackBuffer: 0, dead: false, deadT: 0,
     },
+    playerIdle: { ready: false, delay: null, elapsed: null, last: -1, frame: -1 },
     enemies: [],
     spawnTimer: -1,
     stars: [],
-    starsClearTimer: -1,
+    starsCleared: false,
     particles: Array.from({ length: 160 }, () => ({ life: 0, max: 1, x: 0, y: 0, vx: 0, vy: 0, size: 3, color: '#fff' })),
     texts: Array.from({ length: 10 }, () => ({ life: 0, x: 0, y: 0, text: '', color: '#fff' })),
     prepareLevel: null,
@@ -73,13 +162,20 @@ export function createGame() {
 }
 
 export function startGame(g) {
+  if (g.state === 'over') {
+    g.collectedHearts.clear();
+    try { localStorage.removeItem(HEARTS_KEY); } catch { /* storage unavailable */ }
+  }
   g.state = 'playing';
   g.score = 0;
   g.starCount = 0;
-  g.lives = 3;
+  g.collectedStars.clear();
+  g.lives = MAX_LIVES;
   g.heartFx.fill(9);
+  g.heartGainAt.fill(-Infinity);
   g.toast.t = 9;
-  goToLevel(g, START.level, START.entry);
+  const { level, entry } = startingPoint(g.checkpoint);
+  goToLevel(g, level.id, entry);
 }
 
 // Named entries and recorded return positions use the same placement path.
@@ -90,6 +186,7 @@ export function goToLevel(g, levelId, entryId, { via, door } = {}) {
   const entry = typeof entryId === 'string' ? level?.entries?.[entryId] : entryId;
   const screen = entry && level && screenAt(level, entry.screen);
   if (!screen || !canStand(screen, entry)) return false;
+  cancelPlayerIdle(g);
   g.prepareLevel?.(level, entry.screen);
   if (!via) {
     g.travelStack.length = 0;
@@ -134,17 +231,26 @@ function enterScreen(g, level, entry) {
   g.enemies = Array.from({ length: sc.enemies.max }, () => ({ alive: false }));
   for (let i = 0; i < Math.min(3, sc.enemies.max); i++) spawnEnemy(g);
   g.spawnTimer = -1;
-  g.stars = sc.stars.map((s, i) => ({ x: s.x, y: s.y, alive: true, timer: 0, phase: (i * 0.37) % 1 }));
-  g.starsClearTimer = -1;
+  g.stars = sc.stars.map((s, i) => {
+    const key = JSON.stringify([level.id, sc.id, i]);
+    return { x: s.x, y: s.y, key, alive: !g.collectedStars.has(key), phase: (i * 0.37) % 1 };
+  });
+  g.starsCleared = g.stars.every(s => !s.alive);
+  g.hearts = [];
+  for (const heart of sc.hearts ?? []) {
+    const key = JSON.stringify([level.id, sc.id, heart.id]);
+    if (!g.collectedHearts.has(key)) g.hearts.push({ ...heart, key });
+  }
   for (const p of g.particles) p.life = 0;
   for (const t of g.texts) t.life = 0;
 }
 
 function placePlayer(g, point, invuln) {
+  cancelPlayerIdle(g);
   const p = g.player;
   p.x = point.x; p.y = point.y; p.vx = 0; p.vy = 0;
   p.dir = point.facing === 'left' ? -1 : 1;
-  p.onGround = true; p.coyote = 0;
+  p.onGround = true; p.coyote = 0; p.wallJumpUsed = false;
   p.invuln = invuln; p.stun = 0; p.attackT = 9; p.cooldown = 0; p.attackBuffer = 0;
   p.dead = false; p.deadT = 0;
 }
@@ -155,17 +261,19 @@ function spawnEnemy(g) {
   const lanes = g.screen.enemies.lanes;
   const e = g.enemies.find((en) => !en.alive);
   if (!e || !lanes.length) return;
-  const p = g.player;
+  // A fall can return the bot to its checkpoint immediately after a spawn.
+  const protectedPoints = [g.player, g.respawn];
   const entries = Object.values(g.level.entries).filter(entry => entry.screen === g.screenIndex);
   let lane, x;
   for (let tries = 0; tries < 30; tries++) {
     lane = g.screen.solids[lanes[Math.floor(Math.random() * lanes.length)]];
     x = rand(lane.x0 + ENEMY_W / 2, lane.x1 - ENEMY_W / 2);
-    // Narrow ledges hold one slime, wide ones two; never spawn on top of the player.
+    // Narrow ledges hold one slime, wide ones two.
     const crowd = g.enemies.filter((en) => en.alive && en.min === lane.x0 + ENEMY_W / 2).length;
     const nearRoute = entries.some(entry => Math.abs(x - entry.x) < 90) ||
       g.screen.doors.some(door => Math.abs(x - door.x) < door.w / 2 + 60);
-    if (!nearRoute && crowd < (lane.x1 - lane.x0 > 150 ? 2 : 1) && Math.hypot(x - p.x, lane.top - p.y) > 230) break;
+    const nearPlayer = protectedPoints.some(point => Math.hypot(x - point.x, lane.top - point.y) <= ENEMY_SPAWN_RADIUS);
+    if (!nearRoute && !nearPlayer && crowd < (lane.x1 - lane.x0 > 150 ? 2 : 1)) break;
     if (tries === 29) return;
   }
   e.alive = true;
@@ -200,7 +308,17 @@ function floatText(g, x, y, text, color) {
   t.x = x; t.y = y; t.text = text; t.color = color; t.life = 1;
 }
 
+function popEnemy(g, e) {
+  e.alive = false;
+  g.score += KILL_SCORE;
+  burst(g, e.x, e.y - ENEMY_H / 2, '#a45be0', 22, 300);
+  burst(g, e.x, e.y - ENEMY_H / 2, '#f3e3ff', 8, 220);
+  floatText(g, e.x, e.y - ENEMY_H - 10, '+10', '#ffe27a');
+  sfx.pop();
+}
+
 function loseHeart(g) {
+  cancelPlayerIdle(g);
   if (g.doorHold) {
     g.doorHold = null;
     g.doorBlocked = true;
@@ -209,6 +327,39 @@ function loseHeart(g) {
   g.heartFx[g.lives] = 0;
   sfx.hurt();
   if (navigator.vibrate) navigator.vibrate(60);
+}
+
+function collectHeart(g) {
+  if (g.lives >= MAX_LIVES) return;
+  for (const heart of g.hearts) {
+    if (heart.collectedAt != null) continue;
+    const y = floatingHeartY(heart, g.time);
+    if (!touchesHeart(g.player, heart.x, y)) continue;
+
+    heart.collectedAt = g.time;
+    heart.pickupY = y;
+    g.collectedHearts.add(heart.key);
+    try { localStorage.setItem(HEARTS_KEY, JSON.stringify([...g.collectedHearts])); } catch { /* storage unavailable */ }
+    g.heartFx[g.lives] = 9;
+    g.heartGainAt[g.lives] = g.time;
+    g.lives++;
+    sfx.gainLife();
+    break;
+  }
+}
+
+function reachFlag(g) {
+  const { flag, id } = g.screen;
+  const p = g.player;
+  if (!flag || !p.onGround || p.y !== flag.y || Math.abs(p.x - flag.x) > FLAG_REACH) return;
+  if (g.checkpoint?.level === g.level.id && g.checkpoint.screen === id) return;
+
+  g.checkpoint = { level: g.level.id, screen: id, x: flag.x, y: flag.y };
+  try {
+    localStorage.setItem(CHECKPOINT_KEY, JSON.stringify(g.checkpoint));
+    g.toast.text = 'Checkpoint saved';
+    g.toast.t = 0;
+  } catch { /* the checkpoint is still available for this session */ }
 }
 
 function hurtPlayer(g, fromX) {
@@ -323,7 +474,7 @@ function updateEdgeHold(g, dt, input) {
 // Keep the outgoing objects frozen. The strip and player share one eased
 // progress value, with the player's position already in viewport coordinates.
 function startSlide(g, next, dir) {
-  const out = { screen: g.screen, stars: g.stars, enemies: g.enemies };
+  const out = { screen: g.screen, stars: g.stars, hearts: g.hearts, enemies: g.enemies };
   const fromX = g.player.x, fromY = g.player.y;
   const target = edgePoint(screenAt(g.level, next), dir > 0 ? 'left' : 'right');
   enterScreen(g, g.level, { screen: next, ...target });
@@ -387,20 +538,29 @@ export function update(g, dt, input) {
     return;
   }
 
+  const hasInput = input.active || input.moveX || input.jumpHeld || input.attack || input.doorHeld;
+
   // --- movement & jumping
   p.invuln = Math.max(0, p.invuln - dt);
   p.stun = Math.max(0, p.stun - dt);
+  const moveDir = Math.abs(input.moveX) > 0.05 ? Math.sign(input.moveX) : 0;
   updateDoorHold(g, dt, input);
   if (g.doorHold) {
     p.vx = 0;
   } else if (p.stun <= 0) {
     steer(p, input.moveX, dt);
-    if (input.moveX > 0.05) p.dir = 1;
-    else if (input.moveX < -0.05) p.dir = -1;
+    if (moveDir) p.dir = moveDir;
   }
   p.coyote = p.onGround ? COYOTE : p.coyote - dt;
-  if (input.jumpHeld && p.coyote > 0 && p.vy >= 0 && p.stun <= 0) {
-    p.vy = -JUMP_V;
+  const normalJump = input.jumpHeld && p.coyote > 0 && p.vy >= 0;
+  const wallJump = !normalJump && !p.onGround && !p.wallJumpUsed && moveDir &&
+    touchesWall(p, g.screen, -moveDir);
+  if (p.stun <= 0 && (normalJump || wallJump)) {
+    if (wallJump) {
+      p.vx = moveDir * RUN_SPEED;
+      p.wallJumpUsed = true;
+    }
+    p.vy = wallJump ? -WALL_JUMP_V : -JUMP_V;
     p.onGround = false;
     p.coyote = 0;
     g.edgeT = 0;
@@ -419,7 +579,10 @@ export function update(g, dt, input) {
     sfx.slash();
   }
 
+  const prevX = p.x;
+  let prevY = p.y;
   moveBody(p, dt, g.screen);
+  if (p.onGround) p.wallJumpUsed = false;
   updateEdgeHold(g, dt, input);
   if (g.slide || g.fade) return;
 
@@ -428,32 +591,54 @@ export function update(g, dt, input) {
     loseHeart(g);
     if (g.lives <= 0) { p.dead = true; return; }
     placePlayer(g, g.respawn, INVULN);
+    prevY = p.y;
   }
 
   // --- enemies
+  let stomped = null;
+  let stompTime = Infinity;
+  const fall = p.y - prevY;
+  for (const e of g.enemies) {
+    if (!e.alive) continue;
+    const prevEnemyX = e.x;
+    e.spawnT += dt;
+    e.x += e.dir * e.speed * dt;
+    if (e.x < e.min) { e.x = e.min; e.dir = 1; }
+    if (e.x > e.max) { e.x = e.max; e.dir = -1; }
+
+    const top = e.y - ENEMY_H;
+    if (fall <= 0 || prevY > top || p.y < top) continue;
+    // Check overlap when the feet cross the moving slime's top.
+    const t = (top - prevY) / fall;
+    const playerX = prevX + (p.x - prevX) * t;
+    const enemyX = prevEnemyX + (e.x - prevEnemyX) * t;
+    if (t < stompTime && Math.abs(playerX - enemyX) < ENEMY_CONTACT_X) {
+      stomped = e;
+      stompTime = t;
+    }
+  }
+  if (stomped) {
+    p.y = stomped.y - ENEMY_H;
+    p.vy = -STOMP_BOUNCE_V;
+    p.onGround = false;
+    p.coyote = 0;
+    popEnemy(g, stomped);
+  }
+
   const hitting = p.attackT >= ATTACK.hitFrom && p.attackT <= ATTACK.hitTo;
   const ax0 = p.dir > 0 ? p.x - 12 : p.x - ATTACK.reach;
   const ax1 = p.dir > 0 ? p.x + ATTACK.reach : p.x + 12;
   let alive = 0;
   for (const e of g.enemies) {
     if (!e.alive) continue;
-    e.spawnT += dt;
-    e.x += e.dir * e.speed * dt;
-    if (e.x < e.min) { e.x = e.min; e.dir = 1; }
-    if (e.x > e.max) { e.x = e.max; e.dir = -1; }
     const ex0 = e.x - ENEMY_W / 2, ex1 = e.x + ENEMY_W / 2, ey0 = e.y - ENEMY_H;
     if (hitting && ex1 > ax0 && ex0 < ax1 && e.y > p.y - 120 && ey0 < p.y + 10) {
-      e.alive = false;
-      g.score += KILL_SCORE;
-      burst(g, e.x, e.y - ENEMY_H / 2, '#a45be0', 22, 300);
-      burst(g, e.x, e.y - ENEMY_H / 2, '#f3e3ff', 8, 220);
-      floatText(g, e.x, e.y - ENEMY_H - 10, '+10', '#ffe27a');
-      sfx.pop();
+      popEnemy(g, e);
       continue;
     }
     alive++;
     // Harmless for half a second after spawning so a fresh slime can't ambush.
-    if (p.invuln <= 0 && e.spawnT > 0.5 && ex1 - 6 > p.x - 24 && ex0 + 6 < p.x + 24 && ey0 + 6 < p.y && e.y > p.y - 88) {
+    if (p.invuln <= 0 && e.spawnT > 0.5 && Math.abs(p.x - e.x) < ENEMY_CONTACT_X && ey0 + 6 < p.y && e.y > p.y - 88) {
       hurtPlayer(g, e.x);
       if (p.dead) return;
     }
@@ -465,18 +650,16 @@ export function update(g, dt, input) {
     if (g.spawnTimer < 0) spawnEnemy(g);
   }
 
+  collectHeart(g);
+
   // --- stars
   const bx = p.x, by = p.y - PLAYER_H / 2;
   let remaining = 0;
   for (const s of g.stars) {
-    if (!s.alive) {
-      s.timer -= dt;
-      if (s.timer <= 0 && g.starsClearTimer < 0) s.alive = true;
-      else continue;
-    }
+    if (!s.alive) continue;
     if (Math.hypot(s.x - bx, s.y - by) < STAR_PICKUP_R) {
       s.alive = false;
-      s.timer = rand(STAR_RESPAWN[0], STAR_RESPAWN[1]);
+      g.collectedStars.add(s.key);
       g.score += STAR_SCORE;
       g.starCount++;
       burst(g, s.x, s.y, '#ffd84a', 16, 260);
@@ -487,23 +670,16 @@ export function update(g, dt, input) {
     }
     remaining++;
   }
-  if (g.stars.length && remaining === 0 && g.starsClearTimer < 0) {
-    g.starsClearTimer = 1.6;
+  if (g.stars.length && remaining === 0 && !g.starsCleared) {
+    g.starsCleared = true;
     g.toast.text = 'Stars cleared!';
     g.toast.t = 0;
     sfx.cleared();
   }
-  if (g.starsClearTimer >= 0) {
-    g.starsClearTimer -= dt;
-    if (g.starsClearTimer < 0) {
-      for (const s of g.stars) {
-        s.alive = true;
-        burst(g, s.x, s.y, '#fff3b0', 6, 120);
-      }
-    }
-  }
+  reachFlag(g);
   // A slime hit even on the last tick wins over entering the door.
   if (g.doorHold && g.doorProgress === 1) travelDoor(g, g.doorHold.door.id);
+  updatePlayerIdle(g, dt, hasInput);
 }
 
 function updateEffects(g, dt) {

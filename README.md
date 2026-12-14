@@ -14,15 +14,48 @@ but also playable with keyboard/mouse on desktop.
 | --- | --- | --- |
 | Move | Drag the joystick (bottom-left) left/right | `A`/`D` or `←`/`→` |
 | Jump | Pull the joystick up | `W`, `↑` or `Space` |
+| Wall jump | Push the joystick away from the wall while touching it in midair | Press the direction away from the wall with `A`/`D` or `←`/`→` |
 | Sword attack | Tap anywhere else (works with a second finger while moving) | `J` or left click |
 | Enter a door | Stand at the door and hold the sprite, its ring or the right half of the screen for about a second | Hold `E`, `↓` or `S`, or click and hold |
 
-- **Stars**: +25 points each. Collected stars come back after ~15–20 s; collect all of
-  them for a "Stars cleared!" bonus refill. The star counter sits next to the hearts.
-- **Slimes**: one sword hit pops a slime for +10 points. Touching one costs a heart.
-- **Lives**: 3 hearts. Falling into the gap or touching a slime costs a heart (rightmost
+A wall jump sends you back away from a solid ledge and a little higher than a
+regular jump. Land before you can wall jump again.
+
+- **Stars** give 25 points each. Once collected, a star stays gone when you
+  revisit a screen or respawn after losing a heart. Starting a new run restores
+  every star. The star counter sits next to the hearts.
+- **Slimes** pop for +10 points when you hit them with your sword or land on top
+  of them. A stomp gives you a small bounce and protects your hearts. Side
+  contact costs a heart.
+  New slimes spawn at least 230 world pixels from the bot and its active
+  respawn point. If the game finds no safe spot, it tries again later.
+- **Sword attacks** play one of four randomly selected swipes, with no immediate repeats.
+- **Lives**: 3 hearts. Falling into the gap or touching the side of a slime costs a heart (rightmost
   first): that heart plays a one-shot "heart lost" animation and then disappears. You
   respawn with a moment of invulnerability. Your best score is saved in `localStorage`.
+
+Stand still with the controls released and the bot plays one of four idle
+animations after 3–5 seconds, then waits 3–7 seconds before the next. Consecutive
+animations differ, and using the controls interrupts playback.
+
+### Collectible hearts
+
+Ruins of Rome, the Italian Countryside and the Port of Ostia each have one
+floating heart to reach with a jump. Touch one with fewer than three lives
+to restore a life. At three lives it looks dimmer and stays available for later.
+
+Collected hearts stay gone when you revisit a screen or reload the page. The game
+saves them by level, screen and heart ID in `localStorage` under
+`romanBot.collectedHearts`. After game over, **Tap to restart** clears those
+pickups for the next run.
+
+### Victory flags
+
+Walk up to the flag near the east end of any level to see **Checkpoint saved**.
+The last flag you reached becomes your starting point after **Tap to restart**
+or when you reopen the game. The checkpoint stores the level, screen and flag
+position in `localStorage` under `romanBot.checkpoint`. With no checkpoint, you
+start at `rome.start` as usual.
 
 ## Run locally
 
@@ -41,10 +74,13 @@ plus `docs/js/asset-manifest.js` for the game.
 
 ```sh
 ./scripts/optimize-assets --levels   # level art and manifest only
-./scripts/optimize-assets            # also rebuild the character and HUD sheets
+./scripts/optimize-assets --hearts   # collectible heart sprite sheet, sound and manifest
+./scripts/optimize-assets --idle     # optional player idle sheets and manifest
+./scripts/optimize-assets --sounds   # copy the sword swipe MP3s and update the manifest
+./scripts/optimize-assets            # rebuild all asset groups
 ```
 
-Use Python 3.10+ and ffmpeg with libx264. The wrapper installs Pillow and
+Use Python 3.10+ and ffmpeg with libx264 and libmp3lame. The wrapper installs Pillow and
 NumPy in `.venv/`. For a level rebuild, put the ten original JPEGs in
 `source-assets/levels/` as `<output-stem>-raw.jpg`. Keep the existing
 manifest and `bg2` pair in place. Neither command re-encodes existing
@@ -55,16 +91,20 @@ manifest and `bg2` pair in place. Neither command re-encodes existing
 | `bg-nohearts.gif` (background, no baked-in hearts) | 5.25 MB | `bg.mp4` 526 KB (960x540 H.264 ambient loop) + `bg.webp` 126 KB (poster / fallback) |
 | `bg2-raw.png` (screen-2 outpainting, built by `scripts/build_bg2.py`) | — | `bg2.mp4` 630 KB (crf 24) + `bg2.webp` 66 KB (see "Screen 2 background") |
 | `char2.gif` (idle loop) | 11.45 MB | `idle.webp` 217 KB (25 frames, 20 fps sprite sheet) |
+| `idle/idle1.gif` through `idle/idle4.gif` (one-shot idles) | 29 MB total | Four transparent WebP sheets (~1 MB total), loaded in the background after startup |
 | `char1.gif` (sword swing) | 6.92 MB | `attack.webp` 115 KB (14 frames sprite sheet) |
 | `star.gif` (collectible star) | 8.77 MB | `star.webp` 129 KB (66 frames, 15 fps, 88 px sprite sheet) |
 | `heart.png` (lives HUD) | 936 KB | `heart.webp` 3 KB (96 px) |
 | `heart-lose.gif` (life lost, plays once) | 675 KB | `heart-lose.webp` 44 KB (28 frames, 25 fps, ~100 px cells, cropped to content) |
+| `hearts/floating-heart.gif` (extra life) | 665 KiB | `floating-heart.webp` 109 KiB (41-frame sheet for the floating heart and the +1 animation) |
+| `hearts/gain-life.wav` (extra life sound) | 129 KiB | `gain-life.mp3` 6 KiB (mono, played through Web Audio) |
+| `sounds/sword-swipe-1.mp3` through `sounds/sword-swipe-4.mp3` | 56 KiB total | Copied as-is to `docs/assets/sounds/` and played through Web Audio |
 
 ### Level art
 
-New files live directly in `docs/assets/`. Each screen uses its ID as the
-filename stem. Door sprites use `door-<kind>`. The original Rome screens
-keep their `bg` and `bg2` names.
+Level images live directly in `docs/assets/`. The six added screens reuse
+their levels' existing paintings, sometimes mirrored, with new limestone
+steps, stars and slime lanes. Door sprites use `door-<kind>`.
 
 | Output | Format | Size |
 | --- | --- | --- |
@@ -84,8 +124,8 @@ the median colour from four corner patches, removes spill and trims the alpha
 bounds before resizing.
 
 Notes:
-- Both character animations are cropped and normalised to the same body size and
-  ground-contact point (the GIFs are framed at different scales).
+- The player sprite sheets are cropped and aligned to the same body size and
+  ground-contact point.
 - `heart-lose` is drawn on the canvas from its sprite sheet, so it always plays exactly
   once from frame 0 when a life is lost, aligned with the HUD heart it replaces.
 - The background's ambient motion is spread thinly over the whole image, which animated
@@ -124,7 +164,7 @@ The stone-ledge top edge (y≈224–227) continues across the join with no verti
 
 ## How levels, screens, doors and edge links work
 
-The game starts at `rome.start` in **Ruins of Rome**. To change screens, stand
+Your first run starts at `rome.start` in **Ruins of Rome**. To change screens, stand
 within 20 px of either edge and push outward for half a second. Releasing,
 jumping, moving away or getting hit cancels the hold. The scenery, stars and
 slimes slide together for one second while the HUD stays fixed. The player
@@ -142,9 +182,9 @@ black with a loading hint until the destination is ready.
 
 | Level | Screens from west to east | Entries | West edge | East edge |
 | --- | --- | --- | --- | --- |
-| Ruins of Rome (`rome`) | `screen-1`, `screen-2`, `rome-3` | `start`, `tiber`, `ostia-road`, `gate` | wall | wall |
-| Italian Countryside (`fields`) | `fields-1`, `fields-2`, `fields-3` | `west`, `ostia-path` | `rome.gate` | wall |
-| Port of Ostia (`docks`) | `docks-1`, `docks-2`, `docks-3` | `west`, `boat`, `east` | `fields.ostia-path` | `rome.ostia-road` |
+| Ruins of Rome (`rome`) | `screen-1`, `screen-2`, `rome-3`, `rome-4`, `rome-5` | `start`, `tiber`, `ostia-road`, `gate` | wall | wall |
+| Italian Countryside (`fields`) | `fields-1`, `fields-2`, `fields-3`, `fields-4`, `fields-5` | `west`, `ostia-path` | `rome.gate` | wall |
+| Port of Ostia (`docks`) | `docks-1`, `docks-2`, `docks-quay`, `docks-cranes`, `docks-3` | `west`, `boat`, `east` | `fields.ostia-path` | `rome.ostia-road` |
 
 Stand on the ground at a gate, sign or boat to see its destination. Hold
 until the gold ring fills clockwise. A quick tap still swings the sword.
@@ -163,7 +203,7 @@ An arrival inside an edge zone must leave it and come back to cross again.
 | `screen-2` | `ostia-road` | Via Ostiensis - to the Port of Ostia | `docks.east`, facing left |
 | `rome-3` | `gate` | Porta - to the Italian countryside | `fields.west` |
 | `fields-2` | `ostia-path` | Path to the Port of Ostia | `docks.west` |
-| `fields-3` | `alps` | The Alps (coming soon) | inactive |
+| `fields-5` | `alps` | The Alps (coming soon) | inactive |
 | `docks-1` | `boat` | Barge up the Tiber to Rome | `rome.tiber` |
 
 ### Travel rules
@@ -184,10 +224,11 @@ level. Both doors and static edge links point to a named entry with
    With no history that edge also stays closed.
 
 During transitions, player controls and enemy movement pause and the player
-takes no damage. Each arrival refreshes the destination's stars and slimes.
-Hearts, score, star count and best score carry over. Falling costs a heart and
-respawns the player on the side nearest their arrival point. Restarting after
-game over clears travel history and begins a fresh run in Rome.
+takes no damage. Each arrival refreshes the destination's slimes.
+Lives, collected stars and extra lives, score, star count and best score carry
+over. Falling costs a heart and respawns the player on the side nearest their
+arrival point. Restarting after game over clears travel history and begins a
+fresh run at the last flag reached, or in Rome if you have yet to reach one.
 
 Screen 2 keeps its 131 px gap (x=352–483). To cross heading left, jump from
 step A (y=392) onto the limestone step (x=483–575, y=318), then jump left
@@ -210,6 +251,10 @@ from near its lip to the high ledge (y=243). This splits the climb into
 3. Give `respawn.left` and `respawn.right` safe feet positions
    `{ x, y, facing }` facing into the screen. Add `stars` as centre positions
    and `enemies: { max, lanes }` with zero-based indices into `solids`.
+   Optionally add `hearts: [{ id, x, y }]` with unique IDs and centre positions
+   reachable by a jump from a walkable top. Keep them clear of doors and slime spawns.
+   Give the final screen a `flag: { x, y }` at a safe standing point near the
+   east end. Those coordinates are where the bot starts when the checkpoint loads.
    Set `doors: []` or supply a record like the following. Door coordinates
    mark the bottom centre. Leave standing room beside the door for returns.
    Use a `kind` from the manifest's `doors` table. A `null` target shows the
@@ -243,7 +288,8 @@ from near its lip to the high ledge (y=243). This splits the climb into
    standing points and every neighbouring pair in both directions. It uses
    the physics constants from `docs/js/world.js`, limits climbs and gaps to
    80% of the theoretical height and reach (including reduced reach uphill),
-   then simulates landings using the game's 120 Hz collision and steering code.
+   then simulates a continuous route from each arrival and respawn point using
+   the game's 120 Hz collision and steering code.
 
 After starting a run, try these console hooks. Teleport resets travel history.
 The travel hooks bypass interaction timing and return false for a missing
@@ -278,17 +324,23 @@ for each release).
 
 ## Tests
 
-The two Node checks need no installed packages. The travel test drives the
-engine through taps, holds, interruptions, a fall, a westbound crossing of
-screen 2, the Rome–countryside–Ostia loop, a walk west across all three
-docks screens, every edge link and nested returns with temporary map data.
+The Node checks need no installed packages. The travel test drives the
+engine through all 15 screens in both directions and checks slime spawn
+clearance at arrivals and after heart loss. It covers held doors, the
+Rome–countryside–Ostia loop, every edge link and nested returns with temporary
+map data. It also checks that stars stay collected until a new run begins.
+The heart test covers pickups, the three-life cap, travel, reload and restart.
+The checkpoint tests cover flag saves, reload, game-over restart and the default start.
+The idle test covers delays, playback, repeat prevention and cancellation.
+The stomp tests cover landing, bouncing, sword hits and side contact.
+The sword sound tests cover random selection without repeats and playback after audio recovery.
+The wall jump tests cover keyboard and joystick controls, solid faces, and the landing reset.
 
 ```sh
-node scripts/check-levels.mjs
-node scripts/test-travel.mjs
+npm run test:node
 ```
 
-To run both checks and the Playwright smoke test, use Node 20+ and Python 3.
+To run the Node checks and the Playwright smoke test, use Node 20+ and Python 3.
 
 ```sh
 npm ci
