@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+const swipe = number => `./assets/sounds/sword-swipe-${number}.mp3`;
+
+async function setupAudio(t, draws) {
+  const contexts = [];
+  const played = [];
+  const fetch = t.mock.method(globalThis, 'fetch', async src => ({
+    ok: true,
+    arrayBuffer: async () => src,
+  }));
+  t.mock.method(Math, 'random', () => {
+    assert(draws.length, 'unexpected random draw');
+    return draws.shift();
+  });
+  globalThis.window = {
+    AudioContext: class {
+      state = 'running';
+      destination = {};
+
+      constructor() { contexts.push(this); }
+      async resume() { this.state = 'running'; }
+      async decodeAudioData(src) { return src; }
+      createBufferSource() {
+        return {
+          connect: destination => assert.equal(destination, this.destination),
+          start() { played.push(this.buffer); },
+        };
+      }
+    },
+  };
+  t.after(() => { delete globalThis.window; });
+
+  // Give each test a fresh audio context, sample cache and last swipe.
+  const audio = await import(`../docs/js/audio.js?${encodeURIComponent(t.name)}`);
+  audio.unlockAudio();
+  return { ...audio, contexts, fetch, played };
+}
+
+test('swipes use all four sounds and exclude the last play from each draw', async t => {
+  const { sfx, fetch, played } = await setupAudio(t, [0.99, 0.99, 0, 0, 0.5, 0.5]);
+  // Start several attacks while the initial fetches are still being decoded.
+  await Promise.all([sfx.slash(), sfx.slash(), sfx.slash()]);
+  for (let i = 0; i < 3; i++) await sfx.slash();
+
+  assert.deepEqual(played, [4, 3, 1, 2, 3, 2].map(swipe));
+  assert.deepEqual(fetch.mock.calls.map(call => call.arguments[0]), [
+    './assets/gain-life.mp3', ...[1, 2, 3, 4].map(swipe),
+  ]);
+});
+
+test('swipes play without repeating after resume and context recreation', async t => {
+  const { sfx, unlockAudio, resumeAudio, contexts, fetch, played } = await setupAudio(t, [0, 0, 0]);
+  await sfx.slash();
+
+  contexts[0].state = 'interrupted';
+  await resumeAudio();
+  await sfx.slash();
+
+  contexts[0].state = 'closed';
+  unlockAudio();
+  await sfx.slash();
+  await sfx.gainLife();
+
+  assert.equal(contexts.length, 2);
+  assert.equal(fetch.mock.callCount(), 5);
+  assert.deepEqual(played, [swipe(1), swipe(2), swipe(1), './assets/gain-life.mp3']);
+});

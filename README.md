@@ -25,6 +25,7 @@ but also playable with keyboard/mouse on desktop.
   contact costs a heart.
   New slimes spawn at least 230 world pixels from the bot and its active
   respawn point. If the game finds no safe spot, it tries again later.
+- **Sword attacks** play one of four randomly selected swipes, with no immediate repeats.
 - **Lives**: 3 hearts. Falling into the gap or touching the side of a slime costs a heart (rightmost
   first): that heart plays a one-shot "heart lost" animation and then disappears. You
   respawn with a moment of invulnerability. Your best score is saved in `localStorage`.
@@ -63,6 +64,7 @@ plus `docs/js/asset-manifest.js` for the game.
 ./scripts/optimize-assets --levels   # level art and manifest only
 ./scripts/optimize-assets --hearts   # collectible heart sprite sheet, sound and manifest
 ./scripts/optimize-assets --idle     # optional player idle sheets and manifest
+./scripts/optimize-assets --sounds   # copy the sword swipe MP3s and update the manifest
 ./scripts/optimize-assets            # rebuild all asset groups
 ```
 
@@ -84,6 +86,7 @@ manifest and `bg2` pair in place. Neither command re-encodes existing
 | `heart-lose.gif` (life lost, plays once) | 675 KB | `heart-lose.webp` 44 KB (28 frames, 25 fps, ~100 px cells, cropped to content) |
 | `hearts/floating-heart.gif` (extra life) | 665 KiB | `floating-heart.webp` 109 KiB (41-frame sheet for the floating heart and the +1 animation) |
 | `hearts/gain-life.wav` (extra life sound) | 129 KiB | `gain-life.mp3` 6 KiB (mono, played through Web Audio) |
+| `sounds/sword-swipe-1.mp3` through `sounds/sword-swipe-4.mp3` | 56 KiB total | Copied as-is to `docs/assets/sounds/` and played through Web Audio |
 
 ### Level art
 
@@ -315,6 +318,7 @@ map data. It also checks that stars stay collected until a new run begins.
 The heart test covers pickups, the three-life cap, travel, reload and restart.
 The idle test covers delays, playback, repeat prevention and cancellation.
 The stomp tests cover landing, bouncing, sword hits and side contact.
+The sword sound tests cover random selection without repeats and playback after audio recovery.
 
 ```sh
 npm run test:node

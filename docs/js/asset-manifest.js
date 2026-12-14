@@ -356,5 +356,11 @@ export default {
       ],
       "duration": 3.2
     }
+  ],
+  "swordSwipes": [
+    "./assets/sounds/sword-swipe-1.mp3",
+    "./assets/sounds/sword-swipe-2.mp3",
+    "./assets/sounds/sword-swipe-3.mp3",
+    "./assets/sounds/sword-swipe-4.mp3"
   ]
 };
