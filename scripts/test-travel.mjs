@@ -425,3 +425,75 @@ startGame(g);
 assert(!g.fade && !g.travelStack.length);
 position(90, 420, 1);
 console.log('PASS door, static edge, loop, nested returns, restart and invalid targets');
+
+function touchStar(star) {
+  Object.assign(p, { x: star.x, y: star.y + 30, vx: 0, vy: 0 });
+  tick();
+}
+
+function checkCollectedStar(index) {
+  const before = totals();
+  const star = g.stars[index];
+  assert.equal(star.alive, false);
+  peaceful();
+  touchStar(star);
+  assert.deepEqual(totals(), before);
+}
+
+const firstStar = SCREENS[0].stars[0];
+peaceful();
+touchStar(firstStar);
+assert.deepEqual([g.score, g.starCount], [25, 1]);
+advance(21);
+assert.deepEqual([g.score, g.starCount], [25, 1]);
+checkCollectedStar(0);
+Object.assign(p, { x: 523, y: 700 });
+tick();
+assert.equal(g.lives, 2);
+checkCollectedStar(0);
+
+cross(travelEdge, 'right', 'screen-2');
+peaceful();
+assert(g.stars[0].alive);
+touchStar(g.stars[0]);
+assert.deepEqual([g.score, g.starCount], [50, 2]);
+cross(travelDoor, 'ostia-road', 'docks-3');
+cross(travelEdge, 'right', 'screen-2');
+checkCollectedStar(0);
+cross(travelEdge, 'left', 'screen-1');
+checkCollectedStar(0);
+assert(goToLevel(g, 'docks', 'boat'));
+cross(travelDoor, 'boat', 'screen-1');
+checkCollectedStar(0);
+
+for (const star of g.stars) {
+  if (star.alive) touchStar(star);
+}
+assert(g.stars.every(star => !star.alive));
+assert.equal(g.toast.text, 'Stars cleared!');
+assert.equal(g.toast.t, 0);
+const cleared = totals();
+advance(21);
+assert(g.stars.every(star => !star.alive));
+assert.deepEqual(totals(), cleared);
+cross(travelEdge, 'right', 'screen-2');
+cross(travelEdge, 'left', 'screen-1');
+checkCollectedStar(0);
+assert(g.stars.every(star => !star.alive));
+assert(g.toast.t > 2.2);
+
+for (let i = 0; i < 2; i++) {
+  Object.assign(p, { x: 523, y: 700 });
+  tick();
+}
+advance(1);
+assert.equal(g.state, 'over');
+startGame(g);
+assert.deepEqual([g.score, g.starCount], [0, 0]);
+assert(g.stars.every(star => star.alive));
+peaceful();
+touchStar(firstStar);
+assert.deepEqual([g.score, g.starCount], [25, 1]);
+cross(travelEdge, 'right', 'screen-2');
+assert(g.stars[0].alive);
+console.log('PASS stars persist through edge and door travel, heart loss and time, and reset after game over');

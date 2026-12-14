@@ -17,8 +17,9 @@ but also playable with keyboard/mouse on desktop.
 | Sword attack | Tap anywhere else (works with a second finger while moving) | `J` or left click |
 | Enter a door | Stand at the door and hold the sprite, its ring or the right half of the screen for about a second | Hold `E`, `↓` or `S`, or click and hold |
 
-- **Stars**: +25 points each. Collected stars come back after ~15–20 s; collect all of
-  them for a "Stars cleared!" bonus refill. The star counter sits next to the hearts.
+- **Stars** give 25 points each. Once collected, a star stays gone when you
+  revisit a screen or respawn after losing a heart. Starting a new run restores
+  every star. The star counter sits next to the hearts.
 - **Slimes**: one sword hit pops a slime for +10 points. Touching one costs a heart.
 - **Lives**: 3 hearts. Falling into the gap or touching a slime costs a heart (rightmost
   first): that heart plays a one-shot "heart lost" animation and then disappears. You
@@ -204,10 +205,11 @@ level. Both doors and static edge links point to a named entry with
    With no history that edge also stays closed.
 
 During transitions, player controls and enemy movement pause and the player
-takes no damage. Each arrival refreshes the destination's stars and slimes.
-Lives, collected extra lives, score, star count and best score carry over. Falling costs a heart and
-respawns the player on the side nearest their arrival point. Restarting after
-game over clears travel history and begins a fresh run in Rome.
+takes no damage. Each arrival refreshes the destination's slimes.
+Lives, collected stars and extra lives, score, star count and best score carry
+over. Falling costs a heart and respawns the player on the side nearest their
+arrival point. Restarting after game over clears travel history and begins a
+fresh run in Rome.
 
 Screen 2 keeps its 131 px gap (x=352–483). To cross heading left, jump from
 step A (y=392) onto the limestone step (x=483–575, y=318), then jump left
@@ -304,7 +306,8 @@ for each release).
 The Node checks need no installed packages. The travel test drives the
 engine through all 15 screens in both directions, checks slime spawn
 clearance at arrivals and covers held doors, the Rome–countryside–Ostia
-loop, every edge link and nested returns with temporary map data.
+loop, every edge link and nested returns with temporary map data. It also checks
+that stars stay collected until a new run begins.
 The heart test covers pickups, the three-life cap, travel, reload and restart.
 The idle test covers delays, playback, repeat prevention and cancellation.
 

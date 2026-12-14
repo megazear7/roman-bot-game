@@ -164,7 +164,7 @@ try {
   const before = await game(() => ({ n: romanBot.game.starCount, score: romanBot.game.score }));
   await game(() => {
     const s = romanBot.game.stars.find((st) => st.alive);
-    Object.assign(romanBot.game.player, { x: s.x, y: s.y + 50, vy: 0 });
+    Object.assign(romanBot.game.player, { x: s.x, y: s.y + 30, vx: 0, vy: 0 });
   });
   await sleep(100);
   const st = await game(() => ({ n: romanBot.game.starCount, score: romanBot.game.score }));
@@ -407,7 +407,7 @@ try {
 
   // Exercise the HUD message that used to throw and leave globalAlpha at zero.
   await game(() => {
-    for (const star of romanBot.game.stars) Object.assign(star, { alive: false, timer: 10 });
+    for (const star of romanBot.game.stars) star.alive = false;
   });
   await page.waitForFunction(() => romanBot.game.toast.t < 1, null, { timeout: 2000 });
   // Use the actual map at the Pages prefix. Force poster fallback even

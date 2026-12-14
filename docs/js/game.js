@@ -20,7 +20,6 @@ export const ATTACK = {
 const KILL_SCORE = 10;
 const STAR_SCORE = 25;
 const STAR_PICKUP_R = 48;
-const STAR_RESPAWN = [15, 20];
 const ENEMY_W = 46;
 const ENEMY_H = 34;
 const BEST_KEY = 'romanBot.best';
@@ -97,6 +96,7 @@ export function createGame() {
     time: 0,
     score: 0,
     starCount: 0,
+    collectedStars: new Set(),
     best: Number(readStorage(BEST_KEY)) || 0,
     lives: MAX_LIVES,
     heartFx: [9, 9, 9], // seconds since each heart slot was lost (drives the one-shot heart-lose animation)
@@ -123,7 +123,7 @@ export function createGame() {
     enemies: [],
     spawnTimer: -1,
     stars: [],
-    starsClearTimer: -1,
+    starsCleared: false,
     particles: Array.from({ length: 160 }, () => ({ life: 0, max: 1, x: 0, y: 0, vx: 0, vy: 0, size: 3, color: '#fff' })),
     texts: Array.from({ length: 10 }, () => ({ life: 0, x: 0, y: 0, text: '', color: '#fff' })),
     prepareLevel: null,
@@ -142,6 +142,7 @@ export function startGame(g) {
   g.state = 'playing';
   g.score = 0;
   g.starCount = 0;
+  g.collectedStars.clear();
   g.lives = MAX_LIVES;
   g.heartFx.fill(9);
   g.heartGainAt.fill(-Infinity);
@@ -202,8 +203,11 @@ function enterScreen(g, level, entry) {
   g.enemies = Array.from({ length: sc.enemies.max }, () => ({ alive: false }));
   for (let i = 0; i < Math.min(3, sc.enemies.max); i++) spawnEnemy(g);
   g.spawnTimer = -1;
-  g.stars = sc.stars.map((s, i) => ({ x: s.x, y: s.y, alive: true, timer: 0, phase: (i * 0.37) % 1 }));
-  g.starsClearTimer = -1;
+  g.stars = sc.stars.map((s, i) => {
+    const key = JSON.stringify([level.id, sc.id, i]);
+    return { x: s.x, y: s.y, key, alive: !g.collectedStars.has(key), phase: (i * 0.37) % 1 };
+  });
+  g.starsCleared = g.stars.every(s => !s.alive);
   g.hearts = [];
   for (const heart of sc.hearts ?? []) {
     const key = JSON.stringify([level.id, sc.id, heart.id]);
@@ -567,14 +571,10 @@ export function update(g, dt, input) {
   const bx = p.x, by = p.y - PLAYER_H / 2;
   let remaining = 0;
   for (const s of g.stars) {
-    if (!s.alive) {
-      s.timer -= dt;
-      if (s.timer <= 0 && g.starsClearTimer < 0) s.alive = true;
-      else continue;
-    }
+    if (!s.alive) continue;
     if (Math.hypot(s.x - bx, s.y - by) < STAR_PICKUP_R) {
       s.alive = false;
-      s.timer = rand(STAR_RESPAWN[0], STAR_RESPAWN[1]);
+      g.collectedStars.add(s.key);
       g.score += STAR_SCORE;
       g.starCount++;
       burst(g, s.x, s.y, '#ffd84a', 16, 260);
@@ -585,20 +585,11 @@ export function update(g, dt, input) {
     }
     remaining++;
   }
-  if (g.stars.length && remaining === 0 && g.starsClearTimer < 0) {
-    g.starsClearTimer = 1.6;
+  if (g.stars.length && remaining === 0 && !g.starsCleared) {
+    g.starsCleared = true;
     g.toast.text = 'Stars cleared!';
     g.toast.t = 0;
     sfx.cleared();
-  }
-  if (g.starsClearTimer >= 0) {
-    g.starsClearTimer -= dt;
-    if (g.starsClearTimer < 0) {
-      for (const s of g.stars) {
-        s.alive = true;
-        burst(g, s.x, s.y, '#fff3b0', 6, 120);
-      }
-    }
   }
   // A slime hit even on the last tick wins over entering the door.
   if (g.doorHold && g.doorProgress === 1) travelDoor(g, g.doorHold.door.id);
