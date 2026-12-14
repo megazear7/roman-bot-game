@@ -12,6 +12,13 @@ export function steer(p, moveX, dt) {
   p.vx += (moveX * RUN_SPEED - p.vx) * k;
 }
 
+// Screen bounds clamp movement for travel. Only solid faces provide a push-off.
+export function touchesWall(body, screen, dir) {
+  const edge = body.x + dir * body.w / 2;
+  return screen.solids.some(s =>
+    body.y > s.top + EPS && Math.abs(edge - (dir > 0 ? s.x0 : s.x1)) <= EPS);
+}
+
 // A standing point needs support under its centre and clearance on both sides.
 export function canStand(screen, { x, y }) {
   const left = x - PLAYER_W / 2, right = x + PLAYER_W / 2;

@@ -1,6 +1,6 @@
 import M from './asset-manifest.js';
 import { W, H, LEVELS, START, screenAt } from './screens.js';
-import { JUMP_V, PLAYER_W, moveBody, steer, edgePoint, besideDoor, canStand } from './world.js';
+import { JUMP_V, PLAYER_W, RUN_SPEED, moveBody, steer, touchesWall, edgePoint, besideDoor, canStand } from './world.js';
 import { sfx } from './audio.js';
 
 export const PLAYER_H = 105; // on-screen body height (helmet top to bottom) in world px
@@ -9,6 +9,7 @@ export const HEART_BOB = 5;
 export const floatingHeartY = (heart, time) => heart.y + Math.sin(time * 2.6) * HEART_BOB;
 export const touchesHeart = (p, x, y) => Math.hypot(p.x - x, p.y - PLAYER_H / 2 - y) < 34;
 const COYOTE = 0.08;
+const WALL_JUMP_V = JUMP_V * 1.05;
 const INVULN = 1.5;
 export const ATTACK = {
   dur: M.attack.count / M.attack.fps,
@@ -142,6 +143,7 @@ export function createGame() {
     doorBlocked: false,
     player: {
       x: entry.x, y: entry.y, w: PLAYER_W, h: 95, vx: 0, vy: 0, onGround: true, dir: entry.facing === 'left' ? -1 : 1,
+      wallJumpUsed: false,
       invuln: 0, stun: 0, coyote: 0, attackT: 9, cooldown: 0, attackBuffer: 0, dead: false, deadT: 0,
     },
     playerIdle: { ready: false, delay: null, elapsed: null, last: -1, frame: -1 },
@@ -248,7 +250,7 @@ function placePlayer(g, point, invuln) {
   const p = g.player;
   p.x = point.x; p.y = point.y; p.vx = 0; p.vy = 0;
   p.dir = point.facing === 'left' ? -1 : 1;
-  p.onGround = true; p.coyote = 0;
+  p.onGround = true; p.coyote = 0; p.wallJumpUsed = false;
   p.invuln = invuln; p.stun = 0; p.attackT = 9; p.cooldown = 0; p.attackBuffer = 0;
   p.dead = false; p.deadT = 0;
 }
@@ -541,17 +543,24 @@ export function update(g, dt, input) {
   // --- movement & jumping
   p.invuln = Math.max(0, p.invuln - dt);
   p.stun = Math.max(0, p.stun - dt);
+  const moveDir = Math.abs(input.moveX) > 0.05 ? Math.sign(input.moveX) : 0;
   updateDoorHold(g, dt, input);
   if (g.doorHold) {
     p.vx = 0;
   } else if (p.stun <= 0) {
     steer(p, input.moveX, dt);
-    if (input.moveX > 0.05) p.dir = 1;
-    else if (input.moveX < -0.05) p.dir = -1;
+    if (moveDir) p.dir = moveDir;
   }
   p.coyote = p.onGround ? COYOTE : p.coyote - dt;
-  if (input.jumpHeld && p.coyote > 0 && p.vy >= 0 && p.stun <= 0) {
-    p.vy = -JUMP_V;
+  const normalJump = input.jumpHeld && p.coyote > 0 && p.vy >= 0;
+  const wallJump = !normalJump && !p.onGround && !p.wallJumpUsed && moveDir &&
+    touchesWall(p, g.screen, -moveDir);
+  if (p.stun <= 0 && (normalJump || wallJump)) {
+    if (wallJump) {
+      p.vx = moveDir * RUN_SPEED;
+      p.wallJumpUsed = true;
+    }
+    p.vy = wallJump ? -WALL_JUMP_V : -JUMP_V;
     p.onGround = false;
     p.coyote = 0;
     g.edgeT = 0;
@@ -573,6 +582,7 @@ export function update(g, dt, input) {
   const prevX = p.x;
   let prevY = p.y;
   moveBody(p, dt, g.screen);
+  if (p.onGround) p.wallJumpUsed = false;
   updateEdgeHold(g, dt, input);
   if (g.slide || g.fade) return;
 

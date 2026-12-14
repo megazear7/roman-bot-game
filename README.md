@@ -14,8 +14,12 @@ but also playable with keyboard/mouse on desktop.
 | --- | --- | --- |
 | Move | Drag the joystick (bottom-left) left/right | `A`/`D` or `←`/`→` |
 | Jump | Pull the joystick up | `W`, `↑` or `Space` |
+| Wall jump | Push the joystick away from the wall while touching it in midair | Press the direction away from the wall with `A`/`D` or `←`/`→` |
 | Sword attack | Tap anywhere else (works with a second finger while moving) | `J` or left click |
 | Enter a door | Stand at the door and hold the sprite, its ring or the right half of the screen for about a second | Hold `E`, `↓` or `S`, or click and hold |
+
+A wall jump sends you back away from a solid ledge and a little higher than a
+regular jump. Land before you can wall jump again.
 
 - **Stars** give 25 points each. Once collected, a star stays gone when you
   revisit a screen or respawn after losing a heart. Starting a new run restores
@@ -330,6 +334,7 @@ The checkpoint tests cover flag saves, reload, game-over restart and the default
 The idle test covers delays, playback, repeat prevention and cancellation.
 The stomp tests cover landing, bouncing, sword hits and side contact.
 The sword sound tests cover random selection without repeats and playback after audio recovery.
+The wall jump tests cover keyboard and joystick controls, solid faces, and the landing reset.
 
 ```sh
 npm run test:node
