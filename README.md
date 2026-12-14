@@ -257,6 +257,12 @@ cave to return beside the stairs. Frost bots patrol the snowy stone path.
 Jump from the high shelf in cave five to collect the floating heart. Cave
 six ends at a checkpoint flag and a wall.
 
+The snowy stairs on the western terrace of `fields-5` replace the old Alps
+sign. Hold at the arch to climb into the caves. Walk west out of the first
+cave to return beside the stairs. Frost bots patrol the snowy stone path.
+Jump from the high shelf in cave five to collect the floating heart. Cave
+six ends at a checkpoint flag and a wall.
+
 ### Travel rules
 
 [docs/js/screens.js](docs/js/screens.js) holds the map. Each `LEVELS` record
