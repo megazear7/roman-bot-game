@@ -97,6 +97,24 @@ export default {
     "docks-3": {
       "image": "./assets/docks-3.webp",
       "overlap": 24
+    },
+    "dungeon-1": {
+      "image": "./assets/dungeon-1.webp"
+    },
+    "dungeon-2": {
+      "image": "./assets/dungeon-2.webp"
+    },
+    "dungeon-3": {
+      "image": "./assets/dungeon-3.webp"
+    },
+    "dungeon-4": {
+      "image": "./assets/dungeon-4.webp"
+    },
+    "dungeon-5": {
+      "image": "./assets/dungeon-5.webp"
+    },
+    "dungeon-6": {
+      "image": "./assets/dungeon-6.webp"
     }
   },
   "doors": {
@@ -114,6 +132,11 @@ export default {
       "src": "./assets/door-boat.webp",
       "w": 546,
       "h": 375
+    },
+    "stairs-down": {
+      "src": "./assets/door-stairs-down.webp",
+      "w": 288,
+      "h": 221
     }
   },
   "floatingHeart": {
@@ -362,5 +385,20 @@ export default {
     "./assets/sounds/sword-swipe-2.mp3",
     "./assets/sounds/sword-swipe-3.mp3",
     "./assets/sounds/sword-swipe-4.mp3"
-  ]
+  ],
+  "skeleton": {
+    "src": "./assets/skeleton.webp",
+    "w": 79,
+    "h": 82,
+    "cellW": 83,
+    "cellH": 86,
+    "pad": 2,
+    "cols": 6,
+    "count": 12,
+    "fps": 8,
+    "anchorX": 39,
+    "anchorY": 78,
+    "bodyH": 72,
+    "facing": -1
+  }
 };

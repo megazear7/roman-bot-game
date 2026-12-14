@@ -1,5 +1,6 @@
 // Plain Node, no browser or npm dependencies.
 import assert from 'node:assert/strict';
+import { accessSync } from 'node:fs';
 import M from '../docs/js/asset-manifest.js';
 import { ENEMY_TIERS, enemySpawn } from '../docs/js/enemy-tiers.js';
 import { HEART_BOB, touchesHeart } from '../docs/js/game.js';
@@ -63,6 +64,8 @@ for (const [id, level] of Object.entries(LEVELS)) {
     }
   }
   assert.equal(hearts, 1, `${id}: expected one heart`);
+  const final = screenAt(level, level.screens.length - 1);
+  assert(final.flag && canStand(final, final.flag), `${id}: final flag needs safe footing`);
   for (const [key, entry] of Object.entries(level.entries)) {
     const sc = screenAt(level, entry.screen);
     assert(Number.isInteger(entry.screen) && sc, `${id}.${key}: invalid screen index`);
@@ -72,6 +75,33 @@ for (const [id, level] of Object.entries(LEVELS)) {
     if (level.edges[side] !== null && level.edges[side] !== 'wall') checkLink(level.edges[side], `${id}.${side}`);
   }
 }
+
+const { dungeon, rome } = LEVELS;
+assert.deepEqual(dungeon.screens, Array.from({ length: 6 }, (_, i) => `dungeon-${i + 1}`));
+assert.equal(dungeon.entries.west.screen, 0);
+assert.equal(dungeon.edges.right, 'wall');
+assert.equal(dungeon.edges.left.level, 'rome');
+const exit = rome.entries[dungeon.edges.left.entry];
+assert(exit.screen > 0, 'stairs must be beyond the first Rome screen');
+const stairsScreen = screenAt(rome, exit.screen);
+assert.equal(stairsScreen.doors.length, 1, 'stairs need their own screen');
+const [stairs] = stairsScreen.doors;
+assert.equal(stairs.kind, 'stairs-down');
+assert.deepEqual(stairs.target, { level: 'dungeon', entry: 'west' });
+assert.deepEqual(exit, { screen: exit.screen, ...besideDoor(stairsScreen, stairs, stairs.x) });
+
+for (const [i, id] of dungeon.screens.entries()) {
+  const { background, enemies } = screenAt(dungeon, i);
+  assert.equal(background.image, `./assets/${id}.webp`);
+  const tiers = enemies.lanes.map(entry => enemySpawn(entry).tier);
+  assert(tiers.length > 0 && tiers.every(tier => tier === 'skeleton' || tier === 'skeleton-elite'), id);
+  assert.equal(tiers.includes('skeleton-elite'), i >= 3, `${id}: elite placement`);
+}
+for (const src of [M.doors[stairs.kind].src, M.skeleton.src, ...dungeon.screens.map(id => M.backgrounds[id].image)]) {
+  assert.match(src, /^\.\/assets\/[^/]+\.webp$/);
+  accessSync(new URL(src, new URL('../docs/', import.meta.url)));
+}
+console.log('PASS dungeon art, tiers, final flag, stairs return and east wall');
 
 const heartIds = new Set();
 for (const sc of SCREENS) {

@@ -197,12 +197,12 @@ function walkOut(dir, screen) {
 }
 
 function checkSpawns() {
-  for (const slime of g.enemies.filter(e => e.alive)) {
+  for (const enemy of g.enemies.filter(e => e.alive)) {
     for (const point of [p, g.respawn]) {
-      assert(Math.hypot(slime.x - point.x, slime.y - point.y) > 230, `${g.screen.id}: slime spawned near player or checkpoint`);
+      assert(Math.hypot(enemy.x - point.x, enemy.y - point.y) > 230, `${g.screen.id}: enemy spawned near player or checkpoint`);
     }
     for (const door of g.screen.doors) {
-      assert(Math.abs(slime.x - door.x) >= door.w / 2 + 60, `${g.screen.id}: slime spawned near ${door.id}`);
+      assert(Math.abs(enemy.x - door.x) >= door.w / 2 + 60, `${g.screen.id}: enemy spawned near ${door.id}`);
     }
   }
 }
@@ -228,7 +228,7 @@ for (const level of Object.values(LEVELS)) {
       for (const { moveX, jumpHeld } of planCrossing(sc, p, dir)) tick(moveX, jumpHeld);
       assert(p.onGround && g.lives === 3 && !g.slide && !g.fade, `${label}: ${sc.id} crossing`);
       const link = index === last && level.edges[to];
-      for (let i = 0; i < 3 / STEP && !g.slide && !g.fade; i++) tick(dir);
+      for (let i = 0; i < 5 / STEP && !g.slide && !g.fade; i++) tick(dir);
       if (link === 'wall') {
         assert(!g.slide && !g.fade && p.onGround && g.lives === 3, `${label}: outer wall`);
         assert.equal(p.x, sc.bounds[to] - dir * p.w / 2);
@@ -241,6 +241,14 @@ for (const level of Object.values(LEVELS)) {
     console.log(`PASS ${label}: all ${level.screens.length} screens and their exits`);
   }
 }
+
+assert(goToLevel(g, 'rome', 'stairs-down'));
+enter('stairs-down', 'dungeon', 'west');
+walkOut(-1, 'rome-4');
+landed('rome', 'stairs-down');
+assert(!nearbyDoor(g));
+checkSpawns();
+console.log('PASS held stairs door and westbound return beside the stairs');
 
 goToLevel(g, 'rome', 'gate');
 enter('gate', 'fields', 'west');

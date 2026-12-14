@@ -208,12 +208,12 @@ function drawEnemy(ctx, e, time, img) {
   }
   const sheet = img[sprite.src];
   if (!sheet) return; // a debug teleport can precede decoding
-  const frame = Math.floor(age * sprite.fps) % sprite.count;
+  const frame = sprite.firstFrame + Math.floor(age * sprite.fps) % sprite.count;
   frameXY(sprite, frame);
   const scale = ENEMY_H / sprite.bodyH * grow;
   ctx.save();
   ctx.translate(e.x, e.y);
-  ctx.scale(e.dir, 1);
+  ctx.scale(e.dir * sprite.facing, 1);
   if (flashColor) {
     ctx.shadowColor = flashColor;
     ctx.shadowBlur = 12;

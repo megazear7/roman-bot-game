@@ -34,7 +34,7 @@ function walkToFlag(g, level) {
   g.enemies.length = 0;
   g.spawnTimer = 100;
   for (const controls of planCrossing(screen, start, 1)) tick(g, controls);
-  for (let i = 0; i < 120 && g.checkpoint?.screen !== screen.id; i++) tick(g, { moveX: 1 });
+  for (let i = 0; i < 5 / STEP && g.checkpoint?.screen !== screen.id; i++) tick(g, { moveX: 1 });
   assert.equal(g.checkpoint?.screen, screen.id);
   return { level: level.id, screen: screen.id, ...screen.flag };
 }
@@ -61,7 +61,7 @@ test('reload places both the title and the new run at the last flag', () => {
   const g = createGame();
   startGame(g);
   walkToFlag(g, LEVELS.rome);
-  const checkpoint = walkToFlag(g, LEVELS.fields);
+  const checkpoint = walkToFlag(g, LEVELS.dungeon);
 
   const reloaded = createGame();
   assert.equal(reloaded.state, 'title');

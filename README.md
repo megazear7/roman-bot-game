@@ -40,9 +40,9 @@ animations differ, and using the controls interrupts playback.
 
 ### Collectible hearts
 
-Ruins of Rome, the Italian Countryside and the Port of Ostia each have one
-floating heart to reach with a jump. Touch one with fewer than three lives
-to restore a life. At three lives it looks dimmer and stays available for later.
+Each level has one floating heart to reach with a jump. Touch one with fewer
+than three lives to restore a life. At three lives it looks dimmer and stays
+available for later.
 
 Collected hearts stay gone when you revisit a screen or reload the page. The game
 saves them by level, screen and heart ID in `localStorage` under
@@ -73,7 +73,8 @@ large for a phone, so `scripts/optimize-assets` produces small versions in `docs
 plus `docs/js/asset-manifest.js` for the game.
 
 ```sh
-./scripts/optimize-assets --levels   # level art and manifest only
+./scripts/optimize-assets --levels   # surface level art and manifest only
+./scripts/optimize-assets --dungeon  # dungeon WebP rooms, stairs and skeleton sheet
 ./scripts/optimize-assets --hearts   # collectible heart sprite sheet, sound and manifest
 ./scripts/optimize-assets --idle     # optional player idle sheets and manifest
 ./scripts/optimize-assets --sounds   # copy the sword swipe MP3s and update the manifest
@@ -82,9 +83,10 @@ plus `docs/js/asset-manifest.js` for the game.
 
 Use Python 3.10+ and ffmpeg with libx264 and libmp3lame. The wrapper installs Pillow and
 NumPy in `.venv/`. For a level rebuild, put the ten original JPEGs in
-`source-assets/levels/` as `<output-stem>-raw.jpg`. Keep the existing
-manifest and `bg2` pair in place. Neither command re-encodes existing
-`bg` or `bg2` pairs. Keep the source directory out of Git.
+`source-assets/levels/` as `<output-stem>-raw.jpg` and keep the existing
+manifest and `bg2` pair in place. The dungeon rebuild uses the eight raw PNGs
+in `source-assets/dungeon/` and also runs as part of a full build.
+Keep the source directory out of Git.
 
 | Source | Original | Optimized output |
 | --- | --- | --- |
@@ -182,11 +184,12 @@ black with a loading hint until the destination is ready.
 
 | Level | Screens from west to east | Entries | West edge | East edge |
 | --- | --- | --- | --- | --- |
-| Ruins of Rome (`rome`) | `screen-1`, `screen-2`, `rome-3`, `rome-4`, `rome-5` | `start`, `tiber`, `ostia-road`, `gate` | wall | wall |
+| Ruins of Rome (`rome`) | `screen-1`, `screen-2`, `rome-3`, `rome-4`, `rome-5` | `start`, `tiber`, `ostia-road`, `gate`, `stairs-down` | wall | wall |
 | Italian Countryside (`fields`) | `fields-1`, `fields-2`, `fields-3`, `fields-4`, `fields-5` | `west`, `ostia-path` | `rome.gate` | wall |
 | Port of Ostia (`docks`) | `docks-1`, `docks-2`, `docks-quay`, `docks-cranes`, `docks-3` | `west`, `boat`, `east` | `fields.ostia-path` | `rome.ostia-road` |
+| Dungeons under Rome (`dungeon`) | `dungeon-1` through `dungeon-6` | `west` | `rome.stairs-down` | wall |
 
-Stand on the ground at a gate, sign or boat to see its destination. Hold
+Stand on the ground at a door to see its destination. Hold
 until the gold ring fills clockwise. A quick tap still swings the sword.
 After 180 ms a held press counts toward entry and the bot stands still.
 You can keep your other finger on the joystick. Slimes keep moving, so
@@ -202,9 +205,15 @@ An arrival inside an edge zone must leave it and come back to cross again.
 | --- | --- | --- | --- |
 | `screen-2` | `ostia-road` | Via Ostiensis - to the Port of Ostia | `docks.east`, facing left |
 | `rome-3` | `gate` | Porta - to the Italian countryside | `fields.west` |
+| `rome-4` | `stairs-down` | Dungeons under Rome | `dungeon.west` |
 | `fields-2` | `ostia-path` | Path to the Port of Ostia | `docks.west` |
 | `fields-5` | `alps` | The Alps (coming soon) | inactive |
 | `docks-1` | `boat` | Barge up the Tiber to Rome | `rome.tiber` |
+
+Hold at the stairs on Rome's fourth screen to enter the catacombs. Walking
+left out of the first dungeon room returns you beside the stairs. Rooms
+four through six introduce elite skeletons. The second room has a high
+floating heart, and the sixth has a checkpoint flag at the eastern dead end.
 
 ### Travel rules
 
@@ -341,10 +350,11 @@ for each release).
 ## Tests
 
 The Node checks need no installed packages. The travel test drives the
-engine through all 15 screens in both directions and checks slime spawn
+engine through all 21 screens in both directions and checks enemy spawn
 clearance at arrivals and after heart loss. It covers held doors, the
-Rome–countryside–Ostia loop, every edge link and nested returns with temporary
-map data. It also checks that stars stay collected until a new run begins.
+Rome–countryside–Ostia loop, the dungeon round trip, every edge link and
+nested returns with temporary map data. It also checks that stars stay
+collected until a new run begins.
 The heart test covers pickups, the three-life cap, travel, reload and restart.
 The checkpoint tests cover flag saves, reload, game-over restart and the default start.
 The idle test covers delays, playback, repeat prevention and cancellation.

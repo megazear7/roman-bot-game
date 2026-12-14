@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DEFAULT_ENEMY_TIER, ENEMY_TIERS, ENEMY_H, enemySpawn } from '../docs/js/enemy-tiers.js';
-import { ATTACK, createGame, startGame, update } from '../docs/js/game.js';
+import { ATTACK, createGame, goToLevel, startGame, update } from '../docs/js/game.js';
 import { LEVELS, screenAt } from '../docs/js/screens.js';
 import { STEP } from '../docs/js/world.js';
 
@@ -51,6 +51,26 @@ test('tier stats and defaults keep every surface spawn a slime', () => {
       for (const entry of screenAt(level, index).enemies.lanes) assert.equal(enemySpawn(entry).tier, 'slime');
     }
   }
+});
+
+test('dungeon rooms spawn their configured skeleton tiers with separate sprite rows', t => {
+  t.mock.method(Math, 'random', () => 0.5);
+  const g = createGame();
+  startGame(g);
+  for (const [screen, tier] of [[0, 'skeleton'], [4, 'skeleton-elite']]) {
+    const sc = screenAt(LEVELS.dungeon, screen);
+    assert(goToLevel(g, 'dungeon', { screen, ...sc.respawn.left }));
+    const e = g.enemies.find(enemy => enemy.alive);
+    assert.equal(e?.tier, tier);
+    assert(Math.hypot(e.x - g.player.x, e.y - g.player.y) > 230);
+  }
+  const normal = ENEMY_TIERS.skeleton.sprite;
+  const elite = ENEMY_TIERS['skeleton-elite'].sprite;
+  assert.equal(normal.src, './assets/skeleton.webp');
+  assert.equal(elite.src, normal.src);
+  assert.equal(normal.facing, -1);
+  assert(normal.count > 1 && normal.fps > 0);
+  assert.equal(elite.firstFrame, normal.firstFrame + normal.count);
 });
 
 test('an untyped spawn patrols at slime speed and turns at the lane edge', t => {

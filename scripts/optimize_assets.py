@@ -271,6 +271,58 @@ def background():
     return meta
 
 
+def build_dungeon():
+    raw = os.path.join(SRC, "dungeon")
+    paintings = []
+    size = (960, 540)
+    for i in range(1, 7):
+        with Image.open(os.path.join(raw, f"dungeon-{i}-raw.png")) as source:
+            painting = source.convert("RGB").resize(size, Image.Resampling.LANCZOS)
+        paintings.append(np.array(painting, dtype=np.float32))
+
+    # The paintings already tile. Match both outer columns, then fade the
+    # per-row correction into the existing artwork over a narrow strip.
+    band = 24
+    fade = np.linspace(1, 0, band, dtype=np.float32)
+    fade = (fade ** 2 * (3 - 2 * fade))[None, :, None]
+    for left, right in zip(paintings, paintings[1:]):
+        correction = (right[:, :1] - left[:, -1:]) / 2
+        left[:, -band:] += correction * fade[:, ::-1]
+        right[:, :band] -= correction * fade
+
+    backgrounds = {}
+    for i, painting in enumerate(paintings, 1):
+        name = f"dungeon-{i}"
+        image = Image.fromarray(np.uint8(np.clip(np.rint(painting), 0, 255)))
+        image.save(os.path.join(OUT, f"{name}.webp"), quality=82, method=6)
+        backgrounds[name] = {"image": f"./assets/{name}.webp"}
+
+    with Image.open(os.path.join(raw, "stairs-down-raw.png")) as source:
+        stairs = source.crop(alpha_bbox(source))
+    stairs.thumbnail((288, 288), Image.Resampling.LANCZOS)
+    stairs.save(os.path.join(OUT, "door-stairs-down.webp"), quality=88, alpha_quality=100, method=6)
+    door = {"src": "./assets/door-stairs-down.webp", "w": stairs.width, "h": stairs.height}
+
+    with Image.open(os.path.join(raw, "skeleton-raw.png")) as source:
+        skeleton = source.crop(alpha_bbox(source))
+    skeleton.thumbnail((144, 72), Image.Resampling.LANCZOS)
+    w, h = skeleton.size
+    anchor_x, anchor_y = w // 2 + 5, h + 6
+    cells = []
+    for angle, lift in [(-3, 0), (-2, 2), (1, 3), (3, 0), (2, 2), (-1, 3)]:
+        frame = Image.new("RGBA", (w + 10, h + 10))
+        frame.paste(skeleton, (5, anchor_y - h - lift))
+        cells.append(frame.rotate(angle, Image.Resampling.BICUBIC, center=(anchor_x, anchor_y)))
+    elite = []
+    for frame in cells:
+        tinted = Image.blend(frame, Image.new("RGBA", frame.size, "#802626"), .32)
+        tinted.putalpha(frame.getchannel("A"))
+        elite.append(tinted)
+    sheet = save_sheet(cells + elite, "skeleton.webp", cols=len(cells))
+    sheet.update(fps=8, anchorX=anchor_x, anchorY=anchor_y, bodyH=h, facing=-1)
+    return backgrounds, door, sheet
+
+
 def human(n):
     return f"{n / 1024:,.0f} KB" if n < 1024 * 1024 else f"{n / 1048576:,.2f} MB"
 
@@ -278,7 +330,8 @@ def human(n):
 def main():
     parser = argparse.ArgumentParser()
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--levels", action="store_true", help="only build level art, preserving existing sheets and loops")
+    mode.add_argument("--levels", action="store_true", help="only build surface level art")
+    mode.add_argument("--dungeon", action="store_true", help="only build dungeon rooms, stairs and skeletons")
     mode.add_argument("--hearts", action="store_true", help="only build collectible heart art and sound")
     mode.add_argument("--idle", action="store_true", help="only build player idle animations")
     mode.add_argument("--sounds", action="store_true", help="only copy sword swipe sounds")
@@ -299,7 +352,13 @@ def main():
         manifest["gainLife"] = gain_life_sound()
     if full_build or args.levels:
         from build_levels import build_levels
-        manifest.update(build_levels())
+        for group, assets in build_levels().items():
+            manifest.setdefault(group, {}).update(assets)
+    if full_build or args.dungeon:
+        backgrounds, stairs, skeleton = build_dungeon()
+        manifest["backgrounds"].update(backgrounds)
+        manifest["doors"]["stairs-down"] = stairs
+        manifest["skeleton"] = skeleton
     if full_build or args.sounds:
         swipe_names = sword_swipe_sounds()
         manifest["swordSwipes"] = ["./assets/" + name for name in swipe_names]
@@ -313,6 +372,10 @@ def main():
         return
 
     pairs = []
+    if full_build or args.dungeon:
+        pairs += [(f"dungeon/dungeon-{i}-raw.png", [f"dungeon-{i}.webp"]) for i in range(1, 7)]
+        pairs += [("dungeon/stairs-down-raw.png", ["door-stairs-down.webp"]),
+                  ("dungeon/skeleton-raw.png", ["skeleton.webp"])]
     if full_build:
         pairs.extend([("bg-nohearts.gif", ["bg.mp4", "bg.webp"]), ("char2.gif", ["idle.webp"]),
                       ("char1.gif", ["attack.webp"]), ("star.gif", ["star.webp"]),
