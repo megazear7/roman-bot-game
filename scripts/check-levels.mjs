@@ -108,6 +108,32 @@ for (const src of dungeonArt) {
 }
 console.log('PASS dungeon art, tiers, final flag, stairs return and east wall');
 
+for (const [depth, upperId] of [[2, 'dungeon'], [3, 'dungeon2']]) {
+  const level = LEVELS[`dungeon${depth}`];
+  assert.deepEqual(level.screens, Array.from({ length: 6 }, (_, i) => `dungeon${depth}-${i + 1}`));
+  assert.deepEqual(level.edges, { left: { level: upperId, entry: 'stairs-down' }, right: 'wall' });
+  assert.equal(level.entries.west.screen, 0);
+  const upper = LEVELS[upperId];
+  const exit = upper.entries['stairs-down'];
+  assert.equal(exit.screen, 5);
+  const stairsRoom = screenAt(upper, exit.screen);
+  const [door] = stairsRoom.doors;
+  assert.equal(door.kind, 'stairs-down');
+  assert.deepEqual(door.target, { level: level.id, entry: 'west' });
+  assert.deepEqual(exit, { screen: exit.screen, ...besideDoor(stairsRoom, door, door.x) });
+  for (const [i, id] of level.screens.entries()) {
+    const sc = screenAt(level, i);
+    assert.equal(sc.background.image, `./assets/${id}.webp`);
+    accessSync(new URL(`../docs/assets/${id}.webp`, import.meta.url));
+    assert.equal(!!sc.flag, i === 5, id);
+    assert.equal(sc.hearts.length, i === 5 ? 1 : 0, id);
+    assert(sc.coins.length > 0, id);
+    assert(sc.solids.length > 1 || (depth === 3 && i === 5), `${id}: missing platforms`);
+  }
+}
+assert.equal(screenAt(LEVELS.dungeon3, 5).doors.length, 0, 'the sealed crypt has no onward door');
+console.log('PASS deeper dungeon room art, platforms, stairs, return links, hearts and flags');
+
 const { alps, fields } = LEVELS;
 assert.equal(alps.name, 'Alpine Mountain Caves');
 assert.deepEqual(alps.screens, Array.from({ length: 6 }, (_, i) => `alps-cave-${i + 1}`));
@@ -142,12 +168,25 @@ for (const sc of SCREENS) {
   assert(bounds.left >= 0 && bounds.right <= W && bounds.left < bounds.right, id);
   assert.equal(solids[0].x0, bounds.left, id);
   assert.equal(solids.at(-1).x1, bounds.right, id);
-  for (const s of solids) assert(s.x0 < s.x1 && s.top >= 0 && s.top <= H, `${id}: invalid solid`);
+  for (const s of solids) {
+    assert(s.x0 < s.x1 && s.top >= 0 && s.top <= H, `${id}: invalid solid`);
+    if (s.bottom != null) assert(s.bottom > s.top && s.bottom <= H, `${id}: invalid floating shelf`);
+  }
   for (const entry of sc.enemies.lanes) {
     const { lane, tier } = enemySpawn(entry);
     assert(Number.isInteger(lane) && solids[lane], `${id}: invalid enemy lane ${lane}`);
     assert(typeof tier === 'string' && Object.hasOwn(ENEMY_TIERS, tier), `${id}: invalid enemy tier ${tier}`);
     assert(solids[lane].x1 - solids[lane].x0 >= ENEMY_TIERS[tier].width, `${id}: lane ${lane} too narrow for ${tier}`);
+    if (entry.patrol || sc.enemies.fixedRoster) {
+      const { x0, x1, bottom } = solids[lane];
+      const [left, right] = entry.patrol ?? [x0, x1];
+      assert(bottom == null && left >= x0 && right <= x1 && right - left >= ENEMY_TIERS[tier].width,
+        `${id}: enemy patrol needs solid ground`);
+      for (const door of doors) {
+        assert(right <= door.x - door.w / 2 || left >= door.x + door.w / 2,
+          `${id}: patrol overlaps ${door.id}`);
+      }
+    }
   }
   for (const side of ['left', 'right']) {
     checkStanding(sc, sc.respawn[side], `${id} respawn ${side}`);
@@ -174,7 +213,10 @@ for (const sc of SCREENS) {
   for (const dir of [1, -1]) {
     const path = dir > 0 ? solids : [...solids].reverse();
     const label = `${id} ${dir > 0 ? 'left to right' : 'right to left'}`;
-    for (let i = 1; i < path.length; i++) {
+    // The conservative single-jump limits apply to floor-only routes.
+    // Shelves can overlap or be reached by reversing off a wall face.
+    const floorOnly = solids.every(s => s.bottom == null);
+    for (let i = 1; floorOnly && i < path.length; i++) {
       const from = path[i - 1], to = path[i];
       const rise = from.top - to.top;
       const gap = dir > 0 ? to.x0 - from.x1 : from.x0 - to.x1;
@@ -183,8 +225,10 @@ for (const sc of SCREENS) {
       assert(gap >= 0 && gap <= reach(Math.max(0, rise)) * .8, `${step}: invalid gap ${gap}px`);
     }
     const side = dir > 0 ? 'left' : 'right';
-    planCrossing(sc, edgePoint(sc, side), dir);
-    planCrossing(sc, sc.respawn[side], dir);
-    console.log(`PASS ${label}, continuous from edge and respawn`);
+    const fromEdge = planCrossing(sc, edgePoint(sc, side), dir);
+    const fromRespawn = planCrossing(sc, sc.respawn[side], dir);
+    const wallJump = fromEdge.some(input => input.wallJump) && fromRespawn.some(input => input.wallJump);
+    if (id === 'dungeon2-2' && dir === -1) assert(wallJump, `${label}: expected wall jump recovery`);
+    console.log(`PASS ${label}, continuous from edge and respawn${wallJump ? ' with a wall jump' : ''}`);
   }
 }

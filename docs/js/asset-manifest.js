@@ -122,6 +122,42 @@ export default {
     },
     "alps-cave-6": {
       "image": "./assets/alps-cave-6.webp"
+    },
+    "dungeon2-1": {
+      "image": "./assets/dungeon2-1.webp"
+    },
+    "dungeon2-2": {
+      "image": "./assets/dungeon2-2.webp"
+    },
+    "dungeon2-3": {
+      "image": "./assets/dungeon2-3.webp"
+    },
+    "dungeon2-4": {
+      "image": "./assets/dungeon2-4.webp"
+    },
+    "dungeon2-5": {
+      "image": "./assets/dungeon2-5.webp"
+    },
+    "dungeon2-6": {
+      "image": "./assets/dungeon2-6.webp"
+    },
+    "dungeon3-1": {
+      "image": "./assets/dungeon3-1.webp"
+    },
+    "dungeon3-2": {
+      "image": "./assets/dungeon3-2.webp"
+    },
+    "dungeon3-3": {
+      "image": "./assets/dungeon3-3.webp"
+    },
+    "dungeon3-4": {
+      "image": "./assets/dungeon3-4.webp"
+    },
+    "dungeon3-5": {
+      "image": "./assets/dungeon3-5.webp"
+    },
+    "dungeon3-6": {
+      "image": "./assets/dungeon3-6.webp"
     }
   },
   "doors": {

@@ -225,7 +225,10 @@ for (const level of Object.values(LEVELS)) {
       assert.equal(g.screen, sc, label);
       checkSpawns();
       peaceful();
-      for (const { moveX, jumpHeld } of planCrossing(sc, p, dir)) tick(moveX, jumpHeld);
+      for (const { moveX, jumpHeld, wallJump } of planCrossing(sc, p, dir)) {
+        tick(moveX, jumpHeld);
+        if (wallJump) assert(p.wallJumpUsed, `${sc.id}: expected a wall jump in the game update`);
+      }
       assert(p.onGround && g.lives === 3 && !g.slide && !g.fade, `${label}: ${sc.id} crossing`);
       const link = index === last && level.edges[to];
       for (let i = 0; i < 5 / STEP && !g.slide && !g.fade; i++) tick(dir);
@@ -249,6 +252,15 @@ landed('rome', 'stairs-down');
 assert(!nearbyDoor(g));
 checkSpawns();
 console.log('PASS held stairs door and westbound return beside the stairs');
+
+for (const [upper, lower] of [['dungeon', 'dungeon2'], ['dungeon2', 'dungeon3']]) {
+  assert(goToLevel(g, upper, 'stairs-down'));
+  enter('stairs-down', lower, 'west');
+  walkOut(-1, `${upper}-6`);
+  landed(upper, 'stairs-down');
+  assert(!nearbyDoor(g));
+}
+console.log('PASS both deeper stair holds and westbound returns beside the stairs');
 
 goToLevel(g, 'rome', 'gate');
 enter('gate', 'fields', 'west');

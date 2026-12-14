@@ -77,6 +77,7 @@ plus `docs/js/asset-manifest.js` for the game.
 ```sh
 ./scripts/optimize-assets --levels   # surface level art and manifest only
 ./scripts/optimize-assets --dungeon  # dungeon WebP rooms, stairs and skeleton sheets
+./scripts/optimize-assets --dungeon-depths  # Deep Catacombs and Abyss Crypts WebPs
 ./scripts/optimize-assets --alps     # Alpine cave WebPs, stairs and frost bot sheet
 ./scripts/optimize-assets --hearts   # collectible heart sprite sheet, sound and manifest
 ./scripts/optimize-assets --coins    # draw and optimize the Roman coin sheet
@@ -91,6 +92,10 @@ NumPy in `.venv/`. For a level rebuild, put the ten original JPEGs in
 manifest and `bg2` pair in place. The dungeon rebuild uses six room PNGs,
 `stairs-down-raw.png`, `skeleton-2hp-raw.png`, and `skeleton-3hp-raw.png` from
 `source-assets/dungeon/` and also runs as part of a full build.
+The deeper dungeon rebuild takes `dungeon2-1-raw.png` through
+`dungeon2-6-raw.png` and `dungeon3-1-raw.png` through `dungeon3-6-raw.png`
+from `source-assets/dungeon-depths/`. It produces twelve 960×540 WebPs,
+aligns the outer shelves and blends adjacent edge colours within each depth.
 The Alpine rebuild uses `alps-cave-1-raw.png` through `alps-cave-6-raw.png`,
 `stairs-up-raw.png`, and `frost-bot-raw.png` from `source-assets/alps/`.
 It resizes each cave to 960×540, aligns the shelf between rooms four and five,
@@ -199,7 +204,9 @@ black with a loading hint until the destination is ready.
 | Ruins of Rome (`rome`) | `screen-1`, `screen-2`, `rome-3`, `rome-4`, `rome-5` | `start`, `tiber`, `ostia-road`, `gate`, `stairs-down` | wall | wall |
 | Italian Countryside (`fields`) | `fields-1`, `fields-2`, `fields-3`, `fields-4`, `fields-5` | `west`, `ostia-path`, `stairs-up` | `rome.gate` | wall |
 | Port of Ostia (`docks`) | `docks-1`, `docks-2`, `docks-quay`, `docks-cranes`, `docks-3` | `west`, `boat`, `east` | `fields.ostia-path` | `rome.ostia-road` |
-| Dungeons under Rome (`dungeon`) | `dungeon-1` through `dungeon-6` | `west` | `rome.stairs-down` | wall |
+| Dungeons under Rome (`dungeon`) | `dungeon-1` through `dungeon-6` | `west`, `stairs-down` | `rome.stairs-down` | wall |
+| Deep Catacombs (`dungeon2`) | `dungeon2-1` through `dungeon2-6` | `west`, `stairs-down` | `dungeon.stairs-down` | wall |
+| The Abyss Crypts (`dungeon3`) | `dungeon3-1` through `dungeon3-6` | `west` | `dungeon2.stairs-down` | wall |
 | Alpine Mountain Caves (`alps`) | `alps-cave-1` through `alps-cave-6` | `west` | `fields.stairs-up` | wall |
 
 Stand on the ground at a door to see its destination. Hold
@@ -218,6 +225,8 @@ An arrival inside an edge zone must leave it and come back to cross again.
 | `screen-2` | `ostia-road` | Via Ostiensis - to the Port of Ostia | `docks.east`, facing left |
 | `rome-3` | `gate` | Porta - to the Italian countryside | `fields.west` |
 | `rome-4` | `stairs-down` | Dungeons under Rome | `dungeon.west` |
+| `dungeon-6` | `stairs-down` | Deep Catacombs | `dungeon2.west` |
+| `dungeon2-6` | `stairs-down` | The Abyss Crypts | `dungeon3.west` |
 | `fields-2` | `ostia-path` | Path to the Port of Ostia | `docks.west` |
 | `fields-5` | `stairs-up` | Alpine Mountain Caves | `alps.west` |
 | `docks-1` | `boat` | Barge up the Tiber to Rome | `rome.tiber` |
@@ -225,7 +234,22 @@ An arrival inside an edge zone must leave it and come back to cross again.
 Hold at the stairs on Rome's fourth screen to enter the catacombs. Walking
 left out of the first dungeon room returns you beside the stairs. Rooms
 four through six introduce elite skeletons. The second room has a high
-floating heart, and the sixth has a checkpoint flag at the eastern dead end.
+floating heart. The sixth has a checkpoint flag and stairs to the Deep Catacombs.
+
+Hold at the stairs in the last Catacombs room to descend into The Abyss Crypts.
+Walk west out of the first room of either depth to return beside the stairs
+one level up. Both depths offer coins along the route and a heart and hold-to-save
+checkpoint flag in the final room. The red-lit door is sealed and the last Abyss
+chamber ends at a wall.
+
+Chasms break up the floors in both depths, and the fifth Catacombs room has a
+pit in its lower walkway. A fall costs one heart and returns the bot to safe
+ground on the current room's arrival side with brief invulnerability. Collected
+items, score and the saved checkpoint carry through a fall. Losing the last
+heart ends the run. To climb west out of the second Catacombs room, jump toward
+the floating shelf from the lower floor, reverse when you touch its face, then
+steer back onto the shelf. The Abyss has a stronger vignette, with the platform
+lips and actors drawn above it.
 
 The snowy stairs on the western terrace of `fields-5` replace the old Alps
 sign. Hold at the arch to climb into the caves. Walk west out of the first
@@ -272,13 +296,15 @@ from near its lip to the high ledge (y=243). This splits the climb into
 2. Use 1024×576 coordinates with y increasing downwards. Set
    `bounds: { left: 0, right: W }`. List solid blocks `{ x0, x1, top }`
    from left to right. Tops support feet, vertical faces block movement
-   and spaces between blocks are pits. Optional `stoneBase` draws limestone
+   and spaces between blocks are pits. Optional `bottom` ends the side faces
+   of a floating platform so the space below it stays open. Optional `stoneBase` draws limestone
    from the top to that y coordinate. Match the floor heights at joins and
    leave safe footing 70 px in from both edges.
 3. Give `respawn.left` and `respawn.right` safe feet positions
    `{ x, y, facing }` facing into the screen. Add `coins` as centre positions
    and `enemies: { max, lanes }` with zero-based indices into `solids`. Use a
    numeric lane for a slime or specify a tier with `{ lane: 2, tier: 'skeleton' }`.
+   A lane can limit its patrol to `patrol: [left, right]` within the solid.
    Optionally add `hearts: [{ id, x, y }]` with unique IDs and centre positions
    reachable by a jump from a walkable top. Keep them clear of doors and enemy spawns.
    Give the final screen a `flag: { x, y }` at a safe standing point near the
@@ -349,6 +375,11 @@ use the crested `skeleton-3hp.webp` sheet. Both bob and face their movement dire
 Their sprites and collision boxes use two thirds of their original width and
 height. Frost bots bob at the hero's height and mirror when they turn left.
 
+Each Deep Catacombs room has three enemy slots, one regular skeleton and two
+elites. Each Abyss Crypts room has four slots, one regular and three elites,
+with 20% faster patrol and chase movement. Spawns wait for a clear spot on
+solid ground away from the bot and stairs.
+
 ## PWA (installable, fullscreen)
 
 The slide used to freeze the player's blink on a hidden frame, apply the slide
@@ -370,11 +401,15 @@ for each release).
 ## Tests
 
 The Node checks need no installed packages. The travel test drives the
-engine through all 27 screens in both directions and checks enemy spawn
+engine through all 39 screens in both directions and checks enemy spawn
 clearance at arrivals and after heart loss. It covers held doors, the
-Rome–countryside–Ostia loop, the dungeon and Alpine round trips, every edge link and
+Rome–countryside–Ostia loop, the dungeon and Alpine round trips, both deeper dungeon stairs, every edge link and
 nested returns with temporary map data. It also checks that coins stay
 collected until a new run begins.
+The deeper dungeon tests cover walking into pits, respawning on the arrival bank,
+preserving checkpoints and pickups, game over, and ground and stair clearance
+for both skeleton rosters. The level checker verifies the westbound wall-jump
+route through the second Catacombs room from both the edge and respawn points.
 The heart test covers pickups, the three-life cap, travel, reload and restart.
 The checkpoint tests cover flag holds and cancellation, reload, game-over
 restart and the default start.

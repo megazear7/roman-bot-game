@@ -1,17 +1,17 @@
 import assert from 'node:assert/strict';
 import { H } from '../docs/js/screens.js';
-import { STEP, JUMP_V, PLAYER_W, canStand, moveBody, steer } from '../docs/js/world.js';
+import { STEP, PLAYER_W, canStand, moveBody, steer, touchesWall, tryJump } from '../docs/js/world.js';
 
 function step(sc, p, moveX, jumpHeld = false) {
   steer(p, moveX, STEP);
-  if (jumpHeld) {
-    p.vy = -JUMP_V;
-    p.onGround = false;
-  }
+  const jumped = tryJump(p, sc, moveX, jumpHeld, STEP);
+  const wallJump = jumped && p.wallJumpUsed;
   moveBody(p, STEP, sc);
+  if (p.onGround) p.wallJumpUsed = false;
+  return wallJump;
 }
 
-function jumpTo(sc, from, to, start, dir) {
+function jumpTo(sc, from, to, start, dir, wallDelay) {
   const run = { ...start };
   const approach = [];
   const centre = (to.x0 + to.x1) / 2;
@@ -25,11 +25,17 @@ function jumpTo(sc, from, to, start, dir) {
     for (const brakeAt of [centre - dir * clearance, centre, centre + dir * clearance, nearLanding]) {
       const p = { ...run };
       const jump = [];
+      let wallFrames = 0;
+      let bounced = false;
       for (let i = 0; i < 2 / STEP; i++) {
-        const moveX = (brakeAt - p.x) * dir > 0 ? dir : 0;
+        let moveX = (brakeAt - p.x) * dir > 0 ? dir : 0;
+        if (wallDelay !== undefined && !bounced && !p.onGround && touchesWall(p, sc, dir)) {
+          if (wallFrames++ >= wallDelay) moveX = -dir;
+        }
         const jumpHeld = i === 0;
-        jump.push({ moveX, jumpHeld });
-        step(sc, p, moveX, jumpHeld);
+        const wallJump = step(sc, p, moveX, jumpHeld);
+        bounced ||= wallJump;
+        jump.push({ moveX, jumpHeld, wallJump });
         if (p.y > H) break;
         if (!p.onGround) continue;
         if (p.y !== to.top || p.x < to.x0 || p.x > to.x1 || !canStand(sc, p)) break;
@@ -48,11 +54,17 @@ function jumpTo(sc, from, to, start, dir) {
 // controls through the full game update, including the final edge hold.
 export function planCrossing(sc, start, dir) {
   const path = dir > 0 ? sc.solids : [...sc.solids].reverse();
-  let p = { x: start.x, y: start.y, vx: 0, vy: 0, w: PLAYER_W, onGround: true };
+  let p = { x: start.x, y: start.y, vx: 0, vy: 0, w: PLAYER_W, onGround: true, coyote: 0 };
   const inputs = [];
   for (let i = 1; i < path.length; i++) {
     const from = path[i - 1], to = path[i];
-    const jump = jumpTo(sc, from, to, p, dir);
+    let jump = jumpTo(sc, from, to, p, dir);
+    // When a normal jump cannot reach a shelf, try reversing after touching
+    // its face, then steer back over the top of the shelf.
+    for (const delay of [0, 4, 8, 12]) {
+      if (jump) break;
+      jump = jumpTo(sc, from, to, p, dir, delay);
+    }
     assert(jump, `${sc.id}: no continuous landing from x=${from.x0} to x=${to.x0}`);
     p = jump.p;
     inputs.push(...jump.inputs);
