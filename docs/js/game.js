@@ -36,6 +36,47 @@ export const easeSlide = (q) => q * q * (3 - 2 * q); // smoothstep
 
 const rand = (a, b) => a + Math.random() * (b - a);
 
+// Horizontal friction approaches zero asymptotically.
+export const playerIsStill = p => p.onGround && Math.abs(p.vx) < 0.01 && p.vy === 0;
+
+export function cancelPlayerIdle(g) {
+  const idle = g.playerIdle;
+  idle.delay = null;
+  idle.elapsed = null;
+  idle.frame = -1;
+}
+
+function updatePlayerIdle(g, dt, hasInput) {
+  const p = g.player;
+  if (hasInput || g.doorHold || g.fade || !playerIsStill(p) ||
+      p.stun > 0 || p.attackT < ATTACK.dur || p.attackBuffer > 0) {
+    cancelPlayerIdle(g);
+    return;
+  }
+
+  const idle = g.playerIdle;
+  if (idle.elapsed !== null) {
+    const clip = M.idleAnimations[idle.last];
+    idle.elapsed += dt;
+    if (idle.elapsed >= clip.duration) {
+      cancelPlayerIdle(g);
+      idle.delay = rand(3, 7);
+    } else {
+      // A frame index outside the sheet displays the neutral pose.
+      while (idle.frame < clip.count && idle.elapsed >= clip.frameTimes[idle.frame + 1]) idle.frame++;
+    }
+    return;
+  }
+
+  idle.delay ??= rand(3, 5);
+  idle.delay = Math.max(0, idle.delay - dt);
+  if (idle.delay > 0 || !idle.ready) return;
+  const count = M.idleAnimations.length;
+  const choice = Math.floor(Math.random() * (idle.last < 0 ? count : count - 1));
+  idle.last = idle.last >= 0 && choice >= idle.last ? choice + 1 : choice;
+  idle.elapsed = 0;
+}
+
 function readStorage(key) {
   try { return localStorage.getItem(key); } catch { return null; }
 }
@@ -78,6 +119,7 @@ export function createGame() {
       x: entry.x, y: entry.y, w: PLAYER_W, h: 95, vx: 0, vy: 0, onGround: true, dir: entry.facing === 'left' ? -1 : 1,
       invuln: 0, stun: 0, coyote: 0, attackT: 9, cooldown: 0, attackBuffer: 0, dead: false, deadT: 0,
     },
+    playerIdle: { ready: false, delay: null, elapsed: null, last: -1, frame: -1 },
     enemies: [],
     spawnTimer: -1,
     stars: [],
@@ -115,6 +157,7 @@ export function goToLevel(g, levelId, entryId, { via, door } = {}) {
   const entry = typeof entryId === 'string' ? level?.entries?.[entryId] : entryId;
   const screen = entry && level && screenAt(level, entry.screen);
   if (!screen || !canStand(screen, entry)) return false;
+  cancelPlayerIdle(g);
   g.prepareLevel?.(level, entry.screen);
   if (!via) {
     g.travelStack.length = 0;
@@ -171,6 +214,7 @@ function enterScreen(g, level, entry) {
 }
 
 function placePlayer(g, point, invuln) {
+  cancelPlayerIdle(g);
   const p = g.player;
   p.x = point.x; p.y = point.y; p.vx = 0; p.vy = 0;
   p.dir = point.facing === 'left' ? -1 : 1;
@@ -231,6 +275,7 @@ function floatText(g, x, y, text, color) {
 }
 
 function loseHeart(g) {
+  cancelPlayerIdle(g);
   if (g.doorHold) {
     g.doorHold = null;
     g.doorBlocked = true;
@@ -436,6 +481,8 @@ export function update(g, dt, input) {
     return;
   }
 
+  const hasInput = input.active || input.moveX || input.jumpHeld || input.attack || input.doorHeld;
+
   // --- movement & jumping
   p.invuln = Math.max(0, p.invuln - dt);
   p.stun = Math.max(0, p.stun - dt);
@@ -555,6 +602,7 @@ export function update(g, dt, input) {
   }
   // A slime hit even on the last tick wins over entering the door.
   if (g.doorHold && g.doorProgress === 1) travelDoor(g, g.doorHold.door.id);
+  updatePlayerIdle(g, dt, hasInput);
 }
 
 function updateEffects(g, dt) {

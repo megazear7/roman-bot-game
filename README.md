@@ -24,6 +24,10 @@ but also playable with keyboard/mouse on desktop.
   first): that heart plays a one-shot "heart lost" animation and then disappears. You
   respawn with a moment of invulnerability. Your best score is saved in `localStorage`.
 
+Stand still with the controls released and the bot plays one of four idle
+animations after 3–5 seconds, then waits 3–7 seconds before the next. Consecutive
+animations differ, and using the controls interrupts playback.
+
 ### Collectible hearts
 
 Ruins of Rome, the Italian Countryside and the Port of Ostia each have one
@@ -53,6 +57,7 @@ plus `docs/js/asset-manifest.js` for the game.
 ```sh
 ./scripts/optimize-assets --levels   # level art and manifest only
 ./scripts/optimize-assets --hearts   # collectible heart sprite sheet, sound and manifest
+./scripts/optimize-assets --idle     # optional player idle sheets and manifest
 ./scripts/optimize-assets            # rebuild all asset groups
 ```
 
@@ -67,6 +72,7 @@ manifest and `bg2` pair in place. Neither command re-encodes existing
 | `bg-nohearts.gif` (background, no baked-in hearts) | 5.25 MB | `bg.mp4` 526 KB (960x540 H.264 ambient loop) + `bg.webp` 126 KB (poster / fallback) |
 | `bg2-raw.png` (screen-2 outpainting, built by `scripts/build_bg2.py`) | — | `bg2.mp4` 630 KB (crf 24) + `bg2.webp` 66 KB (see "Screen 2 background") |
 | `char2.gif` (idle loop) | 11.45 MB | `idle.webp` 217 KB (25 frames, 20 fps sprite sheet) |
+| `idle/idle1.gif` through `idle/idle4.gif` (one-shot idles) | 29 MB total | Four transparent WebP sheets (~1 MB total), loaded in the background after startup |
 | `char1.gif` (sword swing) | 6.92 MB | `attack.webp` 115 KB (14 frames sprite sheet) |
 | `star.gif` (collectible star) | 8.77 MB | `star.webp` 129 KB (66 frames, 15 fps, 88 px sprite sheet) |
 | `heart.png` (lives HUD) | 936 KB | `heart.webp` 3 KB (96 px) |
@@ -98,8 +104,8 @@ the median colour from four corner patches, removes spill and trims the alpha
 bounds before resizing.
 
 Notes:
-- Both character animations are cropped and normalised to the same body size and
-  ground-contact point (the GIFs are framed at different scales).
+- The player sprite sheets are cropped and aligned to the same body size and
+  ground-contact point.
 - `heart-lose` is drawn on the canvas from its sprite sheet, so it always plays exactly
   once from frame 0 when a life is lost, aligned with the HUD heart it replaces.
 - The background's ambient motion is spread thinly over the whole image, which animated
@@ -300,6 +306,7 @@ engine through all 15 screens in both directions, checks slime spawn
 clearance at arrivals and covers held doors, the Rome–countryside–Ostia
 loop, every edge link and nested returns with temporary map data.
 The heart test covers pickups, the three-life cap, travel, reload and restart.
+The idle test covers delays, playback, repeat prevention and cancellation.
 
 ```sh
 npm run test:node

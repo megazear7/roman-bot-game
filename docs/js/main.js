@@ -1,6 +1,6 @@
 import M from './asset-manifest.js';
 import { createInput } from './input.js';
-import { createGame, startGame, update, goToLevel, travelDoor, travelEdge, W, H } from './game.js';
+import { cancelPlayerIdle, createGame, startGame, update, goToLevel, travelDoor, travelEdge, W, H } from './game.js';
 import { render } from './render.js';
 import { unlockAudio, resumeAudio } from './audio.js';
 import { STEP } from './world.js';
@@ -109,9 +109,10 @@ portrait.addEventListener('change', resize);
 resize();
 
 // Sprites are static sheets. Retain one loaded image per sheet for the whole run.
-function loadImage(src) {
+function loadImage(src, priority = 'auto') {
   return new Promise((resolve, reject) => {
     const im = new Image();
+    im.fetchPriority = priority;
     im.onload = async () => {
       try { await im.decode(); } catch { /* drawImage can decode a loaded sheet */ }
       if (im.complete && im.naturalWidth && im.naturalHeight) resolve(im);
@@ -186,6 +187,10 @@ async function preload() {
   $('loading').hidden = true;
   $('tap-start').hidden = false;
   game.prepareLevel(game.level, game.screenIndex);
+  Promise.all(M.idleAnimations.map(({ src }) => loadImage(src, 'low'))).then(sheets => {
+    img.idleAnimations = sheets;
+    game.playerIdle.ready = true;
+  }).catch(() => { /* keep using the standing sprite if optional art fails */ });
 }
 
 async function playVideo(v) {
@@ -316,6 +321,7 @@ document.addEventListener('touchmove', (e) => e.preventDefault(), { passive: fal
 let last = performance.now();
 let acc = 0;
 function pauseMedia() {
+  cancelPlayerIdle(game);
   input.reset();
   for (const v of bgs) v.pause?.();
 }

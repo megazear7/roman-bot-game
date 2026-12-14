@@ -1,14 +1,16 @@
 // Virtual joystick + tap-to-attack (multi-touch via Pointer Events) and keyboard.
-import { nearbyDoor, ringY, W } from './game.js';
+import { cancelPlayerIdle, nearbyDoor, ringY, W } from './game.js';
 
 const DEAD_ZONE = 0.18;
 const JUMP_PULL = 0.5; // fraction of max travel upwards that triggers a jump
 const TAP_MS = 180;
+const GAME_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'];
+const CONTROL_KEYS = [...GAME_KEYS, 'KeyA', 'KeyD', 'KeyW', 'KeyE', 'KeyS', 'KeyJ', 'KeyV'];
 
 export function createInput(canvas, game, view) {
   const joy = { cx: 0, cy: 0, r: 55, knobR: 24, max: 44, id: -1, dx: 0, dy: 0 };
   const state = {
-    moveX: 0, jumpHeld: false, attack: false, joy, enabled: false,
+    moveX: 0, jumpHeld: false, attack: false, active: false, joy, enabled: false,
     doorHeld: false, doorLead: 0, showKeys: matchMedia('(pointer: fine)').matches,
   };
   const keys = Object.create(null);
@@ -26,7 +28,7 @@ export function createInput(canvas, game, view) {
     joy.id = -1;
     joy.dx = joy.dy = 0;
     press = null;
-    state.doorHeld = state.attack = state.jumpHeld = false;
+    state.active = state.doorHeld = state.attack = state.jumpHeld = false;
     state.doorLead = state.moveX = 0;
   }
 
@@ -54,6 +56,7 @@ export function createInput(canvas, game, view) {
   canvas.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     if (!state.enabled || game.fade || game.slide) return;
+    cancelPlayerIdle(game);
     const onJoy = Math.hypot(e.clientX - joy.cx, e.clientY - joy.cy) <= joy.r * 1.4;
     if (onJoy && joy.id === -1) {
       joy.id = e.pointerId;
@@ -73,11 +76,11 @@ export function createInput(canvas, game, view) {
   canvas.addEventListener('pointercancel', release);
   canvas.addEventListener('lostpointercapture', release);
 
-  const GAME_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'];
   addEventListener('keydown', (e) => {
     if (GAME_KEYS.includes(e.code)) e.preventDefault();
     if (e.repeat || game.fade) return;
     keys[e.code] = true;
+    if (state.enabled && CONTROL_KEYS.includes(e.code)) cancelPlayerIdle(game);
     if ((e.code === 'KeyJ' || e.code === 'KeyV') && state.enabled) state.attack = true;
   });
   addEventListener('keyup', (e) => { keys[e.code] = false; });
@@ -94,6 +97,7 @@ export function createInput(canvas, game, view) {
     reset,
     poll() {
       if (game.fade) { reset(); return; }
+      state.active = joy.id !== -1 || !!press || CONTROL_KEYS.some(code => keys[code]);
       // A pointer belongs to the door where it went down. It cannot
       // re-engage after a jump, knockback, slide or walk away.
       // Keep the pointer until release so a quick tap still attacks if

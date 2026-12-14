@@ -1,6 +1,6 @@
 import M from './asset-manifest.js';
 import { RUN_SPEED } from './world.js';
-import { W, H, PLAYER_H, MAX_LIVES, floatingHeartY, ATTACK, EDGE_HOLD, nearbyDoor, ringY, easeSlide } from './game.js';
+import { W, H, PLAYER_H, MAX_LIVES, floatingHeartY, ATTACK, EDGE_HOLD, nearbyDoor, ringY, easeSlide, playerIsStill } from './game.js';
 
 const STAR_SIZE = 50; // world px
 const HEART_SIZE = 88; // includes room for the pickup animation around the heart
@@ -259,10 +259,19 @@ function drawPlayer(ctx, g, img) {
   if (p.dead) return;
   if (!g.slide && !g.fade && p.invuln > 0 && Math.floor(p.invuln * 12) % 2 === 1) return;
   const attacking = p.attackT < ATTACK.dur;
-  const m = attacking ? M.attack : M.idle;
-  const f = attacking
-    ? Math.min(m.count - 1, Math.floor(p.attackT * m.fps))
-    : Math.floor(g.time * m.fps) % m.count;
+  const { last, frame } = g.playerIdle;
+  const clip = M.idleAnimations[last];
+  let m = M.idle, sheet = img.idle;
+  let f = playerIsStill(p) && !g.fade && !g.slide ? 0 : Math.floor(g.time * m.fps) % m.count;
+  if (attacking) {
+    m = M.attack;
+    sheet = img.attack;
+    f = Math.min(m.count - 1, Math.floor(p.attackT * m.fps));
+  } else if (clip && frame >= 0 && frame < clip.count && img.idleAnimations?.[last]) {
+    m = clip;
+    sheet = img.idleAnimations[last];
+    f = frame;
+  }
   frameXY(m, f);
   const k = PLAYER_H / m.bodyH;
   ctx.save();
@@ -273,7 +282,7 @@ function drawPlayer(ctx, g, img) {
   ctx.translate(entering ? p.x + (g.fade.door.x - p.x) * q : p.x, p.y - 12 * q);
   ctx.scale(p.dir * size, size);
   ctx.rotate(Math.min(1, Math.abs(p.vx) / RUN_SPEED) * 0.07);
-  ctx.drawImage(attacking ? img.attack : img.idle, fr.x, fr.y, m.w, m.h, -m.anchorX * k, -m.anchorY * k, m.w * k, m.h * k);
+  ctx.drawImage(sheet, fr.x, fr.y, m.w, m.h, -m.anchorX * k, -m.anchorY * k, m.w * k, m.h * k);
   ctx.restore();
   if (attacking) drawSlash(ctx, p);
 }
