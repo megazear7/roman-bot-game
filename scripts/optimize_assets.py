@@ -38,6 +38,7 @@ ATTACK_SRC_RANGE = (11, 69)  # char1 frames 0-10 and 69-79 are the static rest p
 ATTACK_COUNT = 14
 HEART_SIZE = 96  # ~2x the 32-44 CSS px HUD heart
 PAD = 2  # transparent padding around each sprite cell
+SKELETON_BASES = {"skeleton-2hp": 1004, "skeleton-3hp": 1006}
 
 
 def frames(name):
@@ -255,6 +256,34 @@ def background():
     return meta
 
 
+def skeleton_sheet(raw, name, base_y):
+    # Both poses share the bare head's scale. The crest and sword extend beyond the body.
+    bare_body_h = SKELETON_BASES["skeleton-2hp"] - 247
+    body_h = (C2_ANCHOR[1] - BODY_TOP_C2) * CHAR_SCALE
+    scale = body_h / bare_body_h
+    with Image.open(os.path.join(raw, f"{name}-raw.png")) as source:
+        x0, y0, x1, y1 = alpha_bbox(source)
+        box = (x0 - 4, y0 - 4, x1 + 4, y1 + 4)
+        w, h = round((box[2] - box[0]) * scale), round((box[3] - box[1]) * scale)
+        pose = source.resize((w, h), Image.Resampling.LANCZOS, box=box)
+
+    margin = 14  # room for sway around the body base and the upward bob
+    size = (w + 2 * margin, h + 2 * margin)
+    anchor_x = margin + (580 - box[0]) * w / (box[2] - box[0])
+    anchor_y = margin + (base_y - box[1]) * h / (box[3] - box[1])
+    cells = []
+    for angle, lift in [(0, 0), (2, 1), (2, 3), (0, 4), (-2, 3), (-2, 1)]:
+        frame = Image.new("RGBA", size)
+        frame.paste(pose, (margin, margin - lift))
+        frame = frame.rotate(angle, Image.Resampling.BICUBIC, center=(anchor_x, anchor_y))
+        # Store the left-facing pose so the renderer mirrors it for rightward movement.
+        cells.append(frame.transpose(Image.Transpose.FLIP_LEFT_RIGHT))
+    sheet = save_sheet(cells, f"{name}.webp", cols=len(cells))
+    sheet.update(fps=8, anchorX=round(size[0] - anchor_x, 2), anchorY=round(anchor_y, 2),
+                 bodyH=round(body_h, 2), facing=-1)
+    return sheet
+
+
 def build_dungeon():
     raw = os.path.join(SRC, "dungeon")
     paintings = []
@@ -287,24 +316,8 @@ def build_dungeon():
     stairs.save(os.path.join(OUT, "door-stairs-down.webp"), quality=88, alpha_quality=100, method=6)
     door = {"src": "./assets/door-stairs-down.webp", "w": stairs.width, "h": stairs.height}
 
-    with Image.open(os.path.join(raw, "skeleton-raw.png")) as source:
-        skeleton = source.crop(alpha_bbox(source))
-    skeleton.thumbnail((144, 72), Image.Resampling.LANCZOS)
-    w, h = skeleton.size
-    anchor_x, anchor_y = w // 2 + 5, h + 6
-    cells = []
-    for angle, lift in [(-3, 0), (-2, 2), (1, 3), (3, 0), (2, 2), (-1, 3)]:
-        frame = Image.new("RGBA", (w + 10, h + 10))
-        frame.paste(skeleton, (5, anchor_y - h - lift))
-        cells.append(frame.rotate(angle, Image.Resampling.BICUBIC, center=(anchor_x, anchor_y)))
-    elite = []
-    for frame in cells:
-        tinted = Image.blend(frame, Image.new("RGBA", frame.size, "#802626"), .32)
-        tinted.putalpha(frame.getchannel("A"))
-        elite.append(tinted)
-    sheet = save_sheet(cells + elite, "skeleton.webp", cols=len(cells))
-    sheet.update(fps=8, anchorX=anchor_x, anchorY=anchor_y, bodyH=h, facing=-1)
-    return backgrounds, door, sheet
+    skeletons = {name: skeleton_sheet(raw, name, base_y) for name, base_y in SKELETON_BASES.items()}
+    return backgrounds, door, skeletons
 
 
 def human(n):
@@ -342,10 +355,11 @@ def main():
         for group, assets in build_levels().items():
             manifest.setdefault(group, {}).update(assets)
     if full_build or args.dungeon:
-        backgrounds, stairs, skeleton = build_dungeon()
+        backgrounds, stairs, skeletons = build_dungeon()
         manifest["backgrounds"].update(backgrounds)
         manifest["doors"]["stairs-down"] = stairs
-        manifest["skeleton"] = skeleton
+        manifest.pop("skeleton", None)  # discard the old manifest entry on a partial rebuild
+        manifest["skeletons"] = skeletons
     if full_build or args.sounds:
         swipe_names = sword_swipe_sounds()
         manifest["swordSwipes"] = ["./assets/" + name for name in swipe_names]
@@ -366,8 +380,8 @@ def main():
     pairs = []
     if full_build or args.dungeon:
         pairs += [(f"dungeon/dungeon-{i}-raw.png", [f"dungeon-{i}.webp"]) for i in range(1, 7)]
-        pairs += [("dungeon/stairs-down-raw.png", ["door-stairs-down.webp"]),
-                  ("dungeon/skeleton-raw.png", ["skeleton.webp"])]
+        pairs.append(("dungeon/stairs-down-raw.png", ["door-stairs-down.webp"]))
+        pairs += [(f"dungeon/{name}-raw.png", [f"{name}.webp"]) for name in SKELETON_BASES]
     if full_build:
         pairs.extend([("bg-nohearts.gif", ["bg.mp4", "bg.webp"]), ("char2.gif", ["idle.webp"]),
                       ("char1.gif", ["attack.webp"]),

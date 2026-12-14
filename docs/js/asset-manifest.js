@@ -375,21 +375,6 @@ export default {
     "./assets/sounds/sword-swipe-3.mp3",
     "./assets/sounds/sword-swipe-4.mp3"
   ],
-  "skeleton": {
-    "src": "./assets/skeleton.webp",
-    "w": 79,
-    "h": 82,
-    "cellW": 83,
-    "cellH": 86,
-    "pad": 2,
-    "cols": 6,
-    "count": 12,
-    "fps": 8,
-    "anchorX": 39,
-    "anchorY": 78,
-    "bodyH": 72,
-    "facing": -1
-  },
   "coin": {
     "src": "./assets/coin.webp",
     "w": 88,
@@ -400,5 +385,37 @@ export default {
     "cols": 5,
     "count": 19,
     "fps": 12
+  },
+  "skeletons": {
+    "skeleton-2hp": {
+      "src": "./assets/skeleton-2hp.webp",
+      "w": 205,
+      "h": 188,
+      "cellW": 209,
+      "cellH": 192,
+      "pad": 2,
+      "cols": 6,
+      "count": 6,
+      "fps": 8,
+      "anchorX": 125.27,
+      "anchorY": 158.44,
+      "bodyH": 143.92,
+      "facing": -1
+    },
+    "skeleton-3hp": {
+      "src": "./assets/skeleton-3hp.webp",
+      "w": 213,
+      "h": 233,
+      "cellW": 217,
+      "cellH": 237,
+      "pad": 2,
+      "cols": 6,
+      "count": 6,
+      "fps": 8,
+      "anchorX": 124.81,
+      "anchorY": 203.25,
+      "bodyH": 143.92,
+      "facing": -1
+    }
   }
 };

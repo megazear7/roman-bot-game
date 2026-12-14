@@ -76,7 +76,7 @@ plus `docs/js/asset-manifest.js` for the game.
 
 ```sh
 ./scripts/optimize-assets --levels   # surface level art and manifest only
-./scripts/optimize-assets --dungeon  # dungeon WebP rooms, stairs and skeleton sheet
+./scripts/optimize-assets --dungeon  # dungeon WebP rooms, stairs and skeleton sheets
 ./scripts/optimize-assets --hearts   # collectible heart sprite sheet, sound and manifest
 ./scripts/optimize-assets --coins    # draw and optimize the Roman coin sheet
 ./scripts/optimize-assets --idle     # optional player idle sheets and manifest
@@ -87,8 +87,9 @@ plus `docs/js/asset-manifest.js` for the game.
 Use Python 3.10+ and ffmpeg with libx264 and libmp3lame. The wrapper installs Pillow and
 NumPy in `.venv/`. For a level rebuild, put the ten original JPEGs in
 `source-assets/levels/` as `<output-stem>-raw.jpg` and keep the existing
-manifest and `bg2` pair in place. The dungeon rebuild uses the eight raw PNGs
-in `source-assets/dungeon/` and also runs as part of a full build.
+manifest and `bg2` pair in place. The dungeon rebuild uses six room PNGs,
+`stairs-down-raw.png`, `skeleton-2hp-raw.png`, and `skeleton-3hp-raw.png` from
+`source-assets/dungeon/` and also runs as part of a full build.
 Keep the source directory out of Git.
 
 | Source | Original | Optimized output |
@@ -328,9 +329,8 @@ romanBot.travelEdge('left')  // return to rome.gate
 Enemies stay on their spawn ledge. Each sword swing can hit an enemy once.
 Stomps deal one hit and bounce even when the enemy survives. Surviving enemies
 flash for 0.12 seconds. The surface screens use the default `slime` tier.
-Skeletons currently use tinted slime animations. Set a tier's `sprite` in
-`docs/js/enemy-tiers.js` to a sheet with the same relative `src`, frame and anchor
-metadata as the player sprites to give it its own animation.
+Regular skeletons use the bare-headed `skeleton-2hp.webp` sheet. Elite skeletons
+use the crested `skeleton-3hp.webp` sheet. Both bob and face their movement direction.
 
 ## PWA (installable, fullscreen)
 

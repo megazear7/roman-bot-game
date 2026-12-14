@@ -97,7 +97,12 @@ for (const [i, id] of dungeon.screens.entries()) {
   assert(tiers.length > 0 && tiers.every(tier => tier === 'skeleton' || tier === 'skeleton-elite'), id);
   assert.equal(tiers.includes('skeleton-elite'), i >= 3, `${id}: elite placement`);
 }
-for (const src of [M.doors[stairs.kind].src, M.skeleton.src, ...dungeon.screens.map(id => M.backgrounds[id].image)]) {
+const dungeonArt = [
+  M.doors[stairs.kind].src,
+  ...Object.values(M.skeletons).map(({ src }) => src),
+  ...dungeon.screens.map(id => M.backgrounds[id].image),
+];
+for (const src of dungeonArt) {
   assert.match(src, /^\.\/assets\/[^/]+\.webp$/);
   accessSync(new URL(src, new URL('../docs/', import.meta.url)));
 }

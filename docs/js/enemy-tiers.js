@@ -5,7 +5,6 @@ export const ENEMY_W = 46;
 export const ENEMY_H = 34;
 
 const slimeSprite = { kind: 'slime' };
-const skeletonSprite = { ...M.skeleton, kind: 'sheet', count: M.skeleton.cols, firstFrame: 0 };
 
 export const ENEMY_TIERS = {
   slime: {
@@ -15,12 +14,12 @@ export const ENEMY_TIERS = {
     score: 10, hitFlash: { duration: 0.12, color: '#f3e3ff' },
   },
   skeleton: {
-    id: 'skeleton', sprite: skeletonSprite,
+    id: 'skeleton', sprite: { ...M.skeletons['skeleton-2hp'], kind: 'sheet' },
     speed: [75, 95], hp: 2, contactDamage: 1, chaseRange: 160, chaseMultiplier: 1.25,
     score: 20, hitFlash: { duration: 0.12, color: '#f4f5ff' },
   },
   'skeleton-elite': {
-    id: 'skeleton-elite', sprite: { ...skeletonSprite, firstFrame: M.skeleton.cols },
+    id: 'skeleton-elite', sprite: { ...M.skeletons['skeleton-3hp'], kind: 'sheet' },
     speed: [100, 125], hp: 3, contactDamage: 2, chaseRange: 260, chaseMultiplier: 1.5,
     score: 35, hitFlash: { duration: 0.12, color: '#fff0ca' },
   },
