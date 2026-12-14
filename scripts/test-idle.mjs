@@ -9,7 +9,7 @@ function quietGame(ready = true) {
   startGame(game);
   game.enemies.length = 0;
   game.spawnTimer = Infinity;
-  game.stars.length = 0;
+  game.coins.length = 0;
   game.playerIdle.ready = ready;
   return game;
 }

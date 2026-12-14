@@ -15,6 +15,8 @@ from itertools import accumulate
 import numpy as np
 from PIL import Image, ImageSequence
 
+from draw_roman_coin import COIN_FPS, coin_frames
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "source-assets")
 OUT = os.path.join(ROOT, "docs", "assets")
@@ -34,10 +36,9 @@ CHAR_SCALE = 0.28  # output px per char2 px -> body ~144 px tall (2x of ~72 CSS 
 IDLE_FRAMES = list(range(0, 25))  # char2 loops every 25 frames (frames 0-24, 50 ms)
 ATTACK_SRC_RANGE = (11, 69)  # char1 frames 0-10 and 69-79 are the static rest pose
 ATTACK_COUNT = 14
-STAR_FPS = 15
-STAR_SIZE = 88
 HEART_SIZE = 96  # ~2x the 32-44 CSS px HUD heart
 PAD = 2  # transparent padding around each sprite cell
+SKELETON_BASES = {"skeleton-2hp": 1004, "skeleton-3hp": 1006}
 
 
 def frames(name):
@@ -167,22 +168,6 @@ def idle_animations(standing):
     return animations
 
 
-def star_sheet():
-    src = frames("star.gif")
-    box = union([alpha_bbox(f) for f in src])
-    bw, bh = box[2] - box[0], box[3] - box[1]
-    s = STAR_SIZE / max(bw, bh)
-    ow, oh = round(bw * s), round(bh * s)
-    src_ms = src[0].info.get("duration", 50) or 50
-    loop_frames = len(src) - 1  # last frame duplicates the first
-    step = (1000 / STAR_FPS) / src_ms
-    idx = [round(i * step) for i in range(int(loop_frames / step))]
-    cells = [src[i].crop(box).resize((ow, oh), Image.LANCZOS) for i in idx]
-    meta = save_sheet(cells, "star.webp", cols=10, quality=80)
-    meta["fps"] = round(1000 / (step * src_ms), 2)
-    return meta
-
-
 def hearts():
     im = Image.open(os.path.join(SRC, "heart.png")).convert("RGBA")
     im = im.crop(alpha_bbox(im, 8))
@@ -271,6 +256,70 @@ def background():
     return meta
 
 
+def skeleton_sheet(raw, name, base_y):
+    # Both poses share the bare head's scale. The crest and sword extend beyond the body.
+    bare_body_h = SKELETON_BASES["skeleton-2hp"] - 247
+    body_h = (C2_ANCHOR[1] - BODY_TOP_C2) * CHAR_SCALE
+    scale = body_h / bare_body_h
+    with Image.open(os.path.join(raw, f"{name}-raw.png")) as source:
+        x0, y0, x1, y1 = alpha_bbox(source)
+        box = (x0 - 4, y0 - 4, x1 + 4, y1 + 4)
+        w, h = round((box[2] - box[0]) * scale), round((box[3] - box[1]) * scale)
+        pose = source.resize((w, h), Image.Resampling.LANCZOS, box=box)
+
+    margin = 14  # room for sway around the body base and the upward bob
+    size = (w + 2 * margin, h + 2 * margin)
+    anchor_x = margin + (580 - box[0]) * w / (box[2] - box[0])
+    anchor_y = margin + (base_y - box[1]) * h / (box[3] - box[1])
+    cells = []
+    for angle, lift in [(0, 0), (2, 1), (2, 3), (0, 4), (-2, 3), (-2, 1)]:
+        frame = Image.new("RGBA", size)
+        frame.paste(pose, (margin, margin - lift))
+        frame = frame.rotate(angle, Image.Resampling.BICUBIC, center=(anchor_x, anchor_y))
+        # Store the left-facing pose so the renderer mirrors it for rightward movement.
+        cells.append(frame.transpose(Image.Transpose.FLIP_LEFT_RIGHT))
+    sheet = save_sheet(cells, f"{name}.webp", cols=len(cells))
+    sheet.update(fps=8, anchorX=round(size[0] - anchor_x, 2), anchorY=round(anchor_y, 2),
+                 bodyH=round(body_h, 2), facing=-1)
+    return sheet
+
+
+def build_dungeon():
+    raw = os.path.join(SRC, "dungeon")
+    paintings = []
+    size = (960, 540)
+    for i in range(1, 7):
+        with Image.open(os.path.join(raw, f"dungeon-{i}-raw.png")) as source:
+            painting = source.convert("RGB").resize(size, Image.Resampling.LANCZOS)
+        paintings.append(np.array(painting, dtype=np.float32))
+
+    # The paintings already tile. Match both outer columns, then fade the
+    # per-row correction into the existing artwork over a narrow strip.
+    band = 24
+    fade = np.linspace(1, 0, band, dtype=np.float32)
+    fade = (fade ** 2 * (3 - 2 * fade))[None, :, None]
+    for left, right in zip(paintings, paintings[1:]):
+        correction = (right[:, :1] - left[:, -1:]) / 2
+        left[:, -band:] += correction * fade[:, ::-1]
+        right[:, :band] -= correction * fade
+
+    backgrounds = {}
+    for i, painting in enumerate(paintings, 1):
+        name = f"dungeon-{i}"
+        image = Image.fromarray(np.uint8(np.clip(np.rint(painting), 0, 255)))
+        image.save(os.path.join(OUT, f"{name}.webp"), quality=82, method=6)
+        backgrounds[name] = {"image": f"./assets/{name}.webp"}
+
+    with Image.open(os.path.join(raw, "stairs-down-raw.png")) as source:
+        stairs = source.crop(alpha_bbox(source))
+    stairs.thumbnail((288, 288), Image.Resampling.LANCZOS)
+    stairs.save(os.path.join(OUT, "door-stairs-down.webp"), quality=88, alpha_quality=100, method=6)
+    door = {"src": "./assets/door-stairs-down.webp", "w": stairs.width, "h": stairs.height}
+
+    skeletons = {name: skeleton_sheet(raw, name, base_y) for name, base_y in SKELETON_BASES.items()}
+    return backgrounds, door, skeletons
+
+
 def human(n):
     return f"{n / 1024:,.0f} KB" if n < 1024 * 1024 else f"{n / 1048576:,.2f} MB"
 
@@ -278,8 +327,10 @@ def human(n):
 def main():
     parser = argparse.ArgumentParser()
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--levels", action="store_true", help="only build level art, preserving existing sheets and loops")
+    mode.add_argument("--levels", action="store_true", help="only build surface level art")
+    mode.add_argument("--dungeon", action="store_true", help="only build dungeon rooms, stairs and skeletons")
     mode.add_argument("--hearts", action="store_true", help="only build collectible heart art and sound")
+    mode.add_argument("--coins", action="store_true", help="only draw and optimize the Roman coin sheet")
     mode.add_argument("--idle", action="store_true", help="only build player idle animations")
     mode.add_argument("--sounds", action="store_true", help="only copy sword swipe sounds")
     args = parser.parse_args()
@@ -291,15 +342,24 @@ def main():
     else:
         manifest = {"background": background()}
         manifest["idle"], manifest["attack"] = character_sheets()
-        manifest["star"] = star_sheet()
         manifest["heart"] = hearts()
         manifest["heartLose"] = heart_lose()
+    if full_build or args.coins:
+        manifest["coin"] = save_sheet(coin_frames(), "coin.webp", cols=5, quality=82)
+        manifest["coin"]["fps"] = COIN_FPS
     if full_build or args.hearts:
         manifest["floatingHeart"] = collectible_heart()
         manifest["gainLife"] = gain_life_sound()
     if full_build or args.levels:
         from build_levels import build_levels
-        manifest.update(build_levels())
+        for group, assets in build_levels().items():
+            manifest.setdefault(group, {}).update(assets)
+    if full_build or args.dungeon:
+        backgrounds, stairs, skeletons = build_dungeon()
+        manifest["backgrounds"].update(backgrounds)
+        manifest["doors"]["stairs-down"] = stairs
+        manifest.pop("skeleton", None)  # discard the old manifest entry on a partial rebuild
+        manifest["skeletons"] = skeletons
     if full_build or args.sounds:
         swipe_names = sword_swipe_sounds()
         manifest["swordSwipes"] = ["./assets/" + name for name in swipe_names]
@@ -312,10 +372,19 @@ def main():
     if args.levels:
         return
 
+    if full_build or args.coins:
+        print(f"Generated coin.webp ({human(os.path.getsize(os.path.join(OUT, 'coin.webp')))})")
+    if args.coins:
+        return
+
     pairs = []
+    if full_build or args.dungeon:
+        pairs += [(f"dungeon/dungeon-{i}-raw.png", [f"dungeon-{i}.webp"]) for i in range(1, 7)]
+        pairs.append(("dungeon/stairs-down-raw.png", ["door-stairs-down.webp"]))
+        pairs += [(f"dungeon/{name}-raw.png", [f"{name}.webp"]) for name in SKELETON_BASES]
     if full_build:
         pairs.extend([("bg-nohearts.gif", ["bg.mp4", "bg.webp"]), ("char2.gif", ["idle.webp"]),
-                      ("char1.gif", ["attack.webp"]), ("star.gif", ["star.webp"]),
+                      ("char1.gif", ["attack.webp"]),
                       ("heart.png", ["heart.webp"]), ("heart-lose.gif", ["heart-lose.webp"])])
     if full_build or args.hearts:
         pairs.extend([("hearts/floating-heart.gif", ["floating-heart.webp"]),

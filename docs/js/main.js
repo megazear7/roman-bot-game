@@ -5,6 +5,7 @@ import { render } from './render.js';
 import { unlockAudio, resumeAudio } from './audio.js';
 import { STEP } from './world.js';
 import { LEVELS, SCREENS, screenAt } from './screens.js';
+import { ENEMY_TIERS, enemySpawn } from './enemy-tiers.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
@@ -123,17 +124,17 @@ function loadImage(src, priority = 'auto') {
   });
 }
 
-// Doors share their sprites across levels.
-const doorImages = new Map();
-function loadDoor({ kind }) {
-  if (!doorImages.has(kind)) {
-    const job = loadImage(M.doors[kind].src).then(im => { img[kind] = im; }).catch(err => {
-      doorImages.delete(kind);
+// Doors and enemies share their sprites across levels.
+const screenSprites = new Map();
+function loadScreenSprite(key, src) {
+  if (!screenSprites.has(key)) {
+    const job = loadImage(src).then(im => { img[key] = im; }).catch(err => {
+      screenSprites.delete(key);
       throw err;
     });
-    doorImages.set(kind, job);
+    screenSprites.set(key, job);
   }
-  return doorImages.get(kind);
+  return screenSprites.get(key);
 }
 
 // Decode the full-size still or video poster before revealing a new
@@ -149,9 +150,12 @@ function loadBackground(screen) {
   if (video) media.poster = poster;
   media.src = video || image;
   const images = video ? [backdrop] : [backdrop, media];
+  const enemySheets = new Set(screen.enemies.lanes.map(entry => ENEMY_TIERS[enemySpawn(entry).tier].sprite.src));
+  enemySheets.delete(undefined);
   const job = Promise.all([
     ...images.map(el => el.decode()),
-    ...screen.doors.map(loadDoor),
+    ...screen.doors.map(({ kind }) => loadScreenSprite(kind, M.doors[kind].src)),
+    ...[...enemySheets].map(src => loadScreenSprite(src, src)),
   ]).then(() => {
     decoded.add(screen);
   }).catch(err => {
@@ -172,7 +176,7 @@ game.prepareLevel = (level, index) => {
 
 async function preload() {
   const jobs = [
-    ['idle', M.idle.src], ['attack', M.attack.src], ['star', M.star.src],
+    ['idle', M.idle.src], ['attack', M.attack.src], ['coin', M.coin.src],
     ['heart', M.heart.src], ['heartLose', M.heartLose.src], ['floatingHeart', M.floatingHeart.src],
   ];
   let done = 0;
@@ -307,7 +311,7 @@ game.onGameOver = (g) => {
   input.state.enabled = false;
   input.reset();
   $('go-score').textContent = g.score;
-  $('go-stars').textContent = g.starCount;
+  $('go-coins').textContent = g.coinCount;
   $('go-best').textContent = g.best;
   overShownAt = performance.now();
   overEl.hidden = false;

@@ -34,17 +34,6 @@ export default {
     "anchorY": 166.62,
     "bodyH": 143.92
   },
-  "star": {
-    "src": "./assets/star.webp",
-    "w": 88,
-    "h": 84,
-    "cellW": 92,
-    "cellH": 88,
-    "pad": 2,
-    "cols": 10,
-    "count": 66,
-    "fps": 15.0
-  },
   "heart": {
     "src": "./assets/heart.webp",
     "w": 96,
@@ -97,6 +86,24 @@ export default {
     "docks-3": {
       "image": "./assets/docks-3.webp",
       "overlap": 24
+    },
+    "dungeon-1": {
+      "image": "./assets/dungeon-1.webp"
+    },
+    "dungeon-2": {
+      "image": "./assets/dungeon-2.webp"
+    },
+    "dungeon-3": {
+      "image": "./assets/dungeon-3.webp"
+    },
+    "dungeon-4": {
+      "image": "./assets/dungeon-4.webp"
+    },
+    "dungeon-5": {
+      "image": "./assets/dungeon-5.webp"
+    },
+    "dungeon-6": {
+      "image": "./assets/dungeon-6.webp"
     }
   },
   "doors": {
@@ -114,6 +121,11 @@ export default {
       "src": "./assets/door-boat.webp",
       "w": 546,
       "h": 375
+    },
+    "stairs-down": {
+      "src": "./assets/door-stairs-down.webp",
+      "w": 288,
+      "h": 221
     }
   },
   "floatingHeart": {
@@ -362,5 +374,48 @@ export default {
     "./assets/sounds/sword-swipe-2.mp3",
     "./assets/sounds/sword-swipe-3.mp3",
     "./assets/sounds/sword-swipe-4.mp3"
-  ]
+  ],
+  "coin": {
+    "src": "./assets/coin.webp",
+    "w": 88,
+    "h": 88,
+    "cellW": 92,
+    "cellH": 92,
+    "pad": 2,
+    "cols": 5,
+    "count": 19,
+    "fps": 12
+  },
+  "skeletons": {
+    "skeleton-2hp": {
+      "src": "./assets/skeleton-2hp.webp",
+      "w": 205,
+      "h": 188,
+      "cellW": 209,
+      "cellH": 192,
+      "pad": 2,
+      "cols": 6,
+      "count": 6,
+      "fps": 8,
+      "anchorX": 125.27,
+      "anchorY": 158.44,
+      "bodyH": 143.92,
+      "facing": -1
+    },
+    "skeleton-3hp": {
+      "src": "./assets/skeleton-3hp.webp",
+      "w": 213,
+      "h": 233,
+      "cellW": 217,
+      "cellH": 237,
+      "pad": 2,
+      "cols": 6,
+      "count": 6,
+      "fps": 8,
+      "anchorX": 124.81,
+      "anchorY": 203.25,
+      "bodyH": 143.92,
+      "facing": -1
+    }
+  }
 };

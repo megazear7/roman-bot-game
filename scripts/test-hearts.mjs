@@ -51,8 +51,7 @@ function jumpAtHeart(g, x, y, moveX = 0) {
   assert(g.player.onGround, 'jump must land safely');
 }
 
-for (const id of ['rome', 'fields', 'docks']) {
-  const level = LEVELS[id];
+for (const [id, level] of Object.entries(LEVELS)) {
   const count = level.screens.reduce((total, _, index) => total + (screenAt(level, index).hearts?.length ?? 0), 0);
   assert.equal(count, 1, id);
 }
@@ -118,5 +117,16 @@ const fresh = createGame();
 startGame(fresh);
 assert(goToLevel(fresh, 'docks', 'east'));
 assert.equal(fresh.hearts[0].id, 'east-walkway');
+
+assert(goToLevel(fresh, 'dungeon', 'west'));
+fall(fresh);
+cross(fresh, travelEdge, 'right', 'dungeon-2');
+assert.equal(fresh.lives, 2);
+jumpAtHeart(fresh, 962, 287);
+assert.equal(fresh.lives, 3);
+assert.deepEqual(JSON.parse(saved.get(KEY)).map(JSON.parse), [['dungeon', 'dungeon-2', 'catacomb-ledge']]);
+cross(fresh, travelEdge, 'left', 'dungeon-1');
+cross(fresh, travelEdge, 'right', 'dungeon-2');
+assert.deepEqual(fresh.hearts, []);
 
 console.log('PASS collectible heart placement, life gains and cap, revisits, reload and game-over restart');

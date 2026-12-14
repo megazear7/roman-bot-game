@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { createGame, startGame, update, goToLevel, travelEdge, travelDoor, nearbyDoor } from '../docs/js/game.js';
 import { createInput } from '../docs/js/input.js';
-import { LEVELS, SCREENS, screenAt } from '../docs/js/screens.js';
+import { LEVELS, SCREENS, screenAt, START } from '../docs/js/screens.js';
 import { STEP, edgePoint } from '../docs/js/world.js';
 import { planCrossing } from './screen-crossing.mjs';
 
@@ -30,7 +30,7 @@ function position(x, y, dir) {
   assert.deepEqual([p.x, p.y, p.dir], [x, y, dir]);
 }
 function totals() {
-  return [g.lives, g.score, g.starCount, g.best];
+  return [g.lives, g.score, g.coinCount, g.best];
 }
 
 startGame(g);
@@ -197,12 +197,12 @@ function walkOut(dir, screen) {
 }
 
 function checkSpawns() {
-  for (const slime of g.enemies.filter(e => e.alive)) {
+  for (const enemy of g.enemies.filter(e => e.alive)) {
     for (const point of [p, g.respawn]) {
-      assert(Math.hypot(slime.x - point.x, slime.y - point.y) > 230, `${g.screen.id}: slime spawned near player or checkpoint`);
+      assert(Math.hypot(enemy.x - point.x, enemy.y - point.y) > 230, `${g.screen.id}: enemy spawned near player or checkpoint`);
     }
     for (const door of g.screen.doors) {
-      assert(Math.abs(slime.x - door.x) >= door.w / 2 + 60, `${g.screen.id}: slime spawned near ${door.id}`);
+      assert(Math.abs(enemy.x - door.x) >= door.w / 2 + 60, `${g.screen.id}: enemy spawned near ${door.id}`);
     }
   }
 }
@@ -228,7 +228,7 @@ for (const level of Object.values(LEVELS)) {
       for (const { moveX, jumpHeld } of planCrossing(sc, p, dir)) tick(moveX, jumpHeld);
       assert(p.onGround && g.lives === 3 && !g.slide && !g.fade, `${label}: ${sc.id} crossing`);
       const link = index === last && level.edges[to];
-      for (let i = 0; i < 3 / STEP && !g.slide && !g.fade; i++) tick(dir);
+      for (let i = 0; i < 5 / STEP && !g.slide && !g.fade; i++) tick(dir);
       if (link === 'wall') {
         assert(!g.slide && !g.fade && p.onGround && g.lives === 3, `${label}: outer wall`);
         assert.equal(p.x, sc.bounds[to] - dir * p.w / 2);
@@ -241,6 +241,14 @@ for (const level of Object.values(LEVELS)) {
     console.log(`PASS ${label}: all ${level.screens.length} screens and their exits`);
   }
 }
+
+assert(goToLevel(g, 'rome', 'stairs-down'));
+enter('stairs-down', 'dungeon', 'west');
+walkOut(-1, 'rome-4');
+landed('rome', 'stairs-down');
+assert(!nearbyDoor(g));
+checkSpawns();
+console.log('PASS held stairs door and westbound return beside the stairs');
 
 goToLevel(g, 'rome', 'gate');
 enter('gate', 'fields', 'west');
@@ -432,65 +440,70 @@ assert(!travelEdge(g, 'left'));
 assert(travelDoor(g, 'test'));
 startGame(g);
 assert(!g.fade && !g.travelStack.length);
-assert.equal(g.screen.id, g.checkpoint.screen);
-position(g.checkpoint.x, g.checkpoint.y, -1);
+assert.equal(g.checkpoint, null);
+const entry = LEVELS[START.level].entries[START.entry];
+assert.equal(g.screen, screenAt(LEVELS[START.level], entry.screen));
+position(entry.x, entry.y, 1);
 console.log('PASS door, static edge, loop, nested returns, restart and invalid targets');
 
-function touchStar(star) {
-  Object.assign(p, { x: star.x, y: star.y + 30, vx: 0, vy: 0 });
+function touchCoin(coin) {
+  Object.assign(p, { x: coin.x, y: coin.y + 30, vx: 0, vy: 0 });
   tick();
 }
 
-function checkCollectedStar(index) {
+function checkCollectedCoin(index) {
   const before = totals();
-  const star = g.stars[index];
-  assert.equal(star.alive, false);
+  const coin = g.coins[index];
+  assert.equal(coin.alive, false);
   peaceful();
-  touchStar(star);
+  touchCoin(coin);
   assert.deepEqual(totals(), before);
 }
 
-const firstStar = SCREENS[0].stars[0];
+const firstCoin = SCREENS[0].coins[0];
 assert(goToLevel(g, 'rome', 'start'));
 peaceful();
-touchStar(firstStar);
-assert.deepEqual([g.score, g.starCount], [25, 1]);
+touchCoin(firstCoin);
+assert.deepEqual([g.score, g.coinCount], [25, 1]);
+assert(!g.coinsCleared && g.toast.t > 2.2);
 advance(21);
-assert.deepEqual([g.score, g.starCount], [25, 1]);
-checkCollectedStar(0);
+assert.deepEqual([g.score, g.coinCount], [25, 1]);
+checkCollectedCoin(0);
 Object.assign(p, { x: 523, y: 700 });
 tick();
 assert.equal(g.lives, 2);
-checkCollectedStar(0);
+checkCollectedCoin(0);
 
 cross(travelEdge, 'right', 'screen-2');
 peaceful();
-assert(g.stars[0].alive);
-touchStar(g.stars[0]);
-assert.deepEqual([g.score, g.starCount], [50, 2]);
+assert(g.coins[0].alive);
+touchCoin(g.coins[0]);
+assert.deepEqual([g.score, g.coinCount], [50, 2]);
 cross(travelDoor, 'ostia-road', 'docks-3');
 cross(travelEdge, 'right', 'screen-2');
-checkCollectedStar(0);
+checkCollectedCoin(0);
 cross(travelEdge, 'left', 'screen-1');
-checkCollectedStar(0);
+checkCollectedCoin(0);
 assert(goToLevel(g, 'docks', 'boat'));
 cross(travelDoor, 'boat', 'screen-1');
-checkCollectedStar(0);
+checkCollectedCoin(0);
 
-for (const star of g.stars) {
-  if (star.alive) touchStar(star);
+for (const coin of g.coins) {
+  if (coin.alive) touchCoin(coin);
 }
-assert(g.stars.every(star => !star.alive));
-assert.equal(g.toast.text, 'Stars cleared!');
+assert(g.coins.every(coin => !coin.alive));
+const expectedCoins = SCREENS[0].coins.length + 1; // Includes the pickup on screen 2.
+assert.deepEqual([g.score, g.coinCount], [25 * expectedCoins, expectedCoins]);
+assert.equal(g.toast.text, 'Coins cleared!');
 assert.equal(g.toast.t, 0);
 const cleared = totals();
 advance(21);
-assert(g.stars.every(star => !star.alive));
+assert(g.coins.every(coin => !coin.alive));
 assert.deepEqual(totals(), cleared);
 cross(travelEdge, 'right', 'screen-2');
 cross(travelEdge, 'left', 'screen-1');
-checkCollectedStar(0);
-assert(g.stars.every(star => !star.alive));
+checkCollectedCoin(0);
+assert(g.coins.every(coin => !coin.alive));
 assert(g.toast.t > 2.2);
 
 for (let i = 0; i < 2; i++) {
@@ -499,16 +512,17 @@ for (let i = 0; i < 2; i++) {
 }
 advance(1);
 assert.equal(g.state, 'over');
+assert.deepEqual([g.score, g.coinCount], [25 * expectedCoins, expectedCoins]);
 startGame(g);
-assert.deepEqual([g.score, g.starCount], [0, 0]);
+assert.deepEqual([g.score, g.coinCount], [0, 0]);
 assert(goToLevel(g, 'rome', 'start'));
-assert(g.stars.every(star => star.alive));
+assert(g.coins.every(coin => coin.alive));
 peaceful();
-touchStar(firstStar);
-assert.deepEqual([g.score, g.starCount], [25, 1]);
+touchCoin(firstCoin);
+assert.deepEqual([g.score, g.coinCount], [25, 1]);
 cross(travelEdge, 'right', 'screen-2');
-assert(g.stars[0].alive);
-console.log('PASS stars persist through edge and door travel, heart loss and time, and reset after game over');
+assert(g.coins[0].alive);
+console.log('PASS coins persist through edge and door travel, heart loss and time, and reset after game over');
 
 const random = Math.random;
 try {

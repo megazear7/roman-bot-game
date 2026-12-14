@@ -5,6 +5,7 @@
 // Doors use bottom-centre coordinates, like entries and respawn points.
 // A null door target marks a future route. Outer edges are 'wall', a
 // static { level, entry } link or null to retrace travel history.
+// Enemy lanes use a solid index for slimes, or { lane, tier } for any tier.
 import M from './asset-manifest.js';
 
 export const W = 1024;
@@ -25,7 +26,7 @@ const SCREEN_1 = {
     right: { x: W - 90, y: 245, facing: 'left' },
   },
   doors: [],
-  stars: [
+  coins: [
     { x: 190, y: 376 },
     { x: 380, y: 376 },
     { x: 523, y: 282 }, // over the gap, on the jump arc
@@ -59,7 +60,7 @@ const SCREEN_2 = {
     id: 'ostia-road', kind: 'sign', x: 190, y: 243, w: 60, h: 126,
     label: 'Via Ostiensis - to the Port of Ostia', target: { level: 'docks', entry: 'east' },
   }],
-  stars: [
+  coins: [
     { x: 120, y: 199 }, // over the left ledge
     { x: 312, y: 199 }, // over the left ledge
     { x: 417, y: 260 }, // over the gap, on the jump arc
@@ -73,9 +74,9 @@ const SCREEN_2 = {
 
 // Keep respawns on the outer surfaces even when the two ends are at
 // different elevations.
-function screen(id, solids, stars, enemies, doors = [], hearts = [], background = M.backgrounds[id]) {
+function screen(id, solids, coins, enemies, doors = [], hearts = [], background = M.backgrounds[id]) {
   return {
-    id, background, solids, stars, enemies, doors, hearts,
+    id, background, solids, coins, enemies, doors, hearts,
     bounds: { left: 0, right: W },
     respawn: {
       left: { x: 90, y: solids[0].top, facing: 'right' },
@@ -98,6 +99,11 @@ const ROME_3 = screen('rome-3', [
   label: 'Porta - to the Italian countryside', target: { level: 'fields', entry: 'west' },
 }]);
 
+const STAIRS_DOWN = {
+  id: 'stairs-down', kind: 'stairs-down', x: 883, y: 243, w: 144, h: 111,
+  label: 'Dungeons under Rome', target: { level: 'dungeon', entry: 'west' },
+};
+
 const ROME_4 = screen('rome-4', [
   { x0: 0, x1: 205, top: 444 },
   { x0: 205, x1: 356, top: 381, stoneBase: 444 },
@@ -109,7 +115,7 @@ const ROME_4 = screen('rome-4', [
 ], [
   { x: 148, y: 398 }, { x: 285, y: 331 }, { x: 419, y: 365 },
   { x: 538, y: 286 }, { x: 685, y: 267 }, { x: 812, y: 146 },
-], { max: 3, lanes: [0, 1, 4, 6] }, [], [], {
+], { max: 3, lanes: [0, 1, 4] }, [STAIRS_DOWN], [], {
   image: M.backgrounds['rome-3'].poster, overlap: M.backgrounds['rome-3'].overlap, mirrored: true,
 });
 
@@ -239,10 +245,61 @@ const DOCKS_3 = screen('docks-3', [
 ], { max: 2, lanes: [0, 1] }, [], [{ id: 'east-walkway', x: 965, y: 196 }]);
 DOCKS_3.flag = { x: 972, y: 411 };
 
+// The first three paintings share a run of stone steps. Beyond them the
+// walkway passes in front of the flooded arches on the same floor line.
+const DUNGEON_FLOOR = 448;
+const DUNGEON_LEDGE = 287;
+const DUNGEON_STEP = 344;
+const DUNGEON_LOW_STEP = 393;
+const DUNGEON_1 = screen('dungeon-1', [
+  { x0: 0, x1: 190, top: DUNGEON_LEDGE },
+  { x0: 190, x1: 362, top: DUNGEON_STEP },
+  { x0: 362, x1: 488, top: DUNGEON_LOW_STEP },
+  { x0: 488, x1: W, top: DUNGEON_FLOOR },
+], [
+  { x: 146, y: 242 }, { x: 280, y: 298 }, { x: 431, y: 348 },
+  { x: 637, y: 402 }, { x: 864, y: 335 },
+], { max: 2, lanes: [{ lane: 2, tier: 'skeleton' }, { lane: 3, tier: 'skeleton' }] });
+
+const DUNGEON_2 = screen('dungeon-2', [
+  { x0: 0, x1: 595, top: DUNGEON_FLOOR },
+  { x0: 595, x1: 741, top: DUNGEON_LOW_STEP },
+  { x0: 741, x1: 883, top: DUNGEON_STEP },
+  { x0: 883, x1: W, top: DUNGEON_LEDGE },
+], [
+  { x: 180, y: 401 }, { x: 480, y: 349 }, { x: 659, y: 348 },
+  { x: 801, y: 295 }, { x: 959, y: 241 },
+], { max: 2, lanes: [{ lane: 0, tier: 'skeleton' }, { lane: 1, tier: 'skeleton' }] },
+[], [{ id: 'catacomb-ledge', x: 962, y: 86 }]);
+
+const DUNGEON_3 = screen('dungeon-3', [
+  { x0: 0, x1: 165, top: DUNGEON_LEDGE },
+  { x0: 165, x1: 272, top: 350 },
+  { x0: 272, x1: 344, top: 412 },
+  { x0: 344, x1: W, top: DUNGEON_FLOOR },
+], [
+  { x: 113, y: 238 }, { x: 225, y: 299 }, { x: 306, y: 346 },
+  { x: 522, y: 400 }, { x: 789, y: 326 }, { x: 929, y: 399 },
+], { max: 2, lanes: [{ lane: 1, tier: 'skeleton' }, { lane: 3, tier: 'skeleton' }] });
+
+const DUNGEON_4 = screen('dungeon-4', [{ x0: 0, x1: W, top: DUNGEON_FLOOR }], [
+  { x: 139, y: 401 }, { x: 370, y: 313 }, { x: 612, y: 402 }, { x: 822, y: 348 },
+], { max: 2, lanes: [{ lane: 0, tier: 'skeleton' }, { lane: 0, tier: 'skeleton-elite' }] });
+
+const DUNGEON_5 = screen('dungeon-5', [{ x0: 0, x1: W, top: DUNGEON_FLOOR }], [
+  { x: 172, y: 401 }, { x: 379, y: 351 }, { x: 629, y: 310 }, { x: 886, y: 401 },
+], { max: 2, lanes: [{ lane: 0, tier: 'skeleton-elite' }] });
+
+const DUNGEON_6 = screen('dungeon-6', [{ x0: 0, x1: W, top: DUNGEON_FLOOR }], [
+  { x: 132, y: 401 }, { x: 354, y: 325 }, { x: 578, y: 402 }, { x: 802, y: 337 },
+], { max: 2, lanes: [{ lane: 0, tier: 'skeleton' }, { lane: 0, tier: 'skeleton-elite' }] });
+DUNGEON_6.flag = { x: 962, y: DUNGEON_FLOOR };
+
 export const SCREENS = [
   SCREEN_1, SCREEN_2, ROME_3, ROME_4, ROME_5,
   FIELDS_1, FIELDS_2, FIELDS_3, FIELDS_4, FIELDS_5,
   DOCKS_1, DOCKS_2, DOCKS_QUAY, DOCKS_CRANES, DOCKS_3,
+  DUNGEON_1, DUNGEON_2, DUNGEON_3, DUNGEON_4, DUNGEON_5, DUNGEON_6,
 ];
 
 export const LEVELS = {
@@ -252,6 +309,7 @@ export const LEVELS = {
     entries: {
       start: { screen: 0, ...SCREEN_1.respawn.left },
       gate: { screen: 2, x: 890, y: 444, facing: 'right' },
+      'stairs-down': { screen: 3, x: 777, y: STAIRS_DOWN.y, facing: 'left' },
       'ostia-road': { screen: 1, x: 260, y: 243, facing: 'right' },
       tiber: { screen: 0, x: 285, y: 420, facing: 'right' },
     },
@@ -278,6 +336,12 @@ export const LEVELS = {
       left: { level: 'fields', entry: 'ostia-path' },
       right: { level: 'rome', entry: 'ostia-road' },
     },
+  },
+  dungeon: {
+    id: 'dungeon', name: 'Dungeons under Rome',
+    screens: [DUNGEON_1.id, DUNGEON_2.id, DUNGEON_3.id, DUNGEON_4.id, DUNGEON_5.id, DUNGEON_6.id],
+    entries: { west: { screen: 0, ...DUNGEON_1.respawn.left } },
+    edges: { left: { level: 'rome', entry: 'stairs-down' }, right: 'wall' },
   },
 };
 

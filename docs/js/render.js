@@ -1,8 +1,9 @@
 import M from './asset-manifest.js';
+import { DEFAULT_ENEMY_TIER, ENEMY_TIERS, ENEMY_W, ENEMY_H } from './enemy-tiers.js';
 import { RUN_SPEED } from './world.js';
-import { W, H, PLAYER_H, MAX_LIVES, floatingHeartY, ATTACK, EDGE_HOLD, nearbyDoor, ringY, easeSlide, playerIsStill } from './game.js';
+import { W, H, PLAYER_H, MAX_LIVES, floatingHeartY, ATTACK, EDGE_HOLD, FLAG_HEIGHT, nearbyDoor, nearbyHoldTarget, ringY, easeSlide, playerIsStill } from './game.js';
 
-const STAR_SIZE = 50; // world px
+const COIN_SIZE = 50; // world px
 const HEART_SIZE = 88; // includes room for the pickup animation around the heart
 const TAU = Math.PI * 2;
 
@@ -36,8 +37,9 @@ export function render(ctx, g, img, view, input) {
   // updateSlide already moves the player across the viewport.
   drawPlayer(ctx, g, img);
   drawParticles(ctx, g);
-  const door = nearbyDoor(g);
-  if (door) drawDoorPrompt(ctx, door, g.doorProgress, input.showKeys);
+  const target = nearbyHoldTarget(g);
+  const prompt = target || nearbyDoor(g);
+  if (prompt) drawHoldPrompt(ctx, prompt, !!target, g.doorProgress, input.showKeys);
   ctx.restore();
 
   // ---- screen space (CSS px)
@@ -63,7 +65,7 @@ export function render(ctx, g, img, view, input) {
   }
 }
 
-function drawScreen(ctx, g, img, { screen, stars, hearts, enemies }, offset) {
+function drawScreen(ctx, g, img, { screen, coins, hearts, enemies }, offset) {
   ctx.save();
   ctx.translate(offset, 0);
   for (const solid of screen.solids) {
@@ -78,18 +80,18 @@ function drawScreen(ctx, g, img, { screen, stars, hearts, enemies }, offset) {
     ctx.drawImage(img[kind], x - w / 2, y - h, w, h);
   }
   if (screen.flag) drawFlag(ctx, screen.flag, g.checkpoint?.screen === screen.id);
-  drawStars(ctx, g, img.star, stars);
+  drawCoins(ctx, g, img.coin, coins);
   drawHearts(ctx, g, img.floatingHeart, hearts);
-  for (const e of enemies) if (e.alive) drawSlime(ctx, e, g.time);
+  for (const e of enemies) if (e.alive) drawEnemy(ctx, e, g.time, img);
   ctx.restore();
 }
 
 function drawFlag(ctx, { x, y }, saved) {
-  const top = y - 92;
+  const top = y - FLAG_HEIGHT;
   ctx.fillStyle = '#432717';
-  ctx.fillRect(x - 4, top, 8, 92);
+  ctx.fillRect(x - 4, top, 8, FLAG_HEIGHT);
   ctx.fillStyle = '#eed39a';
-  ctx.fillRect(x - 2, top, 4, 90);
+  ctx.fillRect(x - 2, top, 4, FLAG_HEIGHT - 2);
   ctx.beginPath();
   ctx.moveTo(x, top + 5);
   ctx.lineTo(x - 52, top + 5);
@@ -109,19 +111,19 @@ function drawFlag(ctx, { x, y }, saved) {
   ctx.stroke();
 }
 
-function drawDoorPrompt(ctx, door, progress, showKeys) {
-  const { x, label, target } = door;
-  const cy = ringY(door);
+function drawHoldPrompt(ctx, prompt, holdable, progress, showKeys) {
+  const { x, label = 'Set checkpoint' } = prompt;
+  const cy = ringY(prompt);
   ctx.save();
   ctx.font = 'bold 19px system-ui, sans-serif';
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'center';
   const width = Math.ceil(ctx.measureText(label).width) + 32;
-  // The high road sign in Rome has only one row below the hearts.
-  const beside = target && cy < 145;
+  // Put the label beside high rings to leave room below the HUD.
+  const beside = holdable && cy < 145;
   const start = beside ? (x < W / 2 ? x + 30 : x - width - 30) : x - width / 2;
   const left = Math.max(8, Math.min(W - width - 8, Math.round(start)));
-  const top = cy - (target && !beside ? 68 : 19);
+  const top = cy - (holdable && !beside ? 68 : 19);
   ctx.fillStyle = '#361e10f5';
   ctx.beginPath();
   ctx.roundRect(left, top, width, 38, 10);
@@ -133,7 +135,7 @@ function drawDoorPrompt(ctx, door, progress, showKeys) {
   ctx.lineWidth = 2;
   ctx.stroke();
   outlinedText(ctx, label, left + width / 2, top + 19, '#ffebac');
-  if (target) {
+  if (holdable) {
     ctx.beginPath();
     ctx.arc(x, cy, 21, 0, TAU);
     ctx.fillStyle = '#311b0ff2';
@@ -195,11 +197,36 @@ function drawStone(ctx, { x0, x1, top, stoneBase }) {
   ctx.restore();
 }
 
-function drawSlime(ctx, e, time) {
+function drawEnemy(ctx, e, time, img) {
+  const tier = ENEMY_TIERS[e.tier ?? DEFAULT_ENEMY_TIER];
+  const { sprite } = tier;
   const age = time - e.spawnedAt;
-  const sq = 1 + Math.sin((e.phase + age) * 7) * 0.08;
   const grow = Math.min(1, age / 0.35);
-  const w = 46 / sq * grow, h = 34 * sq * grow;
+  const flashColor = time < e.flashUntil ? tier.hitFlash.color : null;
+  if (sprite.kind === 'slime') {
+    drawSlime(ctx, e, age, grow, flashColor ?? tier.fill, tier.stroke);
+    return;
+  }
+  const sheet = img[sprite.src];
+  if (!sheet) return; // a debug teleport can precede decoding
+  const frame = Math.floor(age * sprite.fps) % sprite.count;
+  frameXY(sprite, frame);
+  const scale = PLAYER_H / sprite.bodyH * grow;
+  ctx.save();
+  ctx.translate(e.x, e.y);
+  ctx.scale(e.dir * sprite.facing, 1);
+  if (flashColor) {
+    ctx.shadowColor = flashColor;
+    ctx.shadowBlur = 12;
+  }
+  ctx.drawImage(sheet, fr.x, fr.y, sprite.w, sprite.h,
+    -sprite.anchorX * scale, -sprite.anchorY * scale, sprite.w * scale, sprite.h * scale);
+  ctx.restore();
+}
+
+function drawSlime(ctx, e, age, grow, fill, stroke) {
+  const sq = 1 + Math.sin((e.phase + age) * 7) * 0.08;
+  const w = ENEMY_W / sq * grow, h = ENEMY_H * sq * grow;
   const x = e.x, y = e.y;
   ctx.fillStyle = 'rgba(0,0,0,0.25)';
   ctx.beginPath();
@@ -209,10 +236,10 @@ function drawSlime(ctx, e, time) {
   ctx.moveTo(x - w / 2, y);
   ctx.bezierCurveTo(x - w / 2, y - h * 1.3, x + w / 2, y - h * 1.3, x + w / 2, y);
   ctx.closePath();
-  ctx.fillStyle = '#7d3bc4';
+  ctx.fillStyle = fill;
   ctx.fill();
   ctx.lineWidth = 2.5;
-  ctx.strokeStyle = '#3d1466';
+  ctx.strokeStyle = stroke;
   ctx.stroke();
   ctx.fillStyle = 'rgba(255,255,255,0.35)';
   ctx.beginPath();
@@ -240,15 +267,15 @@ function drawSlime(ctx, e, time) {
   ctx.stroke();
 }
 
-function drawStars(ctx, g, sheet, stars) {
-  const m = M.star;
-  const dw = STAR_SIZE, dh = STAR_SIZE * m.h / m.w;
-  for (const st of stars) {
-    if (!st.alive) continue;
-    const f = Math.floor(g.time * m.fps + st.phase * m.count) % m.count;
+function drawCoins(ctx, g, sheet, coins) {
+  const m = M.coin;
+  const dw = COIN_SIZE, dh = COIN_SIZE * m.h / m.w;
+  for (const coin of coins) {
+    if (!coin.alive) continue;
+    const f = Math.floor(g.time * m.fps + coin.phase * m.count) % m.count;
     frameXY(m, f);
-    const bob = Math.sin(g.time * 2.6 + st.phase * TAU) * 4;
-    ctx.drawImage(sheet, fr.x, fr.y, m.w, m.h, st.x - dw / 2, st.y - dh / 2 + bob, dw, dh);
+    const bob = Math.sin(g.time * 2.6 + coin.phase * TAU) * 4;
+    ctx.drawImage(sheet, fr.x, fr.y, m.w, m.h, coin.x - dw / 2, coin.y - dh / 2 + bob, dw, dh);
   }
 }
 
@@ -395,16 +422,16 @@ function drawHud(ctx, g, img, view) {
       ctx.drawImage(img.heartLose, fr.x, fr.y, hl.w, hl.h, x - hl.heartX * k, y - hl.heartY * k, hl.w * k, hl.h * k);
     }
   }
-  // Stars collected this run, next to the hearts.
-  const m = M.star;
-  const ss = hs * 0.95;
-  const sxp = x0 + MAX_LIVES * (hs + 5) + 8;
+  // Coins collected this run, next to the hearts.
+  const m = M.coin;
+  const coinSize = hs * 0.95;
+  const coinX = x0 + MAX_LIVES * (hs + 5) + 8;
   frameXY(m, Math.floor(g.time * m.fps) % m.count);
-  ctx.drawImage(img.star, fr.x, fr.y, m.w, m.h, sxp, y0 + hh / 2 - ss / 2, ss, ss * m.h / m.w);
+  ctx.drawImage(img.coin, fr.x, fr.y, m.w, m.h, coinX, y0 + hh / 2 - coinSize / 2, coinSize, coinSize);
   ctx.font = `bold ${Math.round(hs * 0.62)}px system-ui, sans-serif`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  outlinedText(ctx, String(g.starCount), sxp + ss + 5, y0 + hh / 2 + 1, '#ffe27a');
+  outlinedText(ctx, String(g.coinCount), coinX + coinSize + 5, y0 + hh / 2 + 1, '#ffe27a');
 
   // Main score, top-right of the viewport (safe-area corner).
   ctx.textAlign = 'right';
