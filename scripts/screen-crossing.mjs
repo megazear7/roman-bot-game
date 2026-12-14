@@ -19,7 +19,10 @@ function jumpTo(sc, from, to, start, dir) {
   // stick so a narrow landing can be reached without running off its end.
   while (run.onGround && run.y === from.top && run.x >= from.x0 && run.x <= from.x1) {
     const clearance = PLAYER_W / 2;
-    for (const brakeAt of [centre - dir * clearance, centre, centre + dir * clearance]) {
+    const leadingEdge = dir > 0 ? to.x0 : to.x1;
+    // On a long landing, the centre can be beyond even a full-speed jump.
+    const nearLanding = leadingEdge + dir * Math.min((to.x1 - to.x0) / 2, 4 * clearance);
+    for (const brakeAt of [centre - dir * clearance, centre, centre + dir * clearance, nearLanding]) {
       const p = { ...run };
       const jump = [];
       for (let i = 0; i < 2 / STEP; i++) {

@@ -176,6 +176,11 @@ const FIELDS_4 = screen('fields-4', [
   { x: 560, y: 291 }, { x: 690, y: 272 }, { x: 864, y: 221 },
 ], { max: 3, lanes: [1, 3, 4, 5] }, [], [], { ...M.backgrounds['fields-3'], mirrored: true });
 
+const STAIRS_UP = {
+  id: 'stairs-up', kind: 'stairs-up', x: 178, y: 316, w: 144, h: 143.5,
+  label: 'Alpine Mountain Caves', target: { level: 'alps', entry: 'west' },
+};
+
 const FIELDS_5 = screen('fields-5', [
   { x0: 0, x1: 295, top: 316 },
   { x0: 295, x1: 503, top: 346 },
@@ -185,10 +190,7 @@ const FIELDS_5 = screen('fields-5', [
 ], [
   { x: 182, y: 191 }, { x: 327, y: 293 }, { x: 459, y: 279 },
   { x: 566, y: 332 }, { x: 729, y: 301 }, { x: 812, y: 393 },
-], { max: 3, lanes: [0, 1, 2, 3] }, [{
-  id: 'alps', kind: 'sign', x: 941, y: 384, w: 60, h: 126,
-  label: 'The Alps (coming soon)', target: null,
-}], [], M.backgrounds['fields-3']);
+], { max: 3, lanes: [0, 1, 2, 3] }, [STAIRS_UP], [], M.backgrounds['fields-3']);
 FIELDS_5.flag = { x: 896, y: 384 };
 
 const DOCKS_1 = screen('docks-1', [
@@ -295,11 +297,81 @@ const DUNGEON_6 = screen('dungeon-6', [{ x0: 0, x1: W, top: DUNGEON_FLOOR }], [
 ], { max: 2, lanes: [{ lane: 0, tier: 'skeleton' }, { lane: 0, tier: 'skeleton-elite' }] });
 DUNGEON_6.flag = { x: 962, y: DUNGEON_FLOOR };
 
+// The snow-covered stone path and stairs form the foreground route.
+const ALPS_FLOOR = 460;
+const ALPS_UPPER_STAIRS = 322;
+const ALPS_ICE_SHELF = 381;
+
+function frostLanes(...lanes) {
+  return { max: 2, lanes: lanes.map(lane => ({ lane, tier: 'frost-bot' })) };
+}
+
+const ALPS_1 = screen('alps-cave-1', [
+  { x0: 0, x1: 143, top: 343 },
+  { x0: 143, x1: 314, top: 396 },
+  { x0: 314, x1: 391, top: 435 },
+  { x0: 391, x1: W, top: ALPS_FLOOR },
+], [
+  { x: 111, y: 298 }, { x: 224, y: 350 }, { x: 359, y: 390 },
+  { x: 528, y: 414 }, { x: 784, y: 353 },
+], frostLanes(3));
+
+const ALPS_2 = screen('alps-cave-2', [
+  { x0: 0, x1: 562, top: ALPS_FLOOR },
+  { x0: 562, x1: 630, top: 435 },
+  { x0: 630, x1: 758, top: 401 },
+  { x0: 758, x1: 865, top: 365 },
+  { x0: 865, x1: W, top: ALPS_UPPER_STAIRS },
+], [
+  { x: 193, y: 414 }, { x: 416, y: 352 }, { x: 593, y: 389 },
+  { x: 694, y: 355 }, { x: 930, y: 276 },
+], frostLanes(0, 4));
+
+const ALPS_3 = screen('alps-cave-3', [
+  { x0: 0, x1: 124, top: ALPS_UPPER_STAIRS },
+  { x0: 124, x1: 226, top: 370 },
+  { x0: 226, x1: 302, top: 414 },
+  { x0: 302, x1: W, top: ALPS_FLOOR },
+], [
+  { x: 95, y: 276 }, { x: 177, y: 324 }, { x: 266, y: 368 },
+  { x: 496, y: 413 }, { x: 827, y: 346 },
+], frostLanes(1, 3));
+
+const ALPS_4 = screen('alps-cave-4', [
+  { x0: 0, x1: 878, top: ALPS_FLOOR },
+  { x0: 878, x1: 953, top: 410 },
+  { x0: 953, x1: W, top: ALPS_ICE_SHELF },
+], [
+  { x: 160, y: 413 }, { x: 424, y: 349 }, { x: 718, y: 413 },
+  { x: 916, y: 366 }, { x: 973, y: 335 },
+], frostLanes(0));
+ALPS_4.respawn.right.x = 954; // the high shelf is only 71 px wide
+
+const ALPS_5 = screen('alps-cave-5', [
+  { x0: 0, x1: 186, top: ALPS_ICE_SHELF },
+  { x0: 186, x1: 284, top: 416 },
+  { x0: 284, x1: W, top: ALPS_FLOOR },
+], [
+  { x: 104, y: 335 }, { x: 236, y: 370 }, { x: 459, y: 415 },
+  { x: 643, y: 352 }, { x: 887, y: 413 },
+], frostLanes(2), [], [{ id: 'ice-shelf', x: 116, y: 167 }]);
+
+const ALPS_6 = screen('alps-cave-6', [
+  { x0: 0, x1: 804, top: ALPS_FLOOR },
+  { x0: 804, x1: 887, top: 377 },
+  { x0: 887, x1: W, top: 334 },
+], [
+  { x: 146, y: 414 }, { x: 358, y: 348 }, { x: 625, y: 414 },
+  { x: 840, y: 331 }, { x: 932, y: 288 },
+], frostLanes(0, 2));
+ALPS_6.flag = { x: 970, y: 334 };
+
 export const SCREENS = [
   SCREEN_1, SCREEN_2, ROME_3, ROME_4, ROME_5,
   FIELDS_1, FIELDS_2, FIELDS_3, FIELDS_4, FIELDS_5,
   DOCKS_1, DOCKS_2, DOCKS_QUAY, DOCKS_CRANES, DOCKS_3,
   DUNGEON_1, DUNGEON_2, DUNGEON_3, DUNGEON_4, DUNGEON_5, DUNGEON_6,
+  ALPS_1, ALPS_2, ALPS_3, ALPS_4, ALPS_5, ALPS_6,
 ];
 
 export const LEVELS = {
@@ -321,6 +393,7 @@ export const LEVELS = {
     entries: {
       west: { screen: 0, x: 80, y: 333, facing: 'right' },
       'ostia-path': { screen: 1, x: 334, y: 448, facing: 'left' },
+      'stairs-up': { screen: 4, x: 72, y: STAIRS_UP.y, facing: 'left' },
     },
     edges: { left: { level: 'rome', entry: 'gate' }, right: 'wall' },
   },
@@ -342,6 +415,12 @@ export const LEVELS = {
     screens: [DUNGEON_1.id, DUNGEON_2.id, DUNGEON_3.id, DUNGEON_4.id, DUNGEON_5.id, DUNGEON_6.id],
     entries: { west: { screen: 0, ...DUNGEON_1.respawn.left } },
     edges: { left: { level: 'rome', entry: 'stairs-down' }, right: 'wall' },
+  },
+  alps: {
+    id: 'alps', name: 'Alpine Mountain Caves',
+    screens: [ALPS_1.id, ALPS_2.id, ALPS_3.id, ALPS_4.id, ALPS_5.id, ALPS_6.id],
+    entries: { west: { screen: 0, ...ALPS_1.respawn.left } },
+    edges: { left: { level: 'fields', entry: 'stairs-up' }, right: 'wall' },
   },
 };
 

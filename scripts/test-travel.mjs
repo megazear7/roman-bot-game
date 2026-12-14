@@ -118,7 +118,7 @@ cross(travelEdge, 'right', 'fields-2');
 cross(travelEdge, 'right', 'fields-3');
 cross(travelEdge, 'right', 'fields-4');
 cross(travelEdge, 'right', 'fields-5');
-assert(!travelDoor(g, 'alps') && !travelEdge(g, 'right'));
+assert(!travelEdge(g, 'right'));
 cross(travelEdge, 'left', 'fields-4');
 cross(travelEdge, 'left', 'fields-3');
 cross(travelEdge, 'left', 'fields-2');
@@ -136,7 +136,7 @@ cross(travelEdge, 'left', 'docks-2');
 cross(travelEdge, 'left', 'docks-1');
 cross(travelEdge, 'left', 'fields-2');
 position(334, 448, -1);
-console.log('PASS all real door and edge routes, hard walls and inactive sign');
+console.log('PASS surface door and edge routes and hard walls');
 
 function hold(seconds, controls = {}) {
   for (let i = 0; i < Math.round(seconds / STEP); i++) {
@@ -274,10 +274,21 @@ goToLevel(g, 'fields', 'ostia-path');
 walkOut(1, 'fields-3');
 walkOut(1, 'fields-4');
 walkOut(1, 'fields-5');
-standAt('alps');
+enter('stairs-up', 'alps', 'west');
+walkOut(-1, 'fields-5');
+landed('fields', 'stairs-up');
+assert(!nearbyDoor(g));
+checkSpawns();
+console.log('PASS held doors, full surface loop and Alpine round trip');
+
+// Future-route signs still show their label without starting a hold.
+const [stairs] = g.screen.doors;
+const futureDoor = { ...stairs, id: 'future-route', kind: 'sign', target: null };
+g.screen.doors[0] = futureDoor;
+standAt(futureDoor.id);
 hold(1.1);
-assert(!g.doorProgress && !g.fade && !g.travelStack.length);
-console.log('PASS held doors, full loop, westbound docks and countryside, all static links and locked Alps');
+assert(!travelDoor(g, futureDoor.id) && !g.doorProgress && !g.fade);
+g.screen.doors[0] = stairs;
 
 goToLevel(g, 'rome', 'gate');
 standAt('gate');

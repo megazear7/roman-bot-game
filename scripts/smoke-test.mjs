@@ -469,10 +469,10 @@ try {
     const video = document.getElementById('bg0'), poster = document.getElementById('backdrop0');
     return video.poster === poster.src && poster.naturalWidth > 0 && video.style.visibility === 'visible';
   }));
-  check('other levels deferred at launch', !requests.some(url => /assets\/(fields|docks)-/.test(url)));
+  check('other levels deferred at launch', !requests.some(url => /assets\/(fields|docks|alps-cave|frost-bot|door-stairs-up)[-.]/.test(url)));
   check('all active doors have valid destinations', await fixture.evaluate(() =>
-    romanBot.screens.every(sc => sc.doors.every(({ target, id }) => target === null ?
-      id === 'alps' : !!romanBot.levels[target.level]?.entries[target.entry]))));
+    romanBot.screens.every(sc => sc.doors.every(({ target }) =>
+      target === null || !!romanBot.levels[target.level]?.entries[target.entry]))));
 
   const rendered = () => {
     const { game: g, screens } = romanBot;
@@ -555,7 +555,7 @@ try {
       romanBot.teleport(level, entry), [id, key]));
     await arrive(id, key);
   }
-  // Visit the next dock screen and follow the countryside to the inert sign.
+  // Visit the next dock screen and follow the countryside to the Alpine stairs.
   for (const [id, key, steps] of [['docks', 'west', 1], ['fields', 'ostia-path', 3]]) {
     await fixture.evaluate(([id, key]) => romanBot.teleport(id, key), [id, key]);
     for (let i = 0; i < steps; i++) {
@@ -568,13 +568,10 @@ try {
       await fixture.waitForFunction(rendered);
     }
   }
-  await overlapDoor();
-  await fixture.keyboard.down('e');
-  await sleep(1100);
-  await fixture.keyboard.up('e');
-  check('Alps sign stays put', await fixture.evaluate(() =>
-    romanBot.location().screen === 'fields-5' && !romanBot.travelDoor('alps') && !romanBot.game.fade &&
-    !window.drawnLabels.has('E') && !romanBot.game.doorProgress));
+  await holdDoor('stairs-up', 'e');
+  await arrive('alps', 'west');
+  await west('fields-5');
+  await arrive('fields', 'stairs-up');
   await fixture.evaluate(() => romanBot.teleport('rome', 'ostia-road'));
   await holdDoor('ostia-road', 'ArrowDown');
   await arrive('docks', 'east');

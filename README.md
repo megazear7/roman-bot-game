@@ -77,6 +77,7 @@ plus `docs/js/asset-manifest.js` for the game.
 ```sh
 ./scripts/optimize-assets --levels   # surface level art and manifest only
 ./scripts/optimize-assets --dungeon  # dungeon WebP rooms, stairs and skeleton sheets
+./scripts/optimize-assets --alps     # Alpine cave WebPs, stairs and frost bot sheet
 ./scripts/optimize-assets --hearts   # collectible heart sprite sheet, sound and manifest
 ./scripts/optimize-assets --coins    # draw and optimize the Roman coin sheet
 ./scripts/optimize-assets --idle     # optional player idle sheets and manifest
@@ -90,6 +91,11 @@ NumPy in `.venv/`. For a level rebuild, put the ten original JPEGs in
 manifest and `bg2` pair in place. The dungeon rebuild uses six room PNGs,
 `stairs-down-raw.png`, `skeleton-2hp-raw.png`, and `skeleton-3hp-raw.png` from
 `source-assets/dungeon/` and also runs as part of a full build.
+The Alpine rebuild uses `alps-cave-1-raw.png` through `alps-cave-6-raw.png`,
+`stairs-up-raw.png`, and `frost-bot-raw.png` from `source-assets/alps/`.
+It resizes each cave to 960×540, aligns the shelf between rooms four and five,
+and blends the adjoining edge colours using the same method as the dungeon.
+The full build also runs the Alpine rebuild.
 Keep the source directory out of Git.
 
 | Source | Original | Optimized output |
@@ -108,9 +114,9 @@ Keep the source directory out of Git.
 
 ### Level art
 
-Level images live directly in `docs/assets/`. The six added screens reuse
-their levels' existing paintings, sometimes mirrored, with new limestone
-steps, coins and slime lanes. Door sprites use `door-<kind>`.
+Level images live directly in `docs/assets/`. Several surface screens reuse
+their levels' paintings, sometimes mirrored, with different limestone steps,
+coins and slime lanes. Door sprites use `door-<kind>`.
 
 | Output | Format | Size |
 | --- | --- | --- |
@@ -118,6 +124,8 @@ steps, coins and slime lanes. Door sprites use `door-<kind>`.
 | `fields-1.webp` through `fields-3.webp` | 960×540 stills | 112–115 KiB each |
 | `docks-1.webp` through `docks-3.webp` | 960×540 stills | 90–105 KiB each |
 | `door-gate.webp`, `door-sign.webp`, `door-boat.webp` | transparent WebP at twice the display size | 14–56 KiB each |
+| `alps-cave-1.webp` through `alps-cave-6.webp` | 960×540 stills | 119–157 KiB each |
+| `door-stairs-up.webp`, `frost-bot.webp` | cropped transparent WebPs, with six bob frames for the frost bot | 38 and 57 KiB |
 
 `scripts/build_levels.py` matches the edge colours and copies 24 columns
 from the left neighbour before compression. The renderer crops the shared
@@ -189,16 +197,16 @@ black with a loading hint until the destination is ready.
 | Level | Screens from west to east | Entries | West edge | East edge |
 | --- | --- | --- | --- | --- |
 | Ruins of Rome (`rome`) | `screen-1`, `screen-2`, `rome-3`, `rome-4`, `rome-5` | `start`, `tiber`, `ostia-road`, `gate`, `stairs-down` | wall | wall |
-| Italian Countryside (`fields`) | `fields-1`, `fields-2`, `fields-3`, `fields-4`, `fields-5` | `west`, `ostia-path` | `rome.gate` | wall |
+| Italian Countryside (`fields`) | `fields-1`, `fields-2`, `fields-3`, `fields-4`, `fields-5` | `west`, `ostia-path`, `stairs-up` | `rome.gate` | wall |
 | Port of Ostia (`docks`) | `docks-1`, `docks-2`, `docks-quay`, `docks-cranes`, `docks-3` | `west`, `boat`, `east` | `fields.ostia-path` | `rome.ostia-road` |
 | Dungeons under Rome (`dungeon`) | `dungeon-1` through `dungeon-6` | `west` | `rome.stairs-down` | wall |
+| Alpine Mountain Caves (`alps`) | `alps-cave-1` through `alps-cave-6` | `west` | `fields.stairs-up` | wall |
 
 Stand on the ground at a door to see its destination. Hold
 until the gold ring fills clockwise. A quick tap still swings the sword.
 After 180 ms a held press counts toward entry and the bot stands still.
 You can keep your other finger on the joystick. Slimes keep moving, so
 release, move away or jump to cancel. Taking a hit also cancels the hold.
-The Alps sign shows “coming soon” without a ring.
 
 When the ring fills, a chime plays and the bot fades into the door over
 0.3 seconds. The destination name appears during the level fade. Edge links
@@ -211,13 +219,19 @@ An arrival inside an edge zone must leave it and come back to cross again.
 | `rome-3` | `gate` | Porta - to the Italian countryside | `fields.west` |
 | `rome-4` | `stairs-down` | Dungeons under Rome | `dungeon.west` |
 | `fields-2` | `ostia-path` | Path to the Port of Ostia | `docks.west` |
-| `fields-5` | `alps` | The Alps (coming soon) | inactive |
+| `fields-5` | `stairs-up` | Alpine Mountain Caves | `alps.west` |
 | `docks-1` | `boat` | Barge up the Tiber to Rome | `rome.tiber` |
 
 Hold at the stairs on Rome's fourth screen to enter the catacombs. Walking
 left out of the first dungeon room returns you beside the stairs. Rooms
 four through six introduce elite skeletons. The second room has a high
 floating heart, and the sixth has a checkpoint flag at the eastern dead end.
+
+The snowy stairs on the western terrace of `fields-5` replace the old Alps
+sign. Hold at the arch to climb into the caves. Walk west out of the first
+cave to return beside the stairs. Frost bots patrol the snowy stone path.
+Jump from the high shelf in cave five to collect the floating heart. Cave
+six ends at a checkpoint flag and a wall.
 
 ### Travel rules
 
@@ -325,12 +339,15 @@ romanBot.travelEdge('left')  // return to rome.gate
 | `slime` | 38–70 | 1 | 1 | Patrol only | 10 |
 | `skeleton` | 75–95 | 2 | 1 | Chases within 160 px at 1.25× speed | 20 |
 | `skeleton-elite` | 100–125 | 3 | 2 | Chases within 260 px at 1.5× speed | 35 |
+| `frost-bot` | 50–82 | 3 | 1 | Patrol only | 30 |
 
 Enemies stay on their spawn ledge. Each sword swing can hit an enemy once.
 Stomps deal one hit and bounce even when the enemy survives. Surviving enemies
 flash for 0.12 seconds. The surface screens use the default `slime` tier.
 Regular skeletons use the bare-headed `skeleton-2hp.webp` sheet. Elite skeletons
 use the crested `skeleton-3hp.webp` sheet. Both bob and face their movement direction.
+Their sprites and collision boxes use two thirds of their original width and
+height. Frost bots bob at the hero's height and mirror when they turn left.
 
 ## PWA (installable, fullscreen)
 
@@ -353,9 +370,9 @@ for each release).
 ## Tests
 
 The Node checks need no installed packages. The travel test drives the
-engine through all 21 screens in both directions and checks enemy spawn
+engine through all 27 screens in both directions and checks enemy spawn
 clearance at arrivals and after heart loss. It covers held doors, the
-Rome–countryside–Ostia loop, the dungeon round trip, every edge link and
+Rome–countryside–Ostia loop, the dungeon and Alpine round trips, every edge link and
 nested returns with temporary map data. It also checks that coins stay
 collected until a new run begins.
 The heart test covers pickups, the three-life cap, travel, reload and restart.
@@ -363,7 +380,8 @@ The checkpoint tests cover flag holds and cancellation, reload, game-over
 restart and the default start.
 The idle test covers delays, playback, repeat prevention and cancellation.
 The stomp tests cover landing, bouncing, sword hits and side contact.
-The enemy tier tests cover spawn rules, patrols, chasing, multi-hit combat and contact damage.
+The enemy tier tests cover spawn rules, patrols, chasing, multi-hit combat,
+contact damage, sprite facing and skeleton scaling.
 The sword sound tests cover random selection without repeats and playback after audio recovery.
 The wall jump tests cover keyboard and joystick controls, solid faces, and the landing reset.
 
@@ -383,7 +401,7 @@ The smoke test serves `docs/` locally and exercises touch and keyboard input,
 coins, hearts, slides in both directions, game over, restart and PWA behaviour.
 Under `/roman-bot-game/` it forces poster fallback, delays two stills, checks
 every entry for decoded media and painted canvas pixels, and exercises
-door holds, the locked sign and westbound return route. Screenshots go to
+door holds, the Alpine round trip and westbound return routes. Screenshots go to
 `test-results/` (gitignored).
 
 ## Hosting

@@ -211,7 +211,7 @@ function drawEnemy(ctx, e, time, img) {
   if (!sheet) return; // a debug teleport can precede decoding
   const frame = Math.floor(age * sprite.fps) % sprite.count;
   frameXY(sprite, frame);
-  const scale = PLAYER_H / sprite.bodyH * grow;
+  const scale = PLAYER_H / sprite.bodyH * (tier.spriteScale ?? 1) * grow;
   ctx.save();
   ctx.translate(e.x, e.y);
   ctx.scale(e.dir * sprite.facing, 1);

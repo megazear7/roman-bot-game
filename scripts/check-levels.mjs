@@ -108,6 +108,33 @@ for (const src of dungeonArt) {
 }
 console.log('PASS dungeon art, tiers, final flag, stairs return and east wall');
 
+const { alps, fields } = LEVELS;
+assert.equal(alps.name, 'Alpine Mountain Caves');
+assert.deepEqual(alps.screens, Array.from({ length: 6 }, (_, i) => `alps-cave-${i + 1}`));
+assert.equal(alps.entries.west.screen, 0);
+assert.deepEqual(alps.edges, { left: { level: 'fields', entry: 'stairs-up' }, right: 'wall' });
+const alpineReturn = fields.entries['stairs-up'];
+const alpineEntrance = screenAt(fields, alpineReturn.screen);
+assert.equal(alpineEntrance.id, 'fields-5');
+assert.equal(alpineEntrance.doors.length, 1);
+const [stairsUp] = alpineEntrance.doors;
+assert.equal(stairsUp.kind, 'stairs-up');
+assert.deepEqual(stairsUp.target, { level: 'alps', entry: 'west' });
+assert.deepEqual(alpineReturn, { screen: alpineReturn.screen, ...besideDoor(alpineEntrance, stairsUp, stairsUp.x) });
+for (const [i, id] of alps.screens.entries()) {
+  const sc = screenAt(alps, i);
+  assert.equal(sc.background.image, `./assets/${id}.webp`);
+  assert(sc.coins.length > 0 && sc.enemies.lanes.length > 0, id);
+  assert(sc.enemies.lanes.every(entry => enemySpawn(entry).tier === 'frost-bot'), id);
+  assert.equal(sc.doors.length, 0, id);
+  assert.equal(!!sc.flag, i === 5, id);
+}
+for (const src of [M.doors['stairs-up'].src, M.frostBot.src, ...alps.screens.map(id => M.backgrounds[id].image)]) {
+  assert.match(src, /^\.\/assets\/[^/]+\.webp$/);
+  accessSync(new URL(src, new URL('../docs/', import.meta.url)));
+}
+console.log('PASS Alpine art, frost bot lanes, final flag, stairs return and east wall');
+
 const heartIds = new Set();
 for (const sc of SCREENS) {
   const { solids, id, bounds, background, doors } = sc;
@@ -120,6 +147,7 @@ for (const sc of SCREENS) {
     const { lane, tier } = enemySpawn(entry);
     assert(Number.isInteger(lane) && solids[lane], `${id}: invalid enemy lane ${lane}`);
     assert(typeof tier === 'string' && Object.hasOwn(ENEMY_TIERS, tier), `${id}: invalid enemy tier ${tier}`);
+    assert(solids[lane].x1 - solids[lane].x0 >= ENEMY_TIERS[tier].width, `${id}: lane ${lane} too narrow for ${tier}`);
   }
   for (const side of ['left', 'right']) {
     checkStanding(sc, sc.respawn[side], `${id} respawn ${side}`);
