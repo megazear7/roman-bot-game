@@ -1,6 +1,7 @@
 // Plain Node, no browser or npm dependencies.
 import assert from 'node:assert/strict';
 import M from '../docs/js/asset-manifest.js';
+import { HEART_BOB, touchesHeart } from '../docs/js/game.js';
 import { LEVELS, SCREENS, START, W, H, screenAt } from '../docs/js/screens.js';
 import {
   STEP, GRAVITY, JUMP_V, RUN_SPEED, PLAYER_W, steer, moveBody, canStand, edgePoint, besideDoor,
@@ -43,6 +44,27 @@ function canJump(sc, from, to, dir) {
   return false;
 }
 
+function canReachHeart(sc, heart) {
+  for (const solid of sc.solids) {
+    const left = Math.max(solid.x0, sc.bounds.left + PLAYER_W / 2);
+    const right = Math.min(solid.x1, sc.bounds.right - PLAYER_W / 2);
+    for (let x = left; x <= right; x += 4) {
+      if (!canStand(sc, { x, y: solid.top })) continue;
+      for (const move of [-1, 0, 1]) {
+        const p = { x, y: solid.top, vx: 0, vy: -JUMP_V, w: PLAYER_W, onGround: true };
+        // Require overlap at both extremes so the bob never makes the jump fail.
+        do {
+          if (touchesHeart(p, heart.x, heart.y - HEART_BOB) &&
+              touchesHeart(p, heart.x, heart.y + HEART_BOB)) return true;
+          steer(p, move, STEP);
+          moveBody(p, STEP, sc);
+        } while (!p.onGround && p.y <= H);
+      }
+    }
+  }
+  return false;
+}
+
 function checkLink(link, label) {
   assert(LEVELS[link?.level]?.entries[link?.entry], `${label}: invalid target ${JSON.stringify(link)}`);
 }
@@ -76,6 +98,7 @@ for (const [id, level] of Object.entries(LEVELS)) {
   }
 }
 
+const heartIds = new Set();
 for (const sc of SCREENS) {
   const { solids, id, bounds, background, doors } = sc;
   assert(background.video ? background.poster : background.image, `${id}: missing background`);
@@ -95,6 +118,16 @@ for (const sc of SCREENS) {
     assert(d.id && d.kind && d.label && d.w > 0 && d.h > 0 && canStand(sc, d), label);
     checkStanding(sc, besideDoor(sc, d, d.x), label + ' return');
     if (d.target !== null) checkLink(d.target, label);
+  }
+  for (const heart of sc.hearts ?? []) {
+    const { id: heartId, x, y } = heart;
+    const label = `${id} heart ${heartId}`;
+    assert(typeof heartId === 'string' && heartId.trim() && !heartIds.has(heartId), `${label}: missing or duplicate id`);
+    heartIds.add(heartId);
+    assert(Number.isFinite(x) && x >= bounds.left && x <= bounds.right &&
+      Number.isFinite(y) && y >= 0 && y <= H, `${label}: outside screen`);
+    assert(canReachHeart(sc, heart), `${label}: no simulated jump reaches the heart`);
+    console.log(`PASS ${label}, reachable by jumping`);
   }
   for (const dir of [1, -1]) {
     const path = dir > 0 ? solids : [...solids].reverse();

@@ -24,6 +24,17 @@ but also playable with keyboard/mouse on desktop.
   first): that heart plays a one-shot "heart lost" animation and then disappears. You
   respawn with a moment of invulnerability. Your best score is saved in `localStorage`.
 
+### Collectible hearts
+
+Ruins of Rome, the Italian Countryside and the Port of Ostia each have one
+floating heart to reach with a jump. Touch one with fewer than three lives
+to restore a life. At three lives it looks dimmer and stays available for later.
+
+Collected hearts stay gone when you revisit a screen or reload the page. The game
+saves them by level, screen and heart ID in `localStorage` under
+`romanBot.collectedHearts`. After game over, **Tap to restart** clears those
+pickups for the next run.
+
 ## Run locally
 
 ```sh
@@ -41,10 +52,11 @@ plus `docs/js/asset-manifest.js` for the game.
 
 ```sh
 ./scripts/optimize-assets --levels   # level art and manifest only
-./scripts/optimize-assets            # also rebuild the character and HUD sheets
+./scripts/optimize-assets --hearts   # collectible heart sprite sheet, sound and manifest
+./scripts/optimize-assets            # rebuild all asset groups
 ```
 
-Use Python 3.10+ and ffmpeg with libx264. The wrapper installs Pillow and
+Use Python 3.10+ and ffmpeg with libx264 and libmp3lame. The wrapper installs Pillow and
 NumPy in `.venv/`. For a level rebuild, put the ten original JPEGs in
 `source-assets/levels/` as `<output-stem>-raw.jpg`. Keep the existing
 manifest and `bg2` pair in place. Neither command re-encodes existing
@@ -59,6 +71,8 @@ manifest and `bg2` pair in place. Neither command re-encodes existing
 | `star.gif` (collectible star) | 8.77 MB | `star.webp` 129 KB (66 frames, 15 fps, 88 px sprite sheet) |
 | `heart.png` (lives HUD) | 936 KB | `heart.webp` 3 KB (96 px) |
 | `heart-lose.gif` (life lost, plays once) | 675 KB | `heart-lose.webp` 44 KB (28 frames, 25 fps, ~100 px cells, cropped to content) |
+| `hearts/floating-heart.gif` (extra life) | 665 KiB | `floating-heart.webp` 109 KiB (41-frame sheet for the floating heart and the +1 animation) |
+| `hearts/gain-life.wav` (extra life sound) | 129 KiB | `gain-life.mp3` 6 KiB (mono, played through Web Audio) |
 
 ### Level art
 
@@ -185,7 +199,7 @@ level. Both doors and static edge links point to a named entry with
 
 During transitions, player controls and enemy movement pause and the player
 takes no damage. Each arrival refreshes the destination's stars and slimes.
-Hearts, score, star count and best score carry over. Falling costs a heart and
+Lives, collected extra lives, score, star count and best score carry over. Falling costs a heart and
 respawns the player on the side nearest their arrival point. Restarting after
 game over clears travel history and begins a fresh run in Rome.
 
@@ -210,6 +224,8 @@ from near its lip to the high ledge (y=243). This splits the climb into
 3. Give `respawn.left` and `respawn.right` safe feet positions
    `{ x, y, facing }` facing into the screen. Add `stars` as centre positions
    and `enemies: { max, lanes }` with zero-based indices into `solids`.
+   Optionally add `hearts: [{ id, x, y }]` with unique IDs and centre positions
+   reachable by a jump from a walkable top. Keep them clear of doors and slime spawns.
    Set `doors: []` or supply a record like the following. Door coordinates
    mark the bottom centre. Leave standing room beside the door for returns.
    Use a `kind` from the manifest's `doors` table. A `null` target shows the
@@ -278,17 +294,17 @@ for each release).
 
 ## Tests
 
-The two Node checks need no installed packages. The travel test drives the
+The Node checks need no installed packages. The travel test drives the
 engine through taps, holds, interruptions, a fall, a westbound crossing of
 screen 2, the Rome–countryside–Ostia loop, a walk west across all three
 docks screens, every edge link and nested returns with temporary map data.
+The heart test covers pickups, the three-life cap, travel, reload and restart.
 
 ```sh
-node scripts/check-levels.mjs
-node scripts/test-travel.mjs
+npm run test:node
 ```
 
-To run both checks and the Playwright smoke test, use Node 20+ and Python 3.
+To run the Node checks and the Playwright smoke test, use Node 20+ and Python 3.
 
 ```sh
 npm ci

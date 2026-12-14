@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "check:levels": "node scripts/check-levels.mjs",
-    "test": "npm run check:levels && node scripts/test-travel.mjs && node scripts/smoke-test.mjs",
+    "test:node": "npm run check:levels && node scripts/test-travel.mjs && node scripts/test-hearts.mjs",
+    "test": "npm run test:node && node scripts/smoke-test.mjs",
     "verify": "npm test"
   },
   "devDependencies": {

@@ -170,7 +170,7 @@ game.prepareLevel = (level, index) => {
 async function preload() {
   const jobs = [
     ['idle', M.idle.src], ['attack', M.attack.src], ['star', M.star.src],
-    ['heart', M.heart.src], ['heartLose', M.heartLose.src],
+    ['heart', M.heart.src], ['heartLose', M.heartLose.src], ['floatingHeart', M.floatingHeart.src],
   ];
   let done = 0;
   const total = jobs.length + 1;

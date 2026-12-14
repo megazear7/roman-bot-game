@@ -34,6 +34,7 @@ const SCREEN_1 = {
     { x: 930, y: 201 },
     { x: 975, y: 118 }, // high above step 3, jump to reach
   ],
+  hearts: [{ id: 'valley', x: 523, y: 211 }],
   enemies: { max: 4, lanes: [0, 1, 2, 3] },
 };
 
@@ -71,9 +72,9 @@ const SCREEN_2 = {
 
 // New paintings have safe ground at both margins. Keep respawns on
 // those surfaces even when the two ends are at different elevations.
-function screen(id, solids, stars, enemies, doors = []) {
+function screen(id, solids, stars, enemies, doors = [], hearts = []) {
   return {
-    id, background: M.backgrounds[id], solids, stars, enemies, doors,
+    id, background: M.backgrounds[id], solids, stars, enemies, doors, hearts,
     bounds: { left: 0, right: W },
     respawn: {
       left: { x: 90, y: solids[0].top, facing: 'right' },
@@ -115,7 +116,7 @@ const FIELDS_2 = screen('fields-2', [
 ], { max: 2, lanes: [0, 2] }, [{
   id: 'ostia-path', kind: 'sign', x: 410, y: 448, w: 60, h: 126,
   label: 'Path to the Port of Ostia', target: { level: 'docks', entry: 'west' },
-}]);
+}], [{ id: 'terrace', x: 737, y: 169 }]);
 
 const FIELDS_3 = screen('fields-3', [
   { x0: 0, x1: 295, top: 316 },
@@ -159,7 +160,7 @@ const DOCKS_3 = screen('docks-3', [
 ], [
   { x: 148, y: 365 }, { x: 261, y: 289 }, { x: 377, y: 365 },
   { x: 534, y: 271 }, { x: 661, y: 405 }, { x: 815, y: 333 },
-], { max: 2, lanes: [0, 1] });
+], { max: 2, lanes: [0, 1] }, [], [{ id: 'east-walkway', x: 965, y: 196 }]);
 
 export const SCREENS = [
   SCREEN_1, SCREEN_2, ROME_3,

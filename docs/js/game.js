@@ -4,6 +4,10 @@ import { JUMP_V, PLAYER_W, moveBody, steer, edgePoint, besideDoor, canStand } fr
 import { sfx } from './audio.js';
 
 export const PLAYER_H = 105; // on-screen body height (helmet top to bottom) in world px
+export const MAX_LIVES = 3;
+export const HEART_BOB = 5;
+export const floatingHeartY = (heart, time) => heart.y + Math.sin(time * 2.6) * HEART_BOB;
+export const touchesHeart = (p, x, y) => Math.hypot(p.x - x, p.y - PLAYER_H / 2 - y) < 34;
 const COYOTE = 0.08;
 const INVULN = 1.5;
 export const ATTACK = {
@@ -20,6 +24,7 @@ const STAR_RESPAWN = [15, 20];
 const ENEMY_W = 46;
 const ENEMY_H = 34;
 const BEST_KEY = 'romanBot.best';
+const HEARTS_KEY = 'romanBot.collectedHearts';
 const FADE_HALF = 0.4;
 const DOOR_WALK = 0.3;
 const DOOR_HOLD = 1;
@@ -31,6 +36,18 @@ export const easeSlide = (q) => q * q * (3 - 2 * q); // smoothstep
 
 const rand = (a, b) => a + Math.random() * (b - a);
 
+function readStorage(key) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+
+function readCollectedHearts() {
+  try {
+    const saved = JSON.parse(readStorage(HEARTS_KEY));
+    if (Array.isArray(saved)) return new Set(saved.filter(id => typeof id === 'string'));
+  } catch { /* ignore malformed saves */ }
+  return new Set();
+}
+
 export function createGame() {
   const level = LEVELS[START.level];
   const entry = level.entries[START.entry];
@@ -39,9 +56,12 @@ export function createGame() {
     time: 0,
     score: 0,
     starCount: 0,
-    best: Number(localStorage.getItem(BEST_KEY)) || 0,
-    lives: 3,
+    best: Number(readStorage(BEST_KEY)) || 0,
+    lives: MAX_LIVES,
     heartFx: [9, 9, 9], // seconds since each heart slot was lost (drives the one-shot heart-lose animation)
+    heartGainAt: [-Infinity, -Infinity, -Infinity],
+    collectedHearts: readCollectedHearts(),
+    hearts: [],
     toast: { text: '', t: 9 },
     level,
     screenIndex: entry.screen,
@@ -73,11 +93,16 @@ export function createGame() {
 }
 
 export function startGame(g) {
+  if (g.state === 'over') {
+    g.collectedHearts.clear();
+    try { localStorage.removeItem(HEARTS_KEY); } catch { /* storage unavailable */ }
+  }
   g.state = 'playing';
   g.score = 0;
   g.starCount = 0;
-  g.lives = 3;
+  g.lives = MAX_LIVES;
   g.heartFx.fill(9);
+  g.heartGainAt.fill(-Infinity);
   g.toast.t = 9;
   goToLevel(g, START.level, START.entry);
 }
@@ -136,6 +161,11 @@ function enterScreen(g, level, entry) {
   g.spawnTimer = -1;
   g.stars = sc.stars.map((s, i) => ({ x: s.x, y: s.y, alive: true, timer: 0, phase: (i * 0.37) % 1 }));
   g.starsClearTimer = -1;
+  g.hearts = [];
+  for (const heart of sc.hearts ?? []) {
+    const key = JSON.stringify([level.id, sc.id, heart.id]);
+    if (!g.collectedHearts.has(key)) g.hearts.push({ ...heart, key });
+  }
   for (const p of g.particles) p.life = 0;
   for (const t of g.texts) t.life = 0;
 }
@@ -209,6 +239,25 @@ function loseHeart(g) {
   g.heartFx[g.lives] = 0;
   sfx.hurt();
   if (navigator.vibrate) navigator.vibrate(60);
+}
+
+function collectHeart(g) {
+  if (g.lives >= MAX_LIVES) return;
+  for (const heart of g.hearts) {
+    if (heart.collectedAt != null) continue;
+    const y = floatingHeartY(heart, g.time);
+    if (!touchesHeart(g.player, heart.x, y)) continue;
+
+    heart.collectedAt = g.time;
+    heart.pickupY = y;
+    g.collectedHearts.add(heart.key);
+    try { localStorage.setItem(HEARTS_KEY, JSON.stringify([...g.collectedHearts])); } catch { /* storage unavailable */ }
+    g.heartFx[g.lives] = 9;
+    g.heartGainAt[g.lives] = g.time;
+    g.lives++;
+    sfx.gainLife();
+    break;
+  }
 }
 
 function hurtPlayer(g, fromX) {
@@ -323,7 +372,7 @@ function updateEdgeHold(g, dt, input) {
 // Keep the outgoing objects frozen. The strip and player share one eased
 // progress value, with the player's position already in viewport coordinates.
 function startSlide(g, next, dir) {
-  const out = { screen: g.screen, stars: g.stars, enemies: g.enemies };
+  const out = { screen: g.screen, stars: g.stars, hearts: g.hearts, enemies: g.enemies };
   const fromX = g.player.x, fromY = g.player.y;
   const target = edgePoint(screenAt(g.level, next), dir > 0 ? 'left' : 'right');
   enterScreen(g, g.level, { screen: next, ...target });
@@ -464,6 +513,8 @@ export function update(g, dt, input) {
     g.spawnTimer -= dt;
     if (g.spawnTimer < 0) spawnEnemy(g);
   }
+
+  collectHeart(g);
 
   // --- stars
   const bx = p.x, by = p.y - PLAYER_H / 2;

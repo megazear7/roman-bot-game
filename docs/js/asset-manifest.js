@@ -115,5 +115,20 @@ export default {
       "w": 546,
       "h": 375
     }
+  },
+  "floatingHeart": {
+    "src": "./assets/floating-heart.webp",
+    "w": 104,
+    "h": 103,
+    "cellW": 108,
+    "cellH": 107,
+    "pad": 2,
+    "cols": 7,
+    "count": 41,
+    "idleCount": 5,
+    "fps": 30
+  },
+  "gainLife": {
+    "src": "./assets/gain-life.mp3"
   }
 };
