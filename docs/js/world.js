@@ -6,6 +6,8 @@ export const RUN_SPEED = 270;
 export const JUMP_V = 830;
 export const PLAYER_W = 60;
 const EPS = 0.01;
+const COYOTE = 0.08;
+const WALL_JUMP_V = JUMP_V * 1.05;
 
 export function steer(p, moveX, dt) {
   const k = Math.min(1, dt * (p.onGround ? 16 : 8));
@@ -16,7 +18,27 @@ export function steer(p, moveX, dt) {
 export function touchesWall(body, screen, dir) {
   const edge = body.x + dir * body.w / 2;
   return screen.solids.some(s =>
-    body.y > s.top + EPS && Math.abs(edge - (dir > 0 ? s.x0 : s.x1)) <= EPS);
+    withinWall(body.y, s) && Math.abs(edge - (dir > 0 ? s.x0 : s.x1)) <= EPS);
+}
+
+function withinWall(y, solid) {
+  return y > solid.top + EPS && y < (solid.bottom ?? Infinity);
+}
+
+export function tryJump(p, screen, moveDir, jumpHeld, dt) {
+  p.coyote = p.onGround ? COYOTE : p.coyote - dt;
+  const normal = jumpHeld && p.coyote > 0 && p.vy >= 0;
+  const wall = !normal && !p.onGround && !p.wallJumpUsed && moveDir &&
+    touchesWall(p, screen, -moveDir);
+  if (p.stun > 0 || (!normal && !wall)) return false;
+  if (wall) {
+    p.vx = moveDir * RUN_SPEED;
+    p.wallJumpUsed = true;
+  }
+  p.vy = wall ? -WALL_JUMP_V : -JUMP_V;
+  p.onGround = false;
+  p.coyote = 0;
+  return true;
 }
 
 // A standing point needs support under its centre and clearance on both sides.
@@ -24,7 +46,7 @@ export function canStand(screen, { x, y }) {
   const left = x - PLAYER_W / 2, right = x + PLAYER_W / 2;
   return left >= screen.bounds.left && right <= screen.bounds.right &&
     screen.solids.some(s => s.x0 <= x && x <= s.x1 && s.top === y) &&
-    !screen.solids.some(s => left < s.x1 && right > s.x0 && y > s.top);
+    !screen.solids.some(s => left < s.x1 && right > s.x0 && withinWall(y, s));
 }
 
 // Walk in from a screen boundary, or return beside a door on the approach
@@ -56,7 +78,7 @@ export function moveBody(b, dt, screen) {
   // Horizontal: vertical faces of blocks are walls.
   for (let i = 0; i < solids.length; i++) {
     const s = solids[i];
-    if (b.y > s.top + EPS && b.x + hw > s.x0 && b.x - hw < s.x1) {
+    if (withinWall(b.y, s) && b.x + hw > s.x0 && b.x - hw < s.x1) {
       if (prevX + hw <= s.x0 + EPS) b.x = s.x0 - hw;
       else if (prevX - hw >= s.x1 - EPS) b.x = s.x1 + hw;
       else b.x = b.x - s.x0 < s.x1 - b.x ? s.x0 - hw : s.x1 + hw;

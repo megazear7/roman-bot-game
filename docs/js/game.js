@@ -1,7 +1,7 @@
 import M from './asset-manifest.js';
 import { DEFAULT_ENEMY_TIER, ENEMY_TIERS, enemySpawn } from './enemy-tiers.js';
 import { W, H, LEVELS, START, screenAt } from './screens.js';
-import { JUMP_V, PLAYER_W, RUN_SPEED, moveBody, steer, touchesWall, edgePoint, besideDoor, canStand } from './world.js';
+import { PLAYER_W, moveBody, steer, tryJump, edgePoint, besideDoor, canStand } from './world.js';
 import { sfx } from './audio.js';
 
 export const PLAYER_H = 105; // on-screen body height (helmet top to bottom) in world px
@@ -9,8 +9,6 @@ export const MAX_LIVES = 3;
 export const HEART_BOB = 5;
 export const floatingHeartY = (heart, time) => heart.y + Math.sin(time * 2.6) * HEART_BOB;
 export const touchesHeart = (p, x, y) => Math.hypot(p.x - x, p.y - PLAYER_H / 2 - y) < 34;
-const COYOTE = 0.08;
-const WALL_JUMP_V = JUMP_V * 1.05;
 const INVULN = 1.5;
 export const ATTACK = {
   dur: M.attack.count / M.attack.fps,
@@ -25,6 +23,7 @@ const FLAG_REACH = 24;
 export const FLAG_HEIGHT = 92;
 const ENEMY_CONTACT_PADDING = 24 - 6;
 const ENEMY_SPAWN_RADIUS = 230;
+const DEEP_RESPAWN_CLEARANCE = 100;
 const STOMP_BOUNCE_V = 360;
 const BEST_KEY = 'romanBot.best';
 const HEARTS_KEY = 'romanBot.collectedHearts';
@@ -228,7 +227,7 @@ function enterScreen(g, level, entry) {
   // Place first so the spawn exclusion zone surrounds the landing point.
   const sc = g.screen;
   g.enemies = Array.from({ length: sc.enemies.max }, () => ({ alive: false }));
-  for (let i = 0; i < Math.min(3, sc.enemies.max); i++) spawnEnemy(g);
+  for (let i = 0; i < Math.min(3, sc.enemies.max); i++) spawnEnemy(g, ENEMY_SPAWN_RADIUS);
   g.spawnTimer = -1;
   g.coins = sc.coins.map(({ x, y }, i) => {
     const key = JSON.stringify([level.id, sc.id, i]);
@@ -255,46 +254,43 @@ function placePlayer(g, point, invuln) {
 }
 
 // Enemies stay within the solid they spawn on, including while chasing.
-function spawnEnemy(g) {
-  const lanes = g.screen.enemies.lanes;
-  const e = g.enemies.find((en) => !en.alive);
-  if (!e || !lanes.length) return;
+function spawnEnemy(g, respawnClearance) {
+  const { fixedRoster, lanes, speedScale = 1 } = g.screen.enemies;
+  const vacancy = g.enemies.find(en => !en.alive);
+  if (!vacancy || !lanes.length) return;
   // A fall can return the bot to its checkpoint immediately after a spawn.
-  const protectedPoints = [g.player, g.respawn];
   const entries = Object.values(g.level.entries).filter(entry => entry.screen === g.screenIndex);
-  let lane, tier, spawnX;
   for (let tries = 0; tries < 30; tries++) {
-    const spawn = enemySpawn(lanes[Math.floor(Math.random() * lanes.length)]);
-    lane = g.screen.solids[spawn.lane];
-    tier = ENEMY_TIERS[spawn.tier];
-    if (lane.x1 - lane.x0 < tier.width) continue;
-    const x = rand(lane.x0 + tier.width / 2, lane.x1 - tier.width / 2);
-    // Narrow ledges hold one enemy, wide ones two.
-    const crowd = g.enemies.filter(en => en.alive && en.lane === lane).length;
+    const index = Math.floor(Math.random() * lanes.length);
+    const e = fixedRoster ? g.enemies[index] : vacancy;
+    if (e.alive) continue;
+    const spawn = enemySpawn(lanes[index]);
+    const lane = g.screen.solids[spawn.lane];
+    const tier = ENEMY_TIERS[spawn.tier];
+    const [left, right] = lanes[index].patrol ?? [lane.x0, lane.x1];
+    const min = left + tier.width / 2, max = right - tier.width / 2;
+    if (min > max) continue;
+    const x = rand(min, max);
     const nearRoute = entries.some(entry => Math.abs(x - entry.x) < 90) ||
       g.screen.doors.some(door => Math.abs(x - door.x) < door.w / 2 + 60);
-    const nearPlayer = protectedPoints.some(point => Math.hypot(x - point.x, lane.top - point.y) <= ENEMY_SPAWN_RADIUS);
-    if (!nearRoute && !nearPlayer && crowd < (lane.x1 - lane.x0 > 150 ? 2 : 1)) {
-      spawnX = x;
-      break;
-    }
+    const nearPlayer = Math.hypot(x - g.player.x, lane.top - g.player.y) <= ENEMY_SPAWN_RADIUS;
+    const nearRespawn = Math.hypot(x - g.respawn.x, lane.top - g.respawn.y) <= respawnClearance;
+    // Fixed rosters assign each slot a tier and a ledge. The older random
+    // encounters hold one enemy on narrow ledges and two on wide ones.
+    const occupants = g.enemies.filter(en => en.alive && en.lane === lane);
+    const occupied = fixedRoster
+      ? occupants.some(en => Math.abs(en.x - x) < tier.width)
+      : occupants.length >= (lane.x1 - lane.x0 > 150 ? 2 : 1);
+    if (nearRoute || nearPlayer || nearRespawn || occupied) continue;
+    Object.assign(e, {
+      alive: true, tier: tier.id, hp: tier.hp, swordHit: null, flashUntil: 0,
+      x, y: lane.top, lane, min, max,
+      dir: Math.random() < 0.5 ? -1 : 1,
+      speed: rand(...tier.speed) * speedScale,
+      phase: rand(0, 10), spawnT: 0, spawnedAt: g.time,
+    });
+    return;
   }
-  if (spawnX === undefined) return;
-  e.alive = true;
-  e.tier = tier.id;
-  e.hp = tier.hp;
-  e.swordHit = null;
-  e.flashUntil = 0;
-  e.x = spawnX;
-  e.y = lane.top;
-  e.lane = lane;
-  e.min = lane.x0 + tier.width / 2;
-  e.max = lane.x1 - tier.width / 2;
-  e.dir = Math.random() < 0.5 ? -1 : 1;
-  e.speed = rand(...tier.speed);
-  e.phase = rand(0, 10);
-  e.spawnT = 0;
-  e.spawnedAt = g.time; // visual growth continues while the slide freezes damage timers
 }
 
 function moveEnemy(e, tier, p, dt) {
@@ -585,18 +581,7 @@ export function update(g, dt, input) {
     steer(p, input.moveX, dt);
     if (moveDir) p.dir = moveDir;
   }
-  p.coyote = p.onGround ? COYOTE : p.coyote - dt;
-  const normalJump = input.jumpHeld && p.coyote > 0 && p.vy >= 0;
-  const wallJump = !normalJump && !p.onGround && !p.wallJumpUsed && moveDir &&
-    touchesWall(p, g.screen, -moveDir);
-  if (p.stun <= 0 && (normalJump || wallJump)) {
-    if (wallJump) {
-      p.vx = moveDir * RUN_SPEED;
-      p.wallJumpUsed = true;
-    }
-    p.vy = wallJump ? -WALL_JUMP_V : -JUMP_V;
-    p.onGround = false;
-    p.coyote = 0;
+  if (tryJump(p, g.screen, moveDir, input.jumpHeld, dt)) {
     g.edgeT = 0;
     sfx.jump();
   }
@@ -683,11 +668,14 @@ export function update(g, dt, input) {
       if (p.dead) return;
     }
   }
-  const targetEnemies = Math.min(g.screen.enemies.max, g.score >= 150 ? 4 : 3);
+  const targetEnemies = g.screen.enemies.fixedRoster
+    ? g.screen.enemies.max : Math.min(g.screen.enemies.max, g.score >= 150 ? 4 : 3);
   if (alive < targetEnemies && g.spawnTimer < 0) g.spawnTimer = rand(2.5, 4.5);
   if (g.spawnTimer >= 0) {
     g.spawnTimer -= dt;
-    if (g.spawnTimer < 0) spawnEnemy(g);
+    if (g.spawnTimer < 0) {
+      spawnEnemy(g, g.screen.enemies.fixedRoster ? DEEP_RESPAWN_CLEARANCE : ENEMY_SPAWN_RADIUS);
+    }
   }
 
   collectHeart(g);

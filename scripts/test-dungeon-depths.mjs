@@ -1,0 +1,130 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { ENEMY_TIERS } from '../docs/js/enemy-tiers.js';
+import { createGame, goToLevel, startGame, update } from '../docs/js/game.js';
+import { LEVELS, screenAt } from '../docs/js/screens.js';
+import { STEP, edgePoint } from '../docs/js/world.js';
+
+const tick = (g, input) => update(g, STEP, { moveX: 0, ...input });
+
+function enter(g, depth, index, side) {
+  const level = LEVELS[`dungeon${depth}`];
+  assert(goToLevel(g, level.id, { screen: index, ...edgePoint(screenAt(level, index), side) }));
+}
+
+function peaceful(g) {
+  for (const enemy of g.enemies) enemy.alive = false;
+  g.spawnTimer = Infinity;
+}
+
+function fallByWalking(g, moveX) {
+  const lives = g.lives;
+  for (let i = 0; i < 4 / STEP && lives === g.lives; i++) tick(g, { moveX });
+  assert.equal(g.lives, lives - 1, `${g.screen.id}: the fall should cost one heart`);
+  if (g.lives) {
+    assert.deepEqual([g.player.x, g.player.y], [g.respawn.x, g.respawn.y]);
+    assert(g.player.onGround && g.player.invuln > 0);
+  }
+}
+
+test('a real pit fall preserves the checkpoint, collected coin and current room', () => {
+  const g = createGame();
+  startGame(g);
+  enter(g, 2, 5, 'left');
+  peaceful(g);
+  Object.assign(g.player, g.screen.flag);
+  for (let i = 0; i < 1.1 / STEP; i++) tick(g, { doorHeld: true });
+  assert.equal(g.checkpoint?.screen, 'dungeon2-6');
+  const checkpoint = g.checkpoint;
+
+  const first = screenAt(LEVELS.dungeon2, 0);
+  const [coin] = first.coins;
+  assert(goToLevel(g, 'dungeon2', { screen: 0, x: coin.x, y: first.solids[1].top, facing: 'left' }));
+  peaceful(g);
+  tick(g);
+  assert.equal(g.coinCount, 1);
+  assert(g.collectedCoins.has(g.coins[0].key));
+
+  enter(g, 2, 0, 'left');
+  peaceful(g);
+  const { enemies, coins, screen } = g;
+  const score = g.score;
+  fallByWalking(g, 1);
+  assert.equal(g.screen, screen);
+  assert.equal(g.enemies, enemies);
+  assert.equal(g.coins, coins);
+  assert.equal(g.checkpoint, checkpoint);
+  assert.equal(g.score, score);
+  assert.equal(g.coinCount, 1);
+  assert.equal(coins[0].alive, false);
+
+  fallByWalking(g, 1);
+  fallByWalking(g, 1);
+  assert(g.player.dead);
+  for (let i = 0; i < 1 / STEP; i++) tick(g);
+  assert.equal(g.state, 'over');
+  startGame(g);
+  assert.equal(g.screen.id, checkpoint.screen);
+});
+
+test('the lower Catacombs pit and the Abyss chasm return the bot to the arrival bank', () => {
+  const g = createGame();
+  startGame(g);
+  enter(g, 2, 4, 'left');
+  peaceful(g);
+  fallByWalking(g, 1);
+  enter(g, 3, 0, 'right');
+  peaceful(g);
+  g.player.invuln = 10;
+  fallByWalking(g, -1);
+  assert.equal(g.respawn, g.screen.respawn.right);
+});
+
+test('deeper skeleton rosters spawn and patrol only on ground, clear of stairs', t => {
+  let seed = 3;
+  t.mock.method(Math, 'random', () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 2 ** 32;
+  });
+  const g = createGame();
+  startGame(g);
+  for (const depth of [2, 3]) {
+    const level = LEVELS[`dungeon${depth}`];
+    for (const index of level.screens.keys()) {
+      const spawned = new Set();
+      for (const side of ['left', 'right']) {
+        enter(g, depth, index, side);
+        const { enemies, screen } = g;
+        assert.equal(enemies.length, depth + 1);
+        assert.equal(screen.enemies.lanes.filter(({ tier }) => tier === 'skeleton-elite').length, depth);
+        for (const enemy of enemies.filter(e => e.alive)) {
+          assert(Math.hypot(enemy.x - g.player.x, enemy.y - g.player.y) > 230);
+        }
+        // Wait for refills with the player outside the encounter ranges.
+        for (let i = 0; i < 16 / STEP; i++) {
+          g.player.y = -1000;
+          tick(g);
+          for (const [slot, enemy] of enemies.entries()) {
+            if (!enemy.alive) continue;
+            spawned.add(slot);
+            const { lane, tier } = screen.enemies.lanes[slot];
+            const ground = screen.solids[lane];
+            const { width, hp, speed } = ENEMY_TIERS[tier];
+            const rate = depth === 3 ? 1.2 : 1;
+            assert.equal(enemy.tier, tier);
+            assert.equal(enemy.hp, hp);
+            assert(enemy.speed >= speed[0] * rate && enemy.speed <= speed[1] * rate);
+            assert.equal(ground.bottom, undefined);
+            assert.equal(enemy.y, ground.top);
+            assert(enemy.x - width / 2 >= ground.x0 - .001);
+            assert(enemy.x + width / 2 <= ground.x1 + .001);
+            for (const door of screen.doors) {
+              assert(Math.abs(enemy.x - door.x) >= (door.w + width) / 2);
+            }
+          }
+        }
+      }
+      assert.equal(spawned.size, depth + 1, level.screens[index]);
+    }
+  }
+});

@@ -13,7 +13,7 @@ import sys
 from itertools import accumulate
 
 import numpy as np
-from PIL import Image, ImageSequence
+from PIL import Image, ImageDraw, ImageFilter, ImageSequence
 
 from draw_roman_coin import COIN_FPS, coin_frames
 
@@ -328,6 +328,70 @@ def build_dungeon():
     return backgrounds, door_sprite(raw, "stairs-down"), skeletons
 
 
+def build_dungeon_depths():
+    raw = os.path.join(SRC, "dungeon-depths")
+    # Measurements use 768x432 previews. Shift the outer shelves to a common
+    # height, keeping the interior ledges and the cliff contours intact.
+    joins = {
+        "dungeon2": [(225, 208, 217), (341, 334, 337), (155, 158, 157),
+                     (310, 307, 308), (182, 172, 177)],
+        "dungeon3": [(273, 226, 250), (350, 326, 338), (182, 221, 201),
+                     (137, 135, 136), (244, 275, 253)],
+    }
+    # Unwarped shelf widths in the 768px previews, measured inward from
+    # each side. Ease the height correction out just beyond the cliff.
+    banks = {
+        "dungeon2": [(0, 212), (275, 298), (222, 150), (191, 245), (244, 152), (218, 0)],
+        "dungeon3": [(0, 218), (247, 283), (240, 165), (236, 162), (190, 273), (768, 0)],
+    }
+    backgrounds = {}
+    for prefix, edges in joins.items():
+        rooms = list(room_paintings(raw, prefix))
+        if prefix == "dungeon2":
+            # Extend the first chasm's route with a piece of the next room's
+            # suspended masonry. Cut around the rock, including its tapered base.
+            rock = rooms[1].crop((402, 258, 602, 368))
+            mask = Image.new("L", rock.size)
+            ImageDraw.Draw(mask).polygon([
+                (0, 9), (28, 4), (83, 2), (134, 0), (194, 7), (199, 15),
+                (193, 36), (166, 46), (144, 72), (105, 105), (80, 94),
+                (49, 72), (25, 49), (6, 37),
+            ], fill=255)
+            size = (91, 50)
+            rooms[0].paste(rock.resize(size, Image.Resampling.LANCZOS), (541, 320),
+                           mask.resize(size, Image.Resampling.LANCZOS))
+            # Carry the painted pit opening through the near stone rim.
+            pit = Image.new("L", rooms[4].size)
+            ImageDraw.Draw(pit).polygon([(450, 446), (519, 446), (516, 472), (524, 489),
+                                         (523, 514), (535, 540), (435, 540), (447, 512),
+                                         (446, 489), (453, 478)], fill=225)
+            rooms[4].paste((9, 15, 22), mask=pit.filter(ImageFilter.GaussianBlur(2)))
+
+        x = np.arange(960)
+        y = np.arange(540)[:, None]
+        def bank_weight(width, distance):
+            ramp = np.clip((width * 1.25 + 42 - distance) / 42, 0, 1)
+            return ramp ** 2 * (3 - 2 * ramp)
+
+        paintings = []
+        for i, room in enumerate(rooms):
+            left, right = banks[prefix][i]
+            shift = np.zeros(960)
+            if i:
+                _, original, target = edges[i - 1]
+                shift += (target - original) * 1.25 * bank_weight(left, x)
+            if i < len(edges):
+                original, _, target = edges[i]
+                shift += (target - original) * 1.25 * bank_weight(right, x[::-1])
+            source_y = np.clip(y - shift * np.minimum(y / 140, (539 - y) / 100).clip(0, 1), 0, 539)
+            low = source_y.astype(int)
+            mix = (source_y - low)[..., None]
+            pixels = np.array(room, dtype=np.float32)
+            paintings.append(pixels[low, x] * (1 - mix) + pixels[np.minimum(low + 1, 539), x] * mix)
+        backgrounds.update(save_room_backgrounds(prefix, paintings))
+    return backgrounds
+
+
 def frost_bot_sheet(raw):
     # Anchor under the body. The club extends to the right and below it.
     anchor_x, anchor_y = 585, 1015
@@ -376,6 +440,7 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--levels", action="store_true", help="only build surface level art")
     mode.add_argument("--dungeon", action="store_true", help="only build dungeon rooms, stairs and skeletons")
+    mode.add_argument("--dungeon-depths", action="store_true", help="only build the deeper dungeon rooms")
     mode.add_argument("--alps", action="store_true", help="only build Alpine caves, stairs and frost bot")
     mode.add_argument("--hearts", action="store_true", help="only build collectible heart art and sound")
     mode.add_argument("--coins", action="store_true", help="only draw and optimize the Roman coin sheet")
@@ -408,6 +473,8 @@ def main():
         manifest["doors"]["stairs-down"] = stairs
         manifest.pop("skeleton", None)  # discard the old manifest entry on a partial rebuild
         manifest["skeletons"] = skeletons
+    if full_build or args.dungeon_depths:
+        manifest["backgrounds"].update(build_dungeon_depths())
     if full_build or args.alps:
         backgrounds, stairs, frost_bot = build_alps()
         manifest["backgrounds"].update(backgrounds)
@@ -435,6 +502,9 @@ def main():
         pairs += [(f"dungeon/dungeon-{i}-raw.png", [f"dungeon-{i}.webp"]) for i in range(1, 7)]
         pairs.append(("dungeon/stairs-down-raw.png", ["door-stairs-down.webp"]))
         pairs += [(f"dungeon/{name}-raw.png", [f"{name}.webp"]) for name in SKELETON_BASES]
+    if full_build or args.dungeon_depths:
+        pairs += [(f"dungeon-depths/{name}-raw.png", [f"{name}.webp"])
+                  for name in (f"dungeon{depth}-{i}" for depth in (2, 3) for i in range(1, 7))]
     if full_build or args.alps:
         pairs += [(f"alps/alps-cave-{i}-raw.png", [f"alps-cave-{i}.webp"]) for i in range(1, 7)]
         pairs += [("alps/stairs-up-raw.png", ["door-stairs-up.webp"]), ("alps/frost-bot-raw.png", ["frost-bot.webp"])]

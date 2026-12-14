@@ -1,5 +1,6 @@
 // 1024x576 world coordinates. Solids run left to right, with gaps wherever
 // consecutive blocks don't meet. Each top is walkable and each side is a wall.
+// Floating shelves end at bottom. Other walls extend below the screen.
 // Backgrounds are { video, poster } or { image }, relative to the document.
 // A reused painting can also be mirrored.
 // Doors use bottom-centre coordinates, like entries and respawn points.
@@ -292,10 +293,114 @@ const DUNGEON_5 = screen('dungeon-5', [{ x0: 0, x1: W, top: DUNGEON_FLOOR }], [
   { x: 172, y: 401 }, { x: 379, y: 351 }, { x: 629, y: 310 }, { x: 886, y: 401 },
 ], { max: 2, lanes: [{ lane: 0, tier: 'skeleton-elite' }] });
 
+const CATACOMB_STAIRS = {
+  id: 'stairs-down', kind: 'stairs-down', x: 836, y: DUNGEON_FLOOR, w: 144, h: 111,
+  label: 'Deep Catacombs', target: { level: 'dungeon2', entry: 'west' },
+};
 const DUNGEON_6 = screen('dungeon-6', [{ x0: 0, x1: W, top: DUNGEON_FLOOR }], [
   { x: 132, y: 401 }, { x: 354, y: 325 }, { x: 578, y: 402 }, { x: 802, y: 337 },
-], { max: 2, lanes: [{ lane: 0, tier: 'skeleton' }, { lane: 0, tier: 'skeleton-elite' }] });
+], { max: 2, lanes: [
+  { lane: 0, tier: 'skeleton', patrol: [0, 704] },
+  { lane: 0, tier: 'skeleton-elite', patrol: [0, 704] },
+] }, [CATACOMB_STAIRS]);
 DUNGEON_6.flag = { x: 962, y: DUNGEON_FLOOR };
+
+// Measured on the processed paintings. The shared heights are at room joins.
+function deepRoom(id, solids, coins, lanes, doors = [], hearts = [], flag) {
+  const abyss = id.startsWith('dungeon3-');
+  const room = screen(id, solids, coins, {
+    max: lanes.length, fixedRoster: true, speedScale: abyss ? 1.2 : 1, lanes,
+  }, doors, hearts);
+  room.darkness = abyss ? .48 : .27;
+  room.flag = flag;
+  return room;
+}
+
+const skeleton = (lane, patrol) => ({ lane, tier: 'skeleton', patrol });
+const elite = (lane, patrol) => ({ lane, tier: 'skeleton-elite', patrol });
+const ABYSS_STAIRS = {
+  id: 'stairs-down', kind: 'stairs-down', x: 932, y: 380, w: 144, h: 111,
+  label: 'The Abyss Crypts', target: { level: 'dungeon3', entry: 'west' },
+};
+
+const CATACOMBS = [
+  deepRoom('dungeon2-1', [
+    { x0: 0, x1: 502, top: 405 },
+    { x0: 578, x1: 672, top: 349, bottom: 387 },
+    { x0: 742, x1: W, top: 289 },
+  ], [{ x: 623, y: 290 }, { x: 847, y: 237 }], [skeleton(0), elite(0), elite(2)]),
+  deepRoom('dungeon2-2', [
+    { x0: 0, x1: 366, top: 289 },
+    { x0: 430, x1: 638, top: 291, bottom: 379 },
+    { x0: 628, x1: W, top: 449 },
+  ], [{ x: 526, y: 235 }], [elite(0), skeleton(2), elite(2)]),
+  deepRoom('dungeon2-3', [
+    { x0: 0, x1: 295, top: 449 },
+    { x0: 295, x1: 417, top: 375 },
+    { x0: 417, x1: 571, top: 317 },
+    { x0: 571, x1: 759, top: 253 },
+    { x0: 825, x1: W, top: 209 },
+  ], [{ x: 652, y: 200 }], [skeleton(0), elite(3), elite(4)]),
+  deepRoom('dungeon2-4', [
+    { x0: 0, x1: 254, top: 209 },
+    { x0: 283, x1: 478, top: 257, bottom: 341 },
+    { x0: 548, x1: 702, top: 317, bottom: 384 },
+    { x0: 698, x1: W, top: 411 },
+  ], [{ x: 624, y: 265 }], [elite(0), skeleton(3), elite(3)]),
+  deepRoom('dungeon2-5', [
+    { x0: 0, x1: 324, top: 411 },
+    { x0: 324, x1: 479, top: 469 },
+    { x0: 552, x1: 628, top: 469 },
+    { x0: 628, x1: 726, top: 370 },
+    { x0: 726, x1: 821, top: 298 },
+    { x0: 821, x1: W, top: 236 },
+  ], [{ x: 505, y: 376 }], [skeleton(0), elite(0), elite(5)]),
+  deepRoom('dungeon2-6', [
+    { x0: 0, x1: 290, top: 236 },
+    { x0: 321, x1: 496, top: 311, bottom: 402 },
+    { x0: 539, x1: W, top: 380 },
+  ], [{ x: 412, y: 255 }], [skeleton(0), elite(0), elite(2, [539, 800])],
+  [ABYSS_STAIRS], [{ id: 'catacombs-end', x: 704, y: 276 }], { x: 766, y: 380 }),
+];
+
+const ABYSS_CRYPTS = [
+  deepRoom('dungeon3-1', [
+    { x0: 0, x1: 350, top: 364 },
+    { x0: 475, x1: 636, top: 357, bottom: 428 },
+    { x0: 734, x1: W, top: 333 },
+  ], [{ x: 556, y: 303 }], [skeleton(0), elite(0), elite(2), elite(2)]),
+  deepRoom('dungeon3-2', [
+    { x0: 0, x1: 328, top: 333 },
+    { x0: 366, x1: 486, top: 209, bottom: 280 },
+    { x0: 540, x1: 667, top: 331, bottom: 404 },
+    { x0: 648, x1: W, top: 451 },
+  ], [{ x: 424, y: 153 }], [elite(0), elite(0), skeleton(3), elite(3)]),
+  deepRoom('dungeon3-3', [
+    { x0: 0, x1: 320, top: 451 },
+    { x0: 326, x1: 441, top: 343, bottom: 416 },
+    { x0: 480, x1: 618, top: 285, bottom: 374 },
+    { x0: 660, x1: 770, top: 222, bottom: 285 },
+    { x0: 805, x1: W, top: 268 },
+  ], [{ x: 546, y: 230 }, { x: 713, y: 170 }], [skeleton(0), elite(0), elite(4), elite(4)]),
+  deepRoom('dungeon3-4', [
+    { x0: 0, x1: 314, top: 268 },
+    { x0: 390, x1: 519, top: 341, bottom: 412 },
+    { x0: 564, x1: 625, top: 356, bottom: 456 },
+    { x0: 625, x1: 710, top: 287 },
+    { x0: 710, x1: 808, top: 232 },
+    { x0: 808, x1: W, top: 181 },
+  ], [{ x: 459, y: 285 }], [elite(0), elite(0), skeleton(5), elite(5)]),
+  deepRoom('dungeon3-5', [
+    { x0: 0, x1: 253, top: 181 },
+    { x0: 371, x1: 431, top: 309, bottom: 359 },
+    { x0: 555, x1: 609, top: 256, bottom: 308 },
+    { x0: 660, x1: W, top: 337 },
+  ], [{ x: 582, y: 200 }], [skeleton(0), elite(0), elite(3), elite(3)]),
+  deepRoom('dungeon3-6', [{ x0: 0, x1: W, top: 337 }],
+    [{ x: 739, y: 282 }], [elite(0, [0, 250]), elite(0, [250, 500]),
+      skeleton(0, [500, 750]), elite(0, [750, W])],
+    [], [{ id: 'abyss-end', x: 866, y: 229 }], { x: 967, y: 337 }),
+];
 
 // The snow-covered stone path and stairs form the foreground route.
 const ALPS_FLOOR = 460;
@@ -371,6 +476,7 @@ export const SCREENS = [
   FIELDS_1, FIELDS_2, FIELDS_3, FIELDS_4, FIELDS_5,
   DOCKS_1, DOCKS_2, DOCKS_QUAY, DOCKS_CRANES, DOCKS_3,
   DUNGEON_1, DUNGEON_2, DUNGEON_3, DUNGEON_4, DUNGEON_5, DUNGEON_6,
+  ...CATACOMBS, ...ABYSS_CRYPTS,
   ALPS_1, ALPS_2, ALPS_3, ALPS_4, ALPS_5, ALPS_6,
 ];
 
@@ -413,8 +519,26 @@ export const LEVELS = {
   dungeon: {
     id: 'dungeon', name: 'Dungeons under Rome',
     screens: [DUNGEON_1.id, DUNGEON_2.id, DUNGEON_3.id, DUNGEON_4.id, DUNGEON_5.id, DUNGEON_6.id],
-    entries: { west: { screen: 0, ...DUNGEON_1.respawn.left } },
+    entries: {
+      west: { screen: 0, ...DUNGEON_1.respawn.left },
+      'stairs-down': { screen: 5, x: 730, y: CATACOMB_STAIRS.y, facing: 'left' },
+    },
     edges: { left: { level: 'rome', entry: 'stairs-down' }, right: 'wall' },
+  },
+  dungeon2: {
+    id: 'dungeon2', name: 'Deep Catacombs',
+    screens: CATACOMBS.map(room => room.id),
+    entries: {
+      west: { screen: 0, ...CATACOMBS[0].respawn.left },
+      'stairs-down': { screen: 5, x: 826, y: ABYSS_STAIRS.y, facing: 'left' },
+    },
+    edges: { left: { level: 'dungeon', entry: 'stairs-down' }, right: 'wall' },
+  },
+  dungeon3: {
+    id: 'dungeon3', name: 'The Abyss Crypts',
+    screens: ABYSS_CRYPTS.map(room => room.id),
+    entries: { west: { screen: 0, ...ABYSS_CRYPTS[0].respawn.left } },
+    edges: { left: { level: 'dungeon2', entry: 'stairs-down' }, right: 'wall' },
   },
   alps: {
     id: 'alps', name: 'Alpine Mountain Caves',

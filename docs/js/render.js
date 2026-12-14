@@ -68,6 +68,15 @@ export function render(ctx, g, img, view, input) {
 function drawScreen(ctx, g, img, { screen, coins, hearts, enemies }, offset) {
   ctx.save();
   ctx.translate(offset, 0);
+  if (screen.darkness) {
+    const shade = ctx.createRadialGradient(W / 2, H * .43, 65, W / 2, H * .43, 580);
+    shade.addColorStop(0, 'rgba(4, 6, 15, 0)');
+    shade.addColorStop(1, `rgba(4, 6, 15, ${screen.darkness})`);
+    ctx.fillStyle = shade;
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(200, 236, 219, .28)';
+    for (const { x0, x1, top } of screen.solids) ctx.fillRect(x0, top, x1 - x0, 2);
+  }
   for (const solid of screen.solids) {
     if (solid.stoneBase != null) drawStone(ctx, solid);
   }
