@@ -6,7 +6,12 @@ import { LEVELS, SCREENS, screenAt } from '../docs/js/screens.js';
 import { STEP, edgePoint } from '../docs/js/world.js';
 import { planCrossing } from './screen-crossing.mjs';
 
-Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => '250' } });
+const storage = new Map([['romanBot.best', '250']]);
+Object.defineProperty(globalThis, 'localStorage', { value: {
+  getItem: key => storage.get(key) ?? null,
+  setItem: (key, value) => storage.set(key, value),
+  removeItem: key => storage.delete(key),
+} });
 const g = createGame();
 const p = g.player;
 const tick = (moveX = 0, jumpHeld = false, attack = false) => update(g, STEP, { moveX, jumpHeld, attack });
@@ -427,7 +432,8 @@ assert(!travelEdge(g, 'left'));
 assert(travelDoor(g, 'test'));
 startGame(g);
 assert(!g.fade && !g.travelStack.length);
-position(90, 420, 1);
+assert.equal(g.screen.id, g.checkpoint.screen);
+position(g.checkpoint.x, g.checkpoint.y, -1);
 console.log('PASS door, static edge, loop, nested returns, restart and invalid targets');
 
 function touchStar(star) {
@@ -445,6 +451,7 @@ function checkCollectedStar(index) {
 }
 
 const firstStar = SCREENS[0].stars[0];
+assert(goToLevel(g, 'rome', 'start'));
 peaceful();
 touchStar(firstStar);
 assert.deepEqual([g.score, g.starCount], [25, 1]);
@@ -494,6 +501,7 @@ advance(1);
 assert.equal(g.state, 'over');
 startGame(g);
 assert.deepEqual([g.score, g.starCount], [0, 0]);
+assert(goToLevel(g, 'rome', 'start'));
 assert(g.stars.every(star => star.alive));
 peaceful();
 touchStar(firstStar);

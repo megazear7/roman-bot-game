@@ -183,7 +183,7 @@ async function preload() {
     loadBackground(game.screen).then(tick),
   ]);
   ready = true;
-  syncBackgrounds(); // show screen 1's background before the first frame
+  syncBackgrounds(); // show the starting screen's background before the first frame
   $('loading').hidden = true;
   $('tap-start').hidden = false;
   game.prepareLevel(game.level, game.screenIndex);
@@ -300,7 +300,7 @@ overEl.addEventListener('pointerdown', (e) => {
   input.reset();
   input.state.enabled = true;
   backgroundsDirty = true;
-  startGame(game); // resets to screen 1 with fresh state
+  startGame(game);
 });
 
 game.onGameOver = (g) => {

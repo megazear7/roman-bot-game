@@ -45,6 +45,14 @@ saves them by level, screen and heart ID in `localStorage` under
 `romanBot.collectedHearts`. After game over, **Tap to restart** clears those
 pickups for the next run.
 
+### Victory flags
+
+Walk up to the flag near the east end of any level to see **Checkpoint saved**.
+The last flag you reached becomes your starting point after **Tap to restart**
+or when you reopen the game. The checkpoint stores the level, screen and flag
+position in `localStorage` under `romanBot.checkpoint`. With no checkpoint, you
+start at `rome.start` as usual.
+
 ## Run locally
 
 ```sh
@@ -152,7 +160,7 @@ The stone-ledge top edge (y≈224–227) continues across the join with no verti
 
 ## How levels, screens, doors and edge links work
 
-The game starts at `rome.start` in **Ruins of Rome**. To change screens, stand
+Your first run starts at `rome.start` in **Ruins of Rome**. To change screens, stand
 within 20 px of either edge and push outward for half a second. Releasing,
 jumping, moving away or getting hit cancels the hold. The scenery, stars and
 slimes slide together for one second while the HUD stays fixed. The player
@@ -216,7 +224,7 @@ takes no damage. Each arrival refreshes the destination's slimes.
 Lives, collected stars and extra lives, score, star count and best score carry
 over. Falling costs a heart and respawns the player on the side nearest their
 arrival point. Restarting after game over clears travel history and begins a
-fresh run in Rome.
+fresh run at the last flag reached, or in Rome if you have yet to reach one.
 
 Screen 2 keeps its 131 px gap (x=352–483). To cross heading left, jump from
 step A (y=392) onto the limestone step (x=483–575, y=318), then jump left
@@ -241,6 +249,8 @@ from near its lip to the high ledge (y=243). This splits the climb into
    and `enemies: { max, lanes }` with zero-based indices into `solids`.
    Optionally add `hearts: [{ id, x, y }]` with unique IDs and centre positions
    reachable by a jump from a walkable top. Keep them clear of doors and slime spawns.
+   Give the final screen a `flag: { x, y }` at a safe standing point near the
+   east end. Those coordinates are where the bot starts when the checkpoint loads.
    Set `doors: []` or supply a record like the following. Door coordinates
    mark the bottom centre. Leave standing room beside the door for returns.
    Use a `kind` from the manifest's `doors` table. A `null` target shows the
@@ -316,6 +326,7 @@ clearance at arrivals and after heart loss. It covers held doors, the
 Rome–countryside–Ostia loop, every edge link and nested returns with temporary
 map data. It also checks that stars stay collected until a new run begins.
 The heart test covers pickups, the three-life cap, travel, reload and restart.
+The checkpoint tests cover flag saves, reload, game-over restart and the default start.
 The idle test covers delays, playback, repeat prevention and cancellation.
 The stomp tests cover landing, bouncing, sword hits and side contact.
 The sword sound tests cover random selection without repeats and playback after audio recovery.

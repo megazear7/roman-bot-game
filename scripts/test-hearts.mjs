@@ -80,7 +80,7 @@ cross(g, travelEdge, 'left', 'screen-1');
 assert.deepEqual(g.hearts, []);
 cross(g, travelEdge, 'right', 'screen-2');
 cross(g, travelDoor, 'ostia-road', 'docks-3');
-jumpAtHeart(g, 965, 411);
+jumpAtHeart(g, 945, 411); // Reach the heart without touching the nearby flag on landing.
 assert.equal(g.lives, 3);
 const walkway = g.hearts[0];
 assert(walkway.collectedAt > valley.collectedAt);

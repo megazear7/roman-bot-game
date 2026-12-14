@@ -328,6 +328,8 @@ try {
   await page.waitForFunction(() => !romanBot.game.fade);
   check('east edge returns to Rome road with history', await game(() =>
     romanBot.location().screen === 'screen-2' && romanBot.game.player.x === 260 && romanBot.game.travelStack.length === 2));
+  const checkpoint = await game(() => JSON.parse(localStorage.getItem('romanBot.checkpoint')));
+  check('passing the Ostia flag saves the checkpoint', checkpoint?.level === 'docks' && checkpoint.screen === 'docks-3');
 
   // Game over and restart.
   await game(() => { romanBot.game.lives = 1; romanBot.game.player.x = 417; romanBot.game.player.y = 100; });
@@ -339,9 +341,10 @@ try {
   await page.touchscreen.tap(450, 200);
   await sleep(200);
   check('restart', (await game(() => romanBot.game.lives + romanBot.game.state)) === '3playing');
-  const restart = await game(() => ({ idx: romanBot.game.screenIndex, x: romanBot.game.player.x, y: romanBot.game.player.y }));
-  check('restart returns to Rome screen 1 without history', restart.idx === 0 && Math.abs(restart.x - 90) < 5 && restart.y === 420 &&
-    await game(() => romanBot.location().level === 'rome' && !romanBot.game.travelStack.length), JSON.stringify(restart));
+  const restart = await game(() => ({ ...romanBot.location(), x: romanBot.game.player.x, y: romanBot.game.player.y }));
+  check('restart returns to the Ostia flag without history', restart.level === 'docks' && restart.screen === 'docks-3' &&
+    restart.x === checkpoint?.x && restart.y === checkpoint?.y &&
+    await game(() => !romanBot.game.travelStack.length), JSON.stringify(restart));
   const restored = await heartPixels();
   check('restart restores three full hearts', restored.every((n) => n > full * 0.8), `red px=${restored}`);
 

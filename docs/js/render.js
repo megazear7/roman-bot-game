@@ -77,10 +77,36 @@ function drawScreen(ctx, g, img, { screen, stars, hearts, enemies }, offset) {
     ctx.fill();
     ctx.drawImage(img[kind], x - w / 2, y - h, w, h);
   }
+  if (screen.flag) drawFlag(ctx, screen.flag, g.checkpoint?.screen === screen.id);
   drawStars(ctx, g, img.star, stars);
   drawHearts(ctx, g, img.floatingHeart, hearts);
   for (const e of enemies) if (e.alive) drawSlime(ctx, e, g.time);
   ctx.restore();
+}
+
+function drawFlag(ctx, { x, y }, saved) {
+  const top = y - 92;
+  ctx.fillStyle = '#432717';
+  ctx.fillRect(x - 4, top, 8, 92);
+  ctx.fillStyle = '#eed39a';
+  ctx.fillRect(x - 2, top, 4, 90);
+  ctx.beginPath();
+  ctx.moveTo(x, top + 5);
+  ctx.lineTo(x - 52, top + 5);
+  ctx.lineTo(x - 42, top + 21);
+  ctx.lineTo(x - 52, top + 37);
+  ctx.lineTo(x, top + 37);
+  ctx.closePath();
+  ctx.fillStyle = saved ? '#f4c955' : '#b52835';
+  ctx.fill();
+  ctx.strokeStyle = '#432717';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(x, top, 5, 0, TAU);
+  ctx.fillStyle = '#f4c955';
+  ctx.fill();
+  ctx.stroke();
 }
 
 function drawDoorPrompt(ctx, door, progress, showKeys) {

@@ -125,6 +125,7 @@ const ROME_5 = screen('rome-5', [
   { x: 564, y: 248 }, { x: 665, y: 315 }, { x: 903, y: 135 },
   { x: 973, y: 195 },
 ], { max: 3, lanes: [1, 2, 4, 5] }, [], [], { image: M.backgrounds['screen-2'].poster });
+ROME_5.flag = { x: 970, y: 243 };
 
 const FIELDS_1 = screen('fields-1', [
   { x0: 0, x1: 428, top: 333 },
@@ -182,6 +183,7 @@ const FIELDS_5 = screen('fields-5', [
   id: 'alps', kind: 'sign', x: 941, y: 384, w: 60, h: 126,
   label: 'The Alps (coming soon)', target: null,
 }], [], M.backgrounds['fields-3']);
+FIELDS_5.flag = { x: 896, y: 384 };
 
 const DOCKS_1 = screen('docks-1', [
   { x0: 0, x1: 448, top: 411 },
@@ -235,6 +237,7 @@ const DOCKS_3 = screen('docks-3', [
   { x: 148, y: 365 }, { x: 261, y: 289 }, { x: 377, y: 365 },
   { x: 534, y: 271 }, { x: 661, y: 405 }, { x: 815, y: 333 },
 ], { max: 2, lanes: [0, 1] }, [], [{ id: 'east-walkway', x: 965, y: 196 }]);
+DOCKS_3.flag = { x: 972, y: 411 };
 
 export const SCREENS = [
   SCREEN_1, SCREEN_2, ROME_3, ROME_4, ROME_5,

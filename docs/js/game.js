@@ -20,6 +20,7 @@ export const ATTACK = {
 const KILL_SCORE = 10;
 const STAR_SCORE = 25;
 const STAR_PICKUP_R = 48;
+const FLAG_REACH = 24;
 const ENEMY_W = 46;
 const ENEMY_H = 34;
 const ENEMY_CONTACT_X = ENEMY_W / 2 - 6 + 24;
@@ -27,6 +28,7 @@ const ENEMY_SPAWN_RADIUS = 230;
 const STOMP_BOUNCE_V = 360;
 const BEST_KEY = 'romanBot.best';
 const HEARTS_KEY = 'romanBot.collectedHearts';
+const CHECKPOINT_KEY = 'romanBot.checkpoint';
 const FADE_HALF = 0.4;
 const DOOR_WALK = 0.3;
 const DOOR_HOLD = 1;
@@ -91,9 +93,28 @@ function readCollectedHearts() {
   return new Set();
 }
 
+function readCheckpoint() {
+  try {
+    const saved = JSON.parse(readStorage(CHECKPOINT_KEY));
+    if (typeof saved?.level !== 'string' || !Object.hasOwn(LEVELS, saved.level)) return null;
+    const level = LEVELS[saved.level];
+    const screen = screenAt(level, level.screens.indexOf(saved.screen));
+    if (screen?.flag && saved.x === screen.flag.x && saved.y === screen.flag.y && canStand(screen, saved)) return saved;
+  } catch { /* ignore malformed saves */ }
+  return null;
+}
+
+function startingPoint(checkpoint) {
+  const level = LEVELS[checkpoint?.level ?? START.level];
+  const entry = checkpoint
+    ? { screen: level.screens.indexOf(checkpoint.screen), x: checkpoint.x, y: checkpoint.y, facing: 'left' }
+    : level.entries[START.entry];
+  return { level, entry };
+}
+
 export function createGame() {
-  const level = LEVELS[START.level];
-  const entry = level.entries[START.entry];
+  const checkpoint = readCheckpoint();
+  const { level, entry } = startingPoint(checkpoint);
   return {
     state: 'title', // title | playing | over
     time: 0,
@@ -107,6 +128,7 @@ export function createGame() {
     collectedHearts: readCollectedHearts(),
     hearts: [],
     toast: { text: '', t: 9 },
+    checkpoint,
     level,
     screenIndex: entry.screen,
     screen: screenAt(level, entry.screen),
@@ -150,7 +172,8 @@ export function startGame(g) {
   g.heartFx.fill(9);
   g.heartGainAt.fill(-Infinity);
   g.toast.t = 9;
-  goToLevel(g, START.level, START.entry);
+  const { level, entry } = startingPoint(g.checkpoint);
+  goToLevel(g, level.id, entry);
 }
 
 // Named entries and recorded return positions use the same placement path.
@@ -321,6 +344,20 @@ function collectHeart(g) {
     sfx.gainLife();
     break;
   }
+}
+
+function reachFlag(g) {
+  const { flag, id } = g.screen;
+  const p = g.player;
+  if (!flag || !p.onGround || p.y !== flag.y || Math.abs(p.x - flag.x) > FLAG_REACH) return;
+  if (g.checkpoint?.level === g.level.id && g.checkpoint.screen === id) return;
+
+  g.checkpoint = { level: g.level.id, screen: id, x: flag.x, y: flag.y };
+  try {
+    localStorage.setItem(CHECKPOINT_KEY, JSON.stringify(g.checkpoint));
+    g.toast.text = 'Checkpoint saved';
+    g.toast.t = 0;
+  } catch { /* the checkpoint is still available for this session */ }
 }
 
 function hurtPlayer(g, fromX) {
@@ -629,6 +666,7 @@ export function update(g, dt, input) {
     g.toast.t = 0;
     sfx.cleared();
   }
+  reachFlag(g);
   // A slime hit even on the last tick wins over entering the door.
   if (g.doorHold && g.doorProgress === 1) travelDoor(g, g.doorHold.door.id);
   updatePlayerIdle(g, dt, hasInput);
