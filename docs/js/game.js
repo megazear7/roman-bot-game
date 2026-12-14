@@ -22,7 +22,9 @@ const STAR_SCORE = 25;
 const STAR_PICKUP_R = 48;
 const ENEMY_W = 46;
 const ENEMY_H = 34;
+const ENEMY_CONTACT_X = ENEMY_W / 2 - 6 + 24;
 const ENEMY_SPAWN_RADIUS = 230;
+const STOMP_BOUNCE_V = 360;
 const BEST_KEY = 'romanBot.best';
 const HEARTS_KEY = 'romanBot.collectedHearts';
 const FADE_HALF = 0.4;
@@ -281,6 +283,15 @@ function floatText(g, x, y, text, color) {
   t.x = x; t.y = y; t.text = text; t.color = color; t.life = 1;
 }
 
+function popEnemy(g, e) {
+  e.alive = false;
+  g.score += KILL_SCORE;
+  burst(g, e.x, e.y - ENEMY_H / 2, '#a45be0', 22, 300);
+  burst(g, e.x, e.y - ENEMY_H / 2, '#f3e3ff', 8, 220);
+  floatText(g, e.x, e.y - ENEMY_H - 10, '+10', '#ffe27a');
+  sfx.pop();
+}
+
 function loseHeart(g) {
   cancelPlayerIdle(g);
   if (g.doorHold) {
@@ -522,6 +533,8 @@ export function update(g, dt, input) {
     sfx.slash();
   }
 
+  const prevX = p.x;
+  let prevY = p.y;
   moveBody(p, dt, g.screen);
   updateEdgeHold(g, dt, input);
   if (g.slide || g.fade) return;
@@ -531,32 +544,54 @@ export function update(g, dt, input) {
     loseHeart(g);
     if (g.lives <= 0) { p.dead = true; return; }
     placePlayer(g, g.respawn, INVULN);
+    prevY = p.y;
   }
 
   // --- enemies
+  let stomped = null;
+  let stompTime = Infinity;
+  const fall = p.y - prevY;
+  for (const e of g.enemies) {
+    if (!e.alive) continue;
+    const prevEnemyX = e.x;
+    e.spawnT += dt;
+    e.x += e.dir * e.speed * dt;
+    if (e.x < e.min) { e.x = e.min; e.dir = 1; }
+    if (e.x > e.max) { e.x = e.max; e.dir = -1; }
+
+    const top = e.y - ENEMY_H;
+    if (fall <= 0 || prevY > top || p.y < top) continue;
+    // Check overlap when the feet cross the moving slime's top.
+    const t = (top - prevY) / fall;
+    const playerX = prevX + (p.x - prevX) * t;
+    const enemyX = prevEnemyX + (e.x - prevEnemyX) * t;
+    if (t < stompTime && Math.abs(playerX - enemyX) < ENEMY_CONTACT_X) {
+      stomped = e;
+      stompTime = t;
+    }
+  }
+  if (stomped) {
+    p.y = stomped.y - ENEMY_H;
+    p.vy = -STOMP_BOUNCE_V;
+    p.onGround = false;
+    p.coyote = 0;
+    popEnemy(g, stomped);
+  }
+
   const hitting = p.attackT >= ATTACK.hitFrom && p.attackT <= ATTACK.hitTo;
   const ax0 = p.dir > 0 ? p.x - 12 : p.x - ATTACK.reach;
   const ax1 = p.dir > 0 ? p.x + ATTACK.reach : p.x + 12;
   let alive = 0;
   for (const e of g.enemies) {
     if (!e.alive) continue;
-    e.spawnT += dt;
-    e.x += e.dir * e.speed * dt;
-    if (e.x < e.min) { e.x = e.min; e.dir = 1; }
-    if (e.x > e.max) { e.x = e.max; e.dir = -1; }
     const ex0 = e.x - ENEMY_W / 2, ex1 = e.x + ENEMY_W / 2, ey0 = e.y - ENEMY_H;
     if (hitting && ex1 > ax0 && ex0 < ax1 && e.y > p.y - 120 && ey0 < p.y + 10) {
-      e.alive = false;
-      g.score += KILL_SCORE;
-      burst(g, e.x, e.y - ENEMY_H / 2, '#a45be0', 22, 300);
-      burst(g, e.x, e.y - ENEMY_H / 2, '#f3e3ff', 8, 220);
-      floatText(g, e.x, e.y - ENEMY_H - 10, '+10', '#ffe27a');
-      sfx.pop();
+      popEnemy(g, e);
       continue;
     }
     alive++;
     // Harmless for half a second after spawning so a fresh slime can't ambush.
-    if (p.invuln <= 0 && e.spawnT > 0.5 && ex1 - 6 > p.x - 24 && ex0 + 6 < p.x + 24 && ey0 + 6 < p.y && e.y > p.y - 88) {
+    if (p.invuln <= 0 && e.spawnT > 0.5 && Math.abs(p.x - e.x) < ENEMY_CONTACT_X && ey0 + 6 < p.y && e.y > p.y - 88) {
       hurtPlayer(g, e.x);
       if (p.dead) return;
     }
