@@ -1,5 +1,5 @@
 import M from './asset-manifest.js';
-import { DEFAULT_ENEMY_TIER, ENEMY_TIERS, ENEMY_W, ENEMY_H, enemySpawn } from './enemy-tiers.js';
+import { DEFAULT_ENEMY_TIER, ENEMY_TIERS, enemySpawn } from './enemy-tiers.js';
 import { W, H, LEVELS, START, screenAt } from './screens.js';
 import { JUMP_V, PLAYER_W, RUN_SPEED, moveBody, steer, touchesWall, edgePoint, besideDoor, canStand } from './world.js';
 import { sfx } from './audio.js';
@@ -23,7 +23,7 @@ const COIN_SCORE = 25;
 const COIN_PICKUP_R = 48;
 const FLAG_REACH = 24;
 export const FLAG_HEIGHT = 92;
-const ENEMY_CONTACT_X = ENEMY_W / 2 - 6 + 24;
+const ENEMY_CONTACT_PADDING = 24 - 6;
 const ENEMY_SPAWN_RADIUS = 230;
 const STOMP_BOUNCE_V = 360;
 const BEST_KEY = 'romanBot.best';
@@ -262,29 +262,34 @@ function spawnEnemy(g) {
   // A fall can return the bot to its checkpoint immediately after a spawn.
   const protectedPoints = [g.player, g.respawn];
   const entries = Object.values(g.level.entries).filter(entry => entry.screen === g.screenIndex);
-  let lane, tier, x;
+  let lane, tier, spawnX;
   for (let tries = 0; tries < 30; tries++) {
     const spawn = enemySpawn(lanes[Math.floor(Math.random() * lanes.length)]);
     lane = g.screen.solids[spawn.lane];
     tier = ENEMY_TIERS[spawn.tier];
-    x = rand(lane.x0 + ENEMY_W / 2, lane.x1 - ENEMY_W / 2);
+    if (lane.x1 - lane.x0 < tier.width) continue;
+    const x = rand(lane.x0 + tier.width / 2, lane.x1 - tier.width / 2);
     // Narrow ledges hold one enemy, wide ones two.
-    const crowd = g.enemies.filter((en) => en.alive && en.min === lane.x0 + ENEMY_W / 2).length;
+    const crowd = g.enemies.filter(en => en.alive && en.lane === lane).length;
     const nearRoute = entries.some(entry => Math.abs(x - entry.x) < 90) ||
       g.screen.doors.some(door => Math.abs(x - door.x) < door.w / 2 + 60);
     const nearPlayer = protectedPoints.some(point => Math.hypot(x - point.x, lane.top - point.y) <= ENEMY_SPAWN_RADIUS);
-    if (!nearRoute && !nearPlayer && crowd < (lane.x1 - lane.x0 > 150 ? 2 : 1)) break;
-    if (tries === 29) return;
+    if (!nearRoute && !nearPlayer && crowd < (lane.x1 - lane.x0 > 150 ? 2 : 1)) {
+      spawnX = x;
+      break;
+    }
   }
+  if (spawnX === undefined) return;
   e.alive = true;
   e.tier = tier.id;
   e.hp = tier.hp;
   e.swordHit = null;
   e.flashUntil = 0;
-  e.x = x;
+  e.x = spawnX;
   e.y = lane.top;
-  e.min = lane.x0 + ENEMY_W / 2;
-  e.max = lane.x1 - ENEMY_W / 2;
+  e.lane = lane;
+  e.min = lane.x0 + tier.width / 2;
+  e.max = lane.x1 - tier.width / 2;
   e.dir = Math.random() < 0.5 ? -1 : 1;
   e.speed = rand(...tier.speed);
   e.phase = rand(0, 10);
@@ -333,9 +338,9 @@ function hitEnemy(g, e, tier) {
   }
   e.alive = false;
   g.score += tier.score;
-  burst(g, e.x, e.y - ENEMY_H / 2, '#a45be0', 22, 300);
-  burst(g, e.x, e.y - ENEMY_H / 2, tier.hitFlash.color, 8, 220);
-  floatText(g, e.x, e.y - ENEMY_H - 10, `+${tier.score}`, '#ffe27a');
+  burst(g, e.x, e.y - tier.height / 2, '#a45be0', 22, 300);
+  burst(g, e.x, e.y - tier.height / 2, tier.hitFlash.color, 8, 220);
+  floatText(g, e.x, e.y - tier.height - 10, `+${tier.score}`, '#ffe27a');
   sfx.pop();
 }
 
@@ -632,25 +637,27 @@ export function update(g, dt, input) {
     if (!e.alive) continue;
     const prevEnemyX = e.x;
     e.spawnT += dt;
-    moveEnemy(e, ENEMY_TIERS[e.tier ?? DEFAULT_ENEMY_TIER], p, dt);
+    const tier = ENEMY_TIERS[e.tier ?? DEFAULT_ENEMY_TIER];
+    moveEnemy(e, tier, p, dt);
 
-    const top = e.y - ENEMY_H;
+    const top = e.y - tier.height;
     if (fall <= 0 || prevY > top || p.y < top) continue;
     // Check overlap when the feet cross the moving enemy's top.
     const t = (top - prevY) / fall;
     const playerX = prevX + (p.x - prevX) * t;
     const enemyX = prevEnemyX + (e.x - prevEnemyX) * t;
-    if (t < stompTime && Math.abs(playerX - enemyX) < ENEMY_CONTACT_X) {
+    if (t < stompTime && Math.abs(playerX - enemyX) < tier.width / 2 + ENEMY_CONTACT_PADDING) {
       stomped = e;
       stompTime = t;
     }
   }
   if (stomped) {
-    p.y = stomped.y - ENEMY_H;
+    const tier = ENEMY_TIERS[stomped.tier ?? DEFAULT_ENEMY_TIER];
+    p.y = stomped.y - tier.height;
     p.vy = -STOMP_BOUNCE_V;
     p.onGround = false;
     p.coyote = 0;
-    hitEnemy(g, stomped, ENEMY_TIERS[stomped.tier ?? DEFAULT_ENEMY_TIER]);
+    hitEnemy(g, stomped, tier);
   }
 
   const hitting = p.attackT >= ATTACK.hitFrom && p.attackT <= ATTACK.hitTo;
@@ -660,7 +667,7 @@ export function update(g, dt, input) {
   for (const e of g.enemies) {
     if (!e.alive) continue;
     const tier = ENEMY_TIERS[e.tier ?? DEFAULT_ENEMY_TIER];
-    const ex0 = e.x - ENEMY_W / 2, ex1 = e.x + ENEMY_W / 2, ey0 = e.y - ENEMY_H;
+    const ex0 = e.x - tier.width / 2, ex1 = e.x + tier.width / 2, ey0 = e.y - tier.height;
     if (hitting && e.swordHit !== p.attackId && ex1 > ax0 && ex0 < ax1 && e.y > p.y - 120 && ey0 < p.y + 10) {
       e.swordHit = p.attackId;
       // A simultaneous stomp takes priority and consumes this swing's hit.
@@ -670,7 +677,8 @@ export function update(g, dt, input) {
     }
     alive++;
     // Harmless for half a second after spawning so a fresh enemy can't ambush.
-    if (p.invuln <= 0 && e.spawnT > 0.5 && Math.abs(p.x - e.x) < ENEMY_CONTACT_X && ey0 + 6 < p.y && e.y > p.y - 88) {
+    if (p.invuln <= 0 && e.spawnT > 0.5 &&
+        Math.abs(p.x - e.x) < tier.width / 2 + ENEMY_CONTACT_PADDING && ey0 + 6 < p.y && e.y > p.y - 88) {
       hurtPlayer(g, e.x, tier.contactDamage);
       if (p.dead) return;
     }

@@ -284,15 +284,7 @@ def skeleton_sheet(raw, name, base_y):
     return sheet
 
 
-def build_dungeon():
-    raw = os.path.join(SRC, "dungeon")
-    paintings = []
-    size = (960, 540)
-    for i in range(1, 7):
-        with Image.open(os.path.join(raw, f"dungeon-{i}-raw.png")) as source:
-            painting = source.convert("RGB").resize(size, Image.Resampling.LANCZOS)
-        paintings.append(np.array(painting, dtype=np.float32))
-
+def save_room_backgrounds(prefix, paintings):
     # The paintings already tile. Match both outer columns, then fade the
     # per-row correction into the existing artwork over a narrow strip.
     band = 24
@@ -305,19 +297,74 @@ def build_dungeon():
 
     backgrounds = {}
     for i, painting in enumerate(paintings, 1):
-        name = f"dungeon-{i}"
+        name = f"{prefix}-{i}"
         image = Image.fromarray(np.uint8(np.clip(np.rint(painting), 0, 255)))
         image.save(os.path.join(OUT, f"{name}.webp"), quality=82, method=6)
         backgrounds[name] = {"image": f"./assets/{name}.webp"}
 
-    with Image.open(os.path.join(raw, "stairs-down-raw.png")) as source:
+    return backgrounds
+
+
+def door_sprite(raw, name):
+    with Image.open(os.path.join(raw, f"{name}-raw.png")) as source:
         stairs = source.crop(alpha_bbox(source))
     stairs.thumbnail((288, 288), Image.Resampling.LANCZOS)
-    stairs.save(os.path.join(OUT, "door-stairs-down.webp"), quality=88, alpha_quality=100, method=6)
-    door = {"src": "./assets/door-stairs-down.webp", "w": stairs.width, "h": stairs.height}
+    filename = f"door-{name}.webp"
+    stairs.save(os.path.join(OUT, filename), quality=88, alpha_quality=100, method=6)
+    return {"src": f"./assets/{filename}", "w": stairs.width, "h": stairs.height}
 
+
+def room_paintings(raw, prefix):
+    for i in range(1, 7):
+        with Image.open(os.path.join(raw, f"{prefix}-{i}-raw.png")) as source:
+            yield source.convert("RGB").resize((960, 540), Image.Resampling.LANCZOS)
+
+
+def build_dungeon():
+    raw = os.path.join(SRC, "dungeon")
+    paintings = [np.array(room, dtype=np.float32) for room in room_paintings(raw, "dungeon")]
+    backgrounds = save_room_backgrounds("dungeon", paintings)
     skeletons = {name: skeleton_sheet(raw, name, base_y) for name, base_y in SKELETON_BASES.items()}
-    return backgrounds, door, skeletons
+    return backgrounds, door_sprite(raw, "stairs-down"), skeletons
+
+
+def frost_bot_sheet(raw):
+    # Anchor under the body. The club extends to the right and below it.
+    anchor_x, anchor_y = 585, 1015
+    with Image.open(os.path.join(raw, "frost-bot-raw.png")) as source:
+        box = alpha_bbox(source)
+        pose = source.crop(box)
+    pose.thumbnail((208, 208), Image.Resampling.LANCZOS)
+    scale = pose.height / (box[3] - box[1])
+    cells = []
+    for lift in [0, 2, 5, 7, 5, 2]:
+        frame = Image.new("RGBA", (pose.width, pose.height + 7))
+        frame.paste(pose, (0, 7 - lift))
+        cells.append(frame)
+    sheet = save_sheet(cells, "frost-bot.webp", cols=len(cells))
+    sheet.update(fps=8, anchorX=round((anchor_x - box[0]) * pose.width / (box[2] - box[0]), 2),
+                 anchorY=round(7 + (anchor_y - box[1]) * scale, 2),
+                 bodyH=round((anchor_y - box[1]) * scale, 2), facing=1)
+    return sheet
+
+
+def build_alps():
+    raw = os.path.join(SRC, "alps")
+    paintings = []
+    for i, room in enumerate(room_paintings(raw, "alps-cave"), 1):
+        # Connect the stone shelf across rooms 4 and 5. Trim the short
+        # return face at the left of room 5, then align the shelf heights
+        # while preserving the snow floor and the cave ceiling.
+        if i == 5:
+            room = room.resize(room.size, Image.Resampling.LANCZOS, box=(28, 0, 960, 540))
+        if i in (4, 5):
+            shelf = 369 if i == 4 else 350
+            anchors = [(0, 0), (280, 280), (shelf, 357), (431, 431), (540, 540)]
+            mesh = [((0, y, 960, end), (0, a, 0, b, 960, b, 960, a))
+                    for (a, y), (b, end) in zip(anchors, anchors[1:])]
+            room = room.transform(room.size, Image.Transform.MESH, mesh, Image.Resampling.BICUBIC)
+        paintings.append(np.array(room, dtype=np.float32))
+    return save_room_backgrounds("alps-cave", paintings), door_sprite(raw, "stairs-up"), frost_bot_sheet(raw)
 
 
 def human(n):
@@ -329,6 +376,7 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--levels", action="store_true", help="only build surface level art")
     mode.add_argument("--dungeon", action="store_true", help="only build dungeon rooms, stairs and skeletons")
+    mode.add_argument("--alps", action="store_true", help="only build Alpine caves, stairs and frost bot")
     mode.add_argument("--hearts", action="store_true", help="only build collectible heart art and sound")
     mode.add_argument("--coins", action="store_true", help="only draw and optimize the Roman coin sheet")
     mode.add_argument("--idle", action="store_true", help="only build player idle animations")
@@ -360,6 +408,11 @@ def main():
         manifest["doors"]["stairs-down"] = stairs
         manifest.pop("skeleton", None)  # discard the old manifest entry on a partial rebuild
         manifest["skeletons"] = skeletons
+    if full_build or args.alps:
+        backgrounds, stairs, frost_bot = build_alps()
+        manifest["backgrounds"].update(backgrounds)
+        manifest["doors"]["stairs-up"] = stairs
+        manifest["frostBot"] = frost_bot
     if full_build or args.sounds:
         swipe_names = sword_swipe_sounds()
         manifest["swordSwipes"] = ["./assets/" + name for name in swipe_names]
@@ -382,6 +435,9 @@ def main():
         pairs += [(f"dungeon/dungeon-{i}-raw.png", [f"dungeon-{i}.webp"]) for i in range(1, 7)]
         pairs.append(("dungeon/stairs-down-raw.png", ["door-stairs-down.webp"]))
         pairs += [(f"dungeon/{name}-raw.png", [f"{name}.webp"]) for name in SKELETON_BASES]
+    if full_build or args.alps:
+        pairs += [(f"alps/alps-cave-{i}-raw.png", [f"alps-cave-{i}.webp"]) for i in range(1, 7)]
+        pairs += [("alps/stairs-up-raw.png", ["door-stairs-up.webp"]), ("alps/frost-bot-raw.png", ["frost-bot.webp"])]
     if full_build:
         pairs.extend([("bg-nohearts.gif", ["bg.mp4", "bg.webp"]), ("char2.gif", ["idle.webp"]),
                       ("char1.gif", ["attack.webp"]),

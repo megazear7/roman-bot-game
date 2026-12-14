@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'roman-bot-';
-const CACHE_VERSION = 'v16'; // Bump on each release that changes docs/.
+const CACHE_VERSION = 'v17'; // Bump on each release that changes docs/.
 const CACHE = CACHE_PREFIX + CACHE_VERSION;
 const SCOPE = self.registration.scope;
 const INDEX_URL = new URL('./index.html', SCOPE).href;

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import M from '../docs/js/asset-manifest.js';
-import { DEFAULT_ENEMY_TIER, ENEMY_TIERS, ENEMY_H, enemySpawn } from '../docs/js/enemy-tiers.js';
-import { ATTACK, createGame, goToLevel, startGame, update } from '../docs/js/game.js';
+import { DEFAULT_ENEMY_TIER, ENEMY_TIERS, ENEMY_W, ENEMY_H, enemySpawn } from '../docs/js/enemy-tiers.js';
+import { ATTACK, PLAYER_H, createGame, goToLevel, startGame, update } from '../docs/js/game.js';
+import { render } from '../docs/js/render.js';
 import { LEVELS, screenAt } from '../docs/js/screens.js';
 import { STEP } from '../docs/js/world.js';
 
@@ -32,6 +33,23 @@ function combat(t, tier) {
 function swing(g) {
   tick(g, { attack: true });
   for (let i = 0; i < 50; i++) tick(g);
+}
+
+function renderedEnemy(g, sprite) {
+  const sheet = {};
+  let facing, drawn;
+  const ctx = new Proxy({
+    canvas: { width: 1024, height: 576 },
+    createRadialGradient() { return { addColorStop() {} }; },
+    scale(x) { facing = x; },
+    drawImage(image, ...args) {
+      if (image !== sheet) return;
+      drawn = { facing, frameX: args[0], height: args[7] * sprite.bodyH / sprite.h };
+    },
+  }, { get: (target, name) => target[name] ?? (() => {}) });
+  const view = { scale: 1, dpr: 1, ox: 0, oy: 0, vw: 1024, vh: 576, safe: { top: 0, left: 0, right: 0 } };
+  render(ctx, g, { [sprite.src]: sheet }, view, { joy: {} });
+  return drawn;
 }
 
 test('tier stats and defaults keep every surface spawn a slime', () => {
@@ -117,7 +135,61 @@ test('typed spawns keep their distance and chase inside their lane', t => {
   assert.equal(e.x, e.max);
 });
 
-for (const [tier, hits, score] of [['skeleton', 2, 20], ['skeleton-elite', 3, 35]]) {
+test('Alpine frost bots patrol faster than slimes, bob and face both directions', t => {
+  t.mock.method(Math, 'random', () => 0.5);
+  const g = createGame();
+  startGame(g);
+  assert(goToLevel(g, 'alps', 'west'));
+  const e = g.enemies.find(enemy => enemy.alive);
+  assert.equal(e?.tier, 'frost-bot');
+  assert.equal(e.hp, 3);
+  assert.equal(e.speed, 66);
+  const { speed, sprite } = ENEMY_TIERS[e.tier];
+  assert.deepEqual(speed, ENEMY_TIERS.slime.speed.map(value => value + 12));
+  assert.equal(sprite.src, './assets/frost-bot.webp');
+  assert.equal(sprite.facing, 1);
+  g.enemies = [e];
+  e.spawnedAt = g.time - 0.4;
+  const before = e.x;
+  tick(g);
+  assert.equal(e.x, before + e.speed * STEP);
+  const right = renderedEnemy(g, sprite);
+  assert.equal(right.facing, 1);
+  assert(Math.abs(right.height - PLAYER_H) < 1e-9);
+
+  e.x = e.max;
+  g.time += 1 / sprite.fps;
+  tick(g);
+  assert.equal(e.dir, -1);
+  const left = renderedEnemy(g, sprite);
+  assert.equal(left.facing, -1);
+  assert.notEqual(left.frameX, right.frameX);
+  tick(g);
+  assert.equal(e.x, e.max - e.speed * STEP);
+});
+
+for (const tier of ['skeleton', 'skeleton-elite']) {
+  test(`${tier} draws and collides at two thirds of its former size`, t => {
+    const { g, e, p } = combat(t, tier);
+    const { width, height, sprite } = ENEMY_TIERS[tier];
+    assert.equal(width, ENEMY_W * (2 / 3));
+    assert.equal(height, ENEMY_H * (2 / 3));
+    assert.equal(e.min, width / 2);
+    assert.equal(e.max, g.screen.solids[0].x1 - width / 2);
+    e.spawnedAt = g.time - 1;
+    assert(Math.abs(renderedEnemy(g, sprite).height - PLAYER_H * (2 / 3)) < 1e-9);
+
+    // 37 px was inside the old contact range of 41 px.
+    p.x = e.x - 37;
+    tick(g);
+    assert.equal(g.lives, 3);
+    p.x = e.x - 32;
+    tick(g);
+    assert.equal(g.lives, 3 - ENEMY_TIERS[tier].contactDamage);
+  });
+}
+
+for (const [tier, hits, score] of [['skeleton', 2, 20], ['skeleton-elite', 3, 35], ['frost-bot', 3, 30]]) {
   test(`${tier} takes ${hits} separate sword swings and scores once`, t => {
     const { g, e, p } = combat(t, tier);
     for (let remaining = hits - 1; remaining >= 0; remaining--) {
@@ -142,7 +214,7 @@ for (const [tier, hits, score] of [['skeleton', 2, 20], ['skeleton-elite', 3, 35
 
 test('a stomp bounces, flashes and costs one HP even during a sword swing', t => {
   const { g, e, p } = combat(t, 'skeleton');
-  const top = e.y - ENEMY_H;
+  const top = e.y - ENEMY_TIERS.skeleton.height;
   tick(g, { attack: true });
   while (p.attackT + STEP < ATTACK.hitFrom) tick(g);
   Object.assign(p, { x: e.x, y: top - 1, vy: 300, onGround: false });

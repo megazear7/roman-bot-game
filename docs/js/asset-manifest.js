@@ -104,6 +104,24 @@ export default {
     },
     "dungeon-6": {
       "image": "./assets/dungeon-6.webp"
+    },
+    "alps-cave-1": {
+      "image": "./assets/alps-cave-1.webp"
+    },
+    "alps-cave-2": {
+      "image": "./assets/alps-cave-2.webp"
+    },
+    "alps-cave-3": {
+      "image": "./assets/alps-cave-3.webp"
+    },
+    "alps-cave-4": {
+      "image": "./assets/alps-cave-4.webp"
+    },
+    "alps-cave-5": {
+      "image": "./assets/alps-cave-5.webp"
+    },
+    "alps-cave-6": {
+      "image": "./assets/alps-cave-6.webp"
     }
   },
   "doors": {
@@ -126,6 +144,11 @@ export default {
       "src": "./assets/door-stairs-down.webp",
       "w": 288,
       "h": 221
+    },
+    "stairs-up": {
+      "src": "./assets/door-stairs-up.webp",
+      "w": 288,
+      "h": 287
     }
   },
   "floatingHeart": {
@@ -417,5 +440,20 @@ export default {
       "bodyH": 143.92,
       "facing": -1
     }
+  },
+  "frostBot": {
+    "src": "./assets/frost-bot.webp",
+    "w": 194,
+    "h": 215,
+    "cellW": 198,
+    "cellH": 219,
+    "pad": 2,
+    "cols": 6,
+    "count": 6,
+    "fps": 8,
+    "anchorX": 74.66,
+    "anchorY": 198.05,
+    "bodyH": 191.05,
+    "facing": 1
   }
 };
