@@ -76,9 +76,9 @@ manifest and `bg2` pair in place. Neither command re-encodes existing
 
 ### Level art
 
-New files live directly in `docs/assets/`. Each screen uses its ID as the
-filename stem. Door sprites use `door-<kind>`. The original Rome screens
-keep their `bg` and `bg2` names.
+Level images live directly in `docs/assets/`. The six added screens reuse
+their levels' existing paintings, sometimes mirrored, with new limestone
+steps, stars and slime lanes. Door sprites use `door-<kind>`.
 
 | Output | Format | Size |
 | --- | --- | --- |
@@ -156,9 +156,9 @@ black with a loading hint until the destination is ready.
 
 | Level | Screens from west to east | Entries | West edge | East edge |
 | --- | --- | --- | --- | --- |
-| Ruins of Rome (`rome`) | `screen-1`, `screen-2`, `rome-3` | `start`, `tiber`, `ostia-road`, `gate` | wall | wall |
-| Italian Countryside (`fields`) | `fields-1`, `fields-2`, `fields-3` | `west`, `ostia-path` | `rome.gate` | wall |
-| Port of Ostia (`docks`) | `docks-1`, `docks-2`, `docks-3` | `west`, `boat`, `east` | `fields.ostia-path` | `rome.ostia-road` |
+| Ruins of Rome (`rome`) | `screen-1`, `screen-2`, `rome-3`, `rome-4`, `rome-5` | `start`, `tiber`, `ostia-road`, `gate` | wall | wall |
+| Italian Countryside (`fields`) | `fields-1`, `fields-2`, `fields-3`, `fields-4`, `fields-5` | `west`, `ostia-path` | `rome.gate` | wall |
+| Port of Ostia (`docks`) | `docks-1`, `docks-2`, `docks-quay`, `docks-cranes`, `docks-3` | `west`, `boat`, `east` | `fields.ostia-path` | `rome.ostia-road` |
 
 Stand on the ground at a gate, sign or boat to see its destination. Hold
 until the gold ring fills clockwise. A quick tap still swings the sword.
@@ -177,7 +177,7 @@ An arrival inside an edge zone must leave it and come back to cross again.
 | `screen-2` | `ostia-road` | Via Ostiensis - to the Port of Ostia | `docks.east`, facing left |
 | `rome-3` | `gate` | Porta - to the Italian countryside | `fields.west` |
 | `fields-2` | `ostia-path` | Path to the Port of Ostia | `docks.west` |
-| `fields-3` | `alps` | The Alps (coming soon) | inactive |
+| `fields-5` | `alps` | The Alps (coming soon) | inactive |
 | `docks-1` | `boat` | Barge up the Tiber to Rome | `rome.tiber` |
 
 ### Travel rules
@@ -259,7 +259,8 @@ from near its lip to the high ledge (y=243). This splits the climb into
    standing points and every neighbouring pair in both directions. It uses
    the physics constants from `docs/js/world.js`, limits climbs and gaps to
    80% of the theoretical height and reach (including reduced reach uphill),
-   then simulates landings using the game's 120 Hz collision and steering code.
+   then simulates a continuous route from each arrival and respawn point using
+   the game's 120 Hz collision and steering code.
 
 After starting a run, try these console hooks. Teleport resets travel history.
 The travel hooks bypass interaction timing and return false for a missing
@@ -295,9 +296,9 @@ for each release).
 ## Tests
 
 The Node checks need no installed packages. The travel test drives the
-engine through taps, holds, interruptions, a fall, a westbound crossing of
-screen 2, the Rome–countryside–Ostia loop, a walk west across all three
-docks screens, every edge link and nested returns with temporary map data.
+engine through all 15 screens in both directions, checks slime spawn
+clearance at arrivals and covers held doors, the Rome–countryside–Ostia
+loop, every edge link and nested returns with temporary map data.
 The heart test covers pickups, the three-life cap, travel, reload and restart.
 
 ```sh

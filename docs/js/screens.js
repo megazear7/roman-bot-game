@@ -1,6 +1,7 @@
 // 1024x576 world coordinates. Solids run left to right, with gaps wherever
 // consecutive blocks don't meet. Each top is walkable and each side is a wall.
 // Backgrounds are { video, poster } or { image }, relative to the document.
+// A reused painting can also be mirrored.
 // Doors use bottom-centre coordinates, like entries and respawn points.
 // A null door target marks a future route. Outer edges are 'wall', a
 // static { level, entry } link or null to retrace travel history.
@@ -70,11 +71,11 @@ const SCREEN_2 = {
   enemies: { max: 4, lanes: [0, 2, 4] }, // patrol the painted ledges, keeping the new step clear
 };
 
-// New paintings have safe ground at both margins. Keep respawns on
-// those surfaces even when the two ends are at different elevations.
-function screen(id, solids, stars, enemies, doors = [], hearts = []) {
+// Keep respawns on the outer surfaces even when the two ends are at
+// different elevations.
+function screen(id, solids, stars, enemies, doors = [], hearts = [], background = M.backgrounds[id]) {
   return {
-    id, background: M.backgrounds[id], solids, stars, enemies, doors, hearts,
+    id, background, solids, stars, enemies, doors, hearts,
     bounds: { left: 0, right: W },
     respawn: {
       left: { x: 90, y: solids[0].top, facing: 'right' },
@@ -96,6 +97,34 @@ const ROME_3 = screen('rome-3', [
   id: 'gate', kind: 'gate', x: 746, y: 444, w: 197, h: 179,
   label: 'Porta - to the Italian countryside', target: { level: 'fields', entry: 'west' },
 }]);
+
+const ROME_4 = screen('rome-4', [
+  { x0: 0, x1: 205, top: 444 },
+  { x0: 205, x1: 356, top: 381, stoneBase: 444 },
+  { x0: 356, x1: 490, top: 444 },
+  { x0: 490, x1: 575, top: 389 },
+  { x0: 575, x1: 659, top: 348 },
+  { x0: 659, x1: 743, top: 324 },
+  { x0: 743, x1: W, top: 243 },
+], [
+  { x: 148, y: 398 }, { x: 285, y: 331 }, { x: 419, y: 365 },
+  { x: 538, y: 286 }, { x: 685, y: 267 }, { x: 812, y: 146 },
+], { max: 3, lanes: [0, 1, 4, 6] }, [], [], {
+  image: M.backgrounds['rome-3'].poster, overlap: M.backgrounds['rome-3'].overlap, mirrored: true,
+});
+
+const ROME_5 = screen('rome-5', [
+  { x0: 0, x1: 196, top: 243 },
+  { x0: 196, x1: 352, top: 203, stoneBase: 243 },
+  { x0: 466, x1: 608, top: 295, stoneBase: 392 },
+  { x0: 608, x1: 720, top: 392 },
+  { x0: 720, x1: 836, top: 325 },
+  { x0: 836, x1: W, top: 243 },
+], [
+  { x: 145, y: 188 }, { x: 284, y: 150 }, { x: 405, y: 203 },
+  { x: 564, y: 248 }, { x: 665, y: 315 }, { x: 903, y: 135 },
+  { x: 973, y: 195 },
+], { max: 3, lanes: [1, 2, 4, 5] }, [], [], { image: M.backgrounds['screen-2'].poster });
 
 const FIELDS_1 = screen('fields-1', [
   { x0: 0, x1: 428, top: 333 },
@@ -126,10 +155,33 @@ const FIELDS_3 = screen('fields-3', [
 ], [
   { x: 178, y: 269 }, { x: 299, y: 203 }, { x: 411, y: 299 },
   { x: 573, y: 334 }, { x: 682, y: 249 }, { x: 774, y: 395 },
-], { max: 3, lanes: [0, 1, 2] }, [{
-  id: 'alps', kind: 'sign', x: 906, y: 442, w: 60, h: 126,
+], { max: 3, lanes: [0, 1, 2] });
+
+const FIELDS_4 = screen('fields-4', [
+  { x0: 0, x1: 128, top: 442 },
+  { x0: 128, x1: 220, top: 382, stoneBase: 442 },
+  { x0: 220, x1: 316, top: 442 },
+  { x0: 316, x1: 521, top: 381 },
+  { x0: 521, x1: 729, top: 346 },
+  { x0: 729, x1: W, top: 316 },
+], [
+  { x: 106, y: 394 }, { x: 190, y: 237 }, { x: 399, y: 333 },
+  { x: 560, y: 291 }, { x: 690, y: 272 }, { x: 864, y: 221 },
+], { max: 3, lanes: [1, 3, 4, 5] }, [], [], { ...M.backgrounds['fields-3'], mirrored: true });
+
+const FIELDS_5 = screen('fields-5', [
+  { x0: 0, x1: 295, top: 316 },
+  { x0: 295, x1: 503, top: 346 },
+  { x0: 503, x1: 708, top: 381 },
+  { x0: 708, x1: 842, top: 442 },
+  { x0: 842, x1: W, top: 384, stoneBase: 442 },
+], [
+  { x: 182, y: 191 }, { x: 327, y: 293 }, { x: 459, y: 279 },
+  { x: 566, y: 332 }, { x: 729, y: 301 }, { x: 812, y: 393 },
+], { max: 3, lanes: [0, 1, 2, 3] }, [{
+  id: 'alps', kind: 'sign', x: 941, y: 384, w: 60, h: 126,
   label: 'The Alps (coming soon)', target: null,
-}]);
+}], [], M.backgrounds['fields-3']);
 
 const DOCKS_1 = screen('docks-1', [
   { x0: 0, x1: 448, top: 411 },
@@ -153,6 +205,28 @@ const DOCKS_2 = screen('docks-2', [
   { x: 570, y: 291 }, { x: 737, y: 204 }, { x: 908, y: 365 },
 ], { max: 3, lanes: [0, 1, 2] });
 
+const DOCKS_QUAY = screen('docks-quay', [
+  { x0: 0, x1: 158, top: 411 },
+  { x0: 158, x1: 325, top: 351, stoneBase: 411 },
+  { x0: 325, x1: 448, top: 411 },
+  { x0: 448, x1: 838, top: 338 },
+  { x0: 838, x1: W, top: 411 },
+], [
+  { x: 121, y: 362 }, { x: 231, y: 273 }, { x: 372, y: 361 },
+  { x: 516, y: 264 }, { x: 682, y: 291 }, { x: 896, y: 317 },
+], { max: 3, lanes: [1, 2, 3] }, [], [], M.backgrounds['docks-1']);
+
+const DOCKS_CRANES = screen('docks-cranes', [
+  { x0: 0, x1: 442, top: 411 },
+  { x0: 442, x1: 571, top: 338 },
+  { x0: 571, x1: 718, top: 274, stoneBase: 338 },
+  { x0: 718, x1: 840, top: 338 },
+  { x0: 840, x1: W, top: 411 },
+], [
+  { x: 146, y: 362 }, { x: 340, y: 361 }, { x: 494, y: 238 },
+  { x: 641, y: 219 }, { x: 766, y: 288 }, { x: 929, y: 361 },
+], { max: 2, lanes: [0, 2, 4] }, [], [], M.backgrounds['docks-2']);
+
 const DOCKS_3 = screen('docks-3', [
   { x0: 0, x1: 585, top: 411 },
   { x0: 585, x1: 908, top: 452 }, // paved approach, above the steps
@@ -163,15 +237,15 @@ const DOCKS_3 = screen('docks-3', [
 ], { max: 2, lanes: [0, 1] }, [], [{ id: 'east-walkway', x: 965, y: 196 }]);
 
 export const SCREENS = [
-  SCREEN_1, SCREEN_2, ROME_3,
-  FIELDS_1, FIELDS_2, FIELDS_3,
-  DOCKS_1, DOCKS_2, DOCKS_3,
+  SCREEN_1, SCREEN_2, ROME_3, ROME_4, ROME_5,
+  FIELDS_1, FIELDS_2, FIELDS_3, FIELDS_4, FIELDS_5,
+  DOCKS_1, DOCKS_2, DOCKS_QUAY, DOCKS_CRANES, DOCKS_3,
 ];
 
 export const LEVELS = {
   rome: {
     id: 'rome', name: 'Ruins of Rome',
-    screens: [SCREEN_1.id, SCREEN_2.id, ROME_3.id],
+    screens: [SCREEN_1.id, SCREEN_2.id, ROME_3.id, ROME_4.id, ROME_5.id],
     entries: {
       start: { screen: 0, ...SCREEN_1.respawn.left },
       gate: { screen: 2, x: 890, y: 444, facing: 'right' },
@@ -182,7 +256,7 @@ export const LEVELS = {
   },
   fields: {
     id: 'fields', name: 'Italian Countryside',
-    screens: [FIELDS_1.id, FIELDS_2.id, FIELDS_3.id],
+    screens: [FIELDS_1.id, FIELDS_2.id, FIELDS_3.id, FIELDS_4.id, FIELDS_5.id],
     entries: {
       west: { screen: 0, x: 80, y: 333, facing: 'right' },
       'ostia-path': { screen: 1, x: 334, y: 448, facing: 'left' },
@@ -191,10 +265,10 @@ export const LEVELS = {
   },
   docks: {
     id: 'docks', name: 'Port of Ostia',
-    screens: [DOCKS_1.id, DOCKS_2.id, DOCKS_3.id],
+    screens: [DOCKS_1.id, DOCKS_2.id, DOCKS_QUAY.id, DOCKS_CRANES.id, DOCKS_3.id],
     entries: {
       west: { screen: 0, x: 80, y: 411, facing: 'right' },
-      east: { screen: 2, x: W - 80, y: 411, facing: 'left' },
+      east: { screen: 4, x: W - 80, y: 411, facing: 'left' },
       boat: { screen: 0, x: 389, y: 411, facing: 'right' },
     },
     edges: {

@@ -520,7 +520,7 @@ try {
   await arrive('fields', 'west');
   check('slide blocked until neighbour loads', await fixture.evaluate(() => !romanBot.travelEdge('right')));
   releaseNext();
-  await fixture.waitForFunction(() => romanBot.game.isScreenReady(romanBot.screens[4]));
+  await fixture.waitForFunction(() => romanBot.game.isScreenReady(romanBot.screens.find(sc => sc.id === 'fields-2')));
   check('slide released after decode', await fixture.evaluate(() => romanBot.travelEdge('right')));
   await fixture.waitForFunction(rendered);
   await holdDoor('ostia-path');
@@ -537,18 +537,25 @@ try {
       romanBot.teleport(level, entry), [id, key]));
     await arrive(id, key);
   }
-  // Include the two screens without named entries and check the inert sign.
-  for (const [id, key] of [['docks', 'west'], ['fields', 'ostia-path']]) {
+  // Visit the next dock screen and follow the countryside to the inert sign.
+  for (const [id, key, steps] of [['docks', 'west', 1], ['fields', 'ostia-path', 3]]) {
     await fixture.evaluate(([id, key]) => romanBot.teleport(id, key), [id, key]);
-    check(`${id} next screen`, await fixture.evaluate(() => romanBot.travelEdge('right')));
-    await fixture.waitForFunction(rendered);
+    for (let i = 0; i < steps; i++) {
+      await fixture.waitForFunction(() => {
+        const { game, screens } = romanBot;
+        const next = screens.find(sc => sc.id === game.level.screens[game.screenIndex + 1]);
+        return game.isScreenReady(next);
+      });
+      check(`${id} next screen`, await fixture.evaluate(() => romanBot.travelEdge('right')));
+      await fixture.waitForFunction(rendered);
+    }
   }
   await overlapDoor();
   await fixture.keyboard.down('e');
   await sleep(1100);
   await fixture.keyboard.up('e');
   check('Alps sign stays put', await fixture.evaluate(() =>
-    romanBot.location().screen === 'fields-3' && !romanBot.travelDoor('alps') && !romanBot.game.fade &&
+    romanBot.location().screen === 'fields-5' && !romanBot.travelDoor('alps') && !romanBot.game.fade &&
     !window.drawnLabels.has('E') && !romanBot.game.doorProgress));
   await fixture.evaluate(() => romanBot.teleport('rome', 'ostia-road'));
   await holdDoor('ostia-road', 'ArrowDown');
@@ -577,6 +584,8 @@ try {
     await fixture.waitForFunction(rendered, null, { timeout: 5000 });
     check(`walk west to ${screen}`, await fixture.evaluate(id => romanBot.game.screen.id === id, screen));
   }
+  await west('docks-cranes');
+  await west('docks-quay');
   await west('docks-2');
   await west('docks-1');
   await west('fields-2');

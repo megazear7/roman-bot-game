@@ -42,6 +42,7 @@ const bgs = SCREENS.map(({ background }, i) => {
 const backdrops = SCREENS.map((sc, i) => {
   const el = document.createElement('img');
   el.className = 'bg-backdrop';
+  if (sc.background.mirrored) el.style.transform = 'scale(-1.1, 1.1)';
   el.id = `backdrop${i}`;
   el.setAttribute('aria-hidden', 'true');
   document.body.insertBefore(el, bgs[0]);
@@ -88,10 +89,11 @@ function resize() {
   for (const [i, v] of bgs.entries()) {
     // The first 24 source pixels overlap the previous painting. Display
     // them once, keeping the remaining art in the 1024-unit world rect.
-    const overlap = SCREENS[i].background.overlap || 0;
+    const { overlap = 0, mirrored } = SCREENS[i].background;
     const extra = W * view.scale * overlap / (960 - overlap);
     Object.assign(v.style, {
-      left: `${-extra}px`, top: `${view.oy}px`,
+      // After mirroring, the cropped strip sits beyond the right edge.
+      left: `${mirrored ? 0 : -extra}px`, top: `${view.oy}px`,
       clipPath: extra ? `inset(0 0 0 ${extra}px)` : 'none',
       width: `${W * view.scale + extra}px`, height: `${H * view.scale}px`,
     });
@@ -217,7 +219,8 @@ function syncBackgrounds() {
     if (!visible) continue;
     backdrop.style.opacity = String(current ? q : 1 - q);
     const x = view.ox + (current ? 1 - q : -q) * (slide?.dir ?? 1) * W * view.scale;
-    v.style.transform = `translateX(${x}px)`;
+    const flip = SCREENS[i].background.mirrored ? ' scaleX(-1)' : '';
+    v.style.transform = `translateX(${x}px)${flip}`;
   }
   backgroundsDirty = !!slide; // one final pass after landing
 }

@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict';
+import { H } from '../docs/js/screens.js';
+import { STEP, JUMP_V, PLAYER_W, canStand, moveBody, steer } from '../docs/js/world.js';
+
+function step(sc, p, moveX, jumpHeld = false) {
+  steer(p, moveX, STEP);
+  if (jumpHeld) {
+    p.vy = -JUMP_V;
+    p.onGround = false;
+  }
+  moveBody(p, STEP, sc);
+}
+
+function jumpTo(sc, from, to, start, dir) {
+  const run = { ...start };
+  const approach = [];
+  const centre = (to.x0 + to.x1) / 2;
+  // Try each grounded launch along the approach. Vary when to release the
+  // stick so a narrow landing can be reached without running off its end.
+  while (run.onGround && run.y === from.top && run.x >= from.x0 && run.x <= from.x1) {
+    const clearance = PLAYER_W / 2;
+    for (const brakeAt of [centre - dir * clearance, centre, centre + dir * clearance]) {
+      const p = { ...run };
+      const jump = [];
+      for (let i = 0; i < 2 / STEP; i++) {
+        const moveX = (brakeAt - p.x) * dir > 0 ? dir : 0;
+        const jumpHeld = i === 0;
+        jump.push({ moveX, jumpHeld });
+        step(sc, p, moveX, jumpHeld);
+        if (p.y > H) break;
+        if (!p.onGround) continue;
+        if (p.y !== to.top || p.x < to.x0 || p.x > to.x1 || !canStand(sc, p)) break;
+        if (!moveX && Math.abs(p.vx) < 0.1) return { p, inputs: [...approach, ...jump] };
+      }
+    }
+    const x = run.x;
+    step(sc, run, dir);
+    if (run.x === x) break;
+    approach.push({ moveX: dir });
+  }
+}
+
+// Plan from a real arrival point, carrying the landing position and
+// velocity into each successive jump. The travel test replays these
+// controls through the full game update, including the final edge hold.
+export function planCrossing(sc, start, dir) {
+  const path = dir > 0 ? sc.solids : [...sc.solids].reverse();
+  let p = { x: start.x, y: start.y, vx: 0, vy: 0, w: PLAYER_W, onGround: true };
+  const inputs = [];
+  for (let i = 1; i < path.length; i++) {
+    const from = path[i - 1], to = path[i];
+    const jump = jumpTo(sc, from, to, p, dir);
+    assert(jump, `${sc.id}: no continuous landing from x=${from.x0} to x=${to.x0}`);
+    p = jump.p;
+    inputs.push(...jump.inputs);
+  }
+  return inputs;
+}
