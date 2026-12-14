@@ -323,13 +323,21 @@ try {
   check('touch ring enters Ostia facing west', await game(() => romanBot.location().screen === 'docks-3' &&
     romanBot.game.player.x === 944 && romanBot.game.player.dir === -1 && romanBot.game.travelStack.length === 1));
   await page.keyboard.down('ArrowRight');
+  await page.waitForFunction(() => romanBot.game.player.x >= romanBot.game.screen.flag.x - 20);
+  await page.keyboard.up('ArrowRight');
+  check('walking up to the Ostia flag leaves the checkpoint unset', await game(() =>
+    localStorage.getItem('romanBot.checkpoint') === null));
+  await page.keyboard.down('e');
+  await page.waitForFunction(() => romanBot.game.toast.text === 'Checkpoint saved', null, { timeout: 2500 });
+  await page.keyboard.up('e');
+  const checkpoint = await game(() => JSON.parse(localStorage.getItem('romanBot.checkpoint')));
+  check('holding at the Ostia flag saves the checkpoint', checkpoint?.level === 'docks' && checkpoint.screen === 'docks-3');
+  await page.keyboard.down('ArrowRight');
   await page.waitForFunction(() => !!romanBot.game.fade, null, { timeout: 2500 });
   await page.keyboard.up('ArrowRight');
   await page.waitForFunction(() => !romanBot.game.fade);
   check('east edge returns to Rome road with history', await game(() =>
     romanBot.location().screen === 'screen-2' && romanBot.game.player.x === 260 && romanBot.game.travelStack.length === 2));
-  const checkpoint = await game(() => JSON.parse(localStorage.getItem('romanBot.checkpoint')));
-  check('passing the Ostia flag saves the checkpoint', checkpoint?.level === 'docks' && checkpoint.screen === 'docks-3');
 
   // Game over and restart.
   await game(() => { romanBot.game.lives = 1; romanBot.game.player.x = 417; romanBot.game.player.y = 100; });

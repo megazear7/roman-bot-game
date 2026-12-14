@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { createGame, startGame, update, goToLevel, travelEdge, travelDoor, nearbyDoor } from '../docs/js/game.js';
 import { createInput } from '../docs/js/input.js';
-import { LEVELS, SCREENS, screenAt } from '../docs/js/screens.js';
+import { LEVELS, SCREENS, screenAt, START } from '../docs/js/screens.js';
 import { STEP, edgePoint } from '../docs/js/world.js';
 import { planCrossing } from './screen-crossing.mjs';
 
@@ -440,8 +440,10 @@ assert(!travelEdge(g, 'left'));
 assert(travelDoor(g, 'test'));
 startGame(g);
 assert(!g.fade && !g.travelStack.length);
-assert.equal(g.screen.id, g.checkpoint.screen);
-position(g.checkpoint.x, g.checkpoint.y, -1);
+assert.equal(g.checkpoint, null);
+const entry = LEVELS[START.level].entries[START.entry];
+assert.equal(g.screen, screenAt(LEVELS[START.level], entry.screen));
+position(entry.x, entry.y, 1);
 console.log('PASS door, static edge, loop, nested returns, restart and invalid targets');
 
 function touchStar(star) {

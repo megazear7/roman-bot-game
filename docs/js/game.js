@@ -22,6 +22,7 @@ export const ATTACK = {
 const STAR_SCORE = 25;
 const STAR_PICKUP_R = 48;
 const FLAG_REACH = 24;
+export const FLAG_HEIGHT = 92;
 const ENEMY_CONTACT_X = ENEMY_W / 2 - 6 + 24;
 const ENEMY_SPAWN_RADIUS = 230;
 const STOMP_BOUNCE_V = 360;
@@ -30,7 +31,7 @@ const HEARTS_KEY = 'romanBot.collectedHearts';
 const CHECKPOINT_KEY = 'romanBot.checkpoint';
 const FADE_HALF = 0.4;
 const DOOR_WALK = 0.3;
-const DOOR_HOLD = 1;
+const HOLD_DURATION = 1;
 const HISTORY_LIMIT = 16;
 export const EDGE_HOLD = 0.5;
 export const EDGE_DIST = 20;
@@ -136,7 +137,7 @@ export function createGame() {
     slide: null,
     edgeT: 0,
     edgeArmed: false,
-    doorHold: null,
+    doorHold: null, // shared by door and checkpoint holds
     doorProgress: 0,
     doorBlocked: false,
     player: {
@@ -370,13 +371,8 @@ function collectHeart(g) {
   }
 }
 
-function reachFlag(g) {
-  const { flag, id } = g.screen;
-  const p = g.player;
-  if (!flag || !p.onGround || p.y !== flag.y || Math.abs(p.x - flag.x) > FLAG_REACH) return;
-  if (g.checkpoint?.level === g.level.id && g.checkpoint.screen === id) return;
-
-  g.checkpoint = { level: g.level.id, screen: id, x: flag.x, y: flag.y };
+function saveCheckpoint(g, flag) {
+  g.checkpoint = { level: g.level.id, screen: g.screen.id, x: flag.x, y: flag.y };
   try {
     localStorage.setItem(CHECKPOINT_KEY, JSON.stringify(g.checkpoint));
     g.toast.text = 'Checkpoint saved';
@@ -416,32 +412,43 @@ function canTravel(g) {
   return g.state === 'playing' && !g.player.dead && !g.slide && !g.fade;
 }
 
-// The same grounded overlap controls the prompt, pointer routing and hold.
 export function nearbyDoor(g) {
   const p = g.player;
   if (!canTravel(g) || !p.onGround || p.stun > 0) return;
   return g.screen.doors.find(d => Math.abs(p.x - d.x) < (p.w + d.w) / 2 && p.y === d.y);
 }
 
-export const ringY = door => door.y - door.h - 32;
+// The same grounded overlap controls the prompt, pointer routing and hold.
+export function nearbyHoldTarget(g) {
+  const door = nearbyDoor(g);
+  if (door?.target) return door;
+  const { flag, id } = g.screen;
+  const p = g.player;
+  if (!flag || !canTravel(g) || !p.onGround || p.stun > 0) return;
+  if (p.y !== flag.y || Math.abs(p.x - flag.x) > FLAG_REACH) return;
+  if (g.checkpoint?.level === g.level.id && g.checkpoint.screen === id) return;
+  return flag;
+}
 
-function updateDoorHold(g, dt, input) {
-  const door = input.doorHeld && nearbyDoor(g);
+export const ringY = target => target.y - (target.h ?? FLAG_HEIGHT) - 32;
+
+function updateHold(g, dt, input) {
+  const target = input.doorHeld && nearbyHoldTarget(g);
   const dir = Math.abs(input.moveX) > .25 ? Math.sign(input.moveX) : 0;
   // A stick already pushed when the hold starts can stay down. A new
   // movement or jump cancels it and takes control immediately.
   const hold = g.doorHold;
   if (!input.doorHeld) g.doorBlocked = false;
-  else if (input.jumpHeld || (hold && (door !== hold.door || (dir && dir !== hold.dir)))) {
+  else if (input.jumpHeld || (hold && (target !== hold.target || (dir && dir !== hold.dir)))) {
     g.doorBlocked = true;
   }
-  if (!door?.target || g.doorBlocked) {
+  if (!target || g.doorBlocked) {
     g.doorHold = null;
     g.doorProgress = Math.max(0, g.doorProgress - dt * 6);
     return;
   }
   // Count the tap-disambiguation interval toward the one second hold.
-  g.doorHold ??= { door, elapsed: 0, duration: DOOR_HOLD - (input.doorLead || 0) };
+  g.doorHold ??= { target, elapsed: 0, duration: HOLD_DURATION - (input.doorLead || 0) };
   g.doorHold.dir = dir;
   g.doorHold.elapsed += dt;
   g.doorProgress = Math.min(1, g.doorHold.elapsed / g.doorHold.duration);
@@ -566,7 +573,7 @@ export function update(g, dt, input) {
   p.invuln = Math.max(0, p.invuln - dt);
   p.stun = Math.max(0, p.stun - dt);
   const moveDir = Math.abs(input.moveX) > 0.05 ? Math.sign(input.moveX) : 0;
-  updateDoorHold(g, dt, input);
+  updateHold(g, dt, input);
   if (g.doorHold) {
     p.vx = 0;
   } else if (p.stun <= 0) {
@@ -701,9 +708,16 @@ export function update(g, dt, input) {
     g.toast.t = 0;
     sfx.cleared();
   }
-  reachFlag(g);
-  // An enemy hit even on the last tick wins over entering the door.
-  if (g.doorHold && g.doorProgress === 1) travelDoor(g, g.doorHold.door.id);
+  // An enemy hit even on the last tick interrupts the hold.
+  if (g.doorHold && g.doorProgress === 1) {
+    const { target } = g.doorHold;
+    if (target === g.screen.flag) {
+      if (nearbyHoldTarget(g) === target) saveCheckpoint(g, target);
+      g.doorHold = null;
+      g.doorProgress = 0;
+      g.doorBlocked = true;
+    } else travelDoor(g, target.id);
+  }
   updatePlayerIdle(g, dt, hasInput);
 }
 

@@ -51,11 +51,13 @@ pickups for the next run.
 
 ### Victory flags
 
-Walk up to the flag near the east end of any level to see **Checkpoint saved**.
-The last flag you reached becomes your starting point after **Tap to restart**
-or when you reopen the game. The checkpoint stores the level, screen and flag
-position in `localStorage` under `romanBot.checkpoint`. With no checkpoint, you
-start at `rome.start` as usual.
+Stand at the flag near the east end of any level and use the door controls.
+Hold `E`, `↓` or `S`, or press and hold the flag, its ring or the right half of
+the screen. Hold for about a second until the ring fills and **Checkpoint saved**
+appears. The last flag you saved becomes your starting point after
+**Tap to restart** or when you reopen the game. The checkpoint stores the level,
+screen and flag position in `localStorage` under `romanBot.checkpoint`. With no
+checkpoint, you start at `rome.start` as usual.
 
 ## Run locally
 
@@ -356,7 +358,8 @@ Rome–countryside–Ostia loop, the dungeon round trip, every edge link and
 nested returns with temporary map data. It also checks that stars stay
 collected until a new run begins.
 The heart test covers pickups, the three-life cap, travel, reload and restart.
-The checkpoint tests cover flag saves, reload, game-over restart and the default start.
+The checkpoint tests cover flag holds and cancellation, reload, game-over
+restart and the default start.
 The idle test covers delays, playback, repeat prevention and cancellation.
 The stomp tests cover landing, bouncing, sword hits and side contact.
 The enemy tier tests cover spawn rules, patrols, chasing, multi-hit combat and contact damage.

@@ -1,7 +1,7 @@
 import M from './asset-manifest.js';
 import { DEFAULT_ENEMY_TIER, ENEMY_TIERS, ENEMY_W, ENEMY_H } from './enemy-tiers.js';
 import { RUN_SPEED } from './world.js';
-import { W, H, PLAYER_H, MAX_LIVES, floatingHeartY, ATTACK, EDGE_HOLD, nearbyDoor, ringY, easeSlide, playerIsStill } from './game.js';
+import { W, H, PLAYER_H, MAX_LIVES, floatingHeartY, ATTACK, EDGE_HOLD, FLAG_HEIGHT, nearbyDoor, nearbyHoldTarget, ringY, easeSlide, playerIsStill } from './game.js';
 
 const STAR_SIZE = 50; // world px
 const HEART_SIZE = 88; // includes room for the pickup animation around the heart
@@ -37,8 +37,9 @@ export function render(ctx, g, img, view, input) {
   // updateSlide already moves the player across the viewport.
   drawPlayer(ctx, g, img);
   drawParticles(ctx, g);
-  const door = nearbyDoor(g);
-  if (door) drawDoorPrompt(ctx, door, g.doorProgress, input.showKeys);
+  const target = nearbyHoldTarget(g);
+  const prompt = target || nearbyDoor(g);
+  if (prompt) drawHoldPrompt(ctx, prompt, !!target, g.doorProgress, input.showKeys);
   ctx.restore();
 
   // ---- screen space (CSS px)
@@ -86,11 +87,11 @@ function drawScreen(ctx, g, img, { screen, stars, hearts, enemies }, offset) {
 }
 
 function drawFlag(ctx, { x, y }, saved) {
-  const top = y - 92;
+  const top = y - FLAG_HEIGHT;
   ctx.fillStyle = '#432717';
-  ctx.fillRect(x - 4, top, 8, 92);
+  ctx.fillRect(x - 4, top, 8, FLAG_HEIGHT);
   ctx.fillStyle = '#eed39a';
-  ctx.fillRect(x - 2, top, 4, 90);
+  ctx.fillRect(x - 2, top, 4, FLAG_HEIGHT - 2);
   ctx.beginPath();
   ctx.moveTo(x, top + 5);
   ctx.lineTo(x - 52, top + 5);
@@ -110,19 +111,19 @@ function drawFlag(ctx, { x, y }, saved) {
   ctx.stroke();
 }
 
-function drawDoorPrompt(ctx, door, progress, showKeys) {
-  const { x, label, target } = door;
-  const cy = ringY(door);
+function drawHoldPrompt(ctx, prompt, holdable, progress, showKeys) {
+  const { x, label = 'Set checkpoint' } = prompt;
+  const cy = ringY(prompt);
   ctx.save();
   ctx.font = 'bold 19px system-ui, sans-serif';
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'center';
   const width = Math.ceil(ctx.measureText(label).width) + 32;
-  // The high road sign in Rome has only one row below the hearts.
-  const beside = target && cy < 145;
+  // Put the label beside high rings to leave room below the HUD.
+  const beside = holdable && cy < 145;
   const start = beside ? (x < W / 2 ? x + 30 : x - width - 30) : x - width / 2;
   const left = Math.max(8, Math.min(W - width - 8, Math.round(start)));
-  const top = cy - (target && !beside ? 68 : 19);
+  const top = cy - (holdable && !beside ? 68 : 19);
   ctx.fillStyle = '#361e10f5';
   ctx.beginPath();
   ctx.roundRect(left, top, width, 38, 10);
@@ -134,7 +135,7 @@ function drawDoorPrompt(ctx, door, progress, showKeys) {
   ctx.lineWidth = 2;
   ctx.stroke();
   outlinedText(ctx, label, left + width / 2, top + 19, '#ffebac');
-  if (target) {
+  if (holdable) {
     ctx.beginPath();
     ctx.arc(x, cy, 21, 0, TAU);
     ctx.fillStyle = '#311b0ff2';

@@ -1,5 +1,5 @@
 // Virtual joystick + tap-to-attack (multi-touch via Pointer Events) and keyboard.
-import { cancelPlayerIdle, nearbyDoor, ringY, W } from './game.js';
+import { cancelPlayerIdle, nearbyHoldTarget, ringY, W } from './game.js';
 
 const DEAD_ZONE = 0.18;
 const JUMP_PULL = 0.5; // fraction of max travel upwards that triggers a jump
@@ -16,11 +16,12 @@ export function createInput(canvas, game, view) {
   const keys = Object.create(null);
   let press = null;
 
-  function hitsDoor(e, door) {
+  function hitsHoldTarget(e, target) {
     const x = (e.clientX - view.ox) / view.scale;
     const y = (e.clientY - view.oy) / view.scale;
-    return x >= W / 2 || Math.hypot(x - door.x, y - ringY(door)) <= 36 ||
-      (Math.abs(x - door.x) <= door.w * .7 && Math.abs(y - door.y + door.h / 2) <= door.h * .7);
+    return x >= W / 2 || Math.hypot(x - target.x, y - ringY(target)) <= 36 ||
+      (target.w != null && Math.abs(x - target.x) <= target.w * .7 &&
+        Math.abs(y - target.y + target.h / 2) <= target.h * .7);
   }
 
   function reset() {
@@ -63,10 +64,10 @@ export function createInput(canvas, game, view) {
       try { canvas.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
       setKnob(e);
     } else if (e.button === 0 || e.pointerType !== 'mouse') {
-      const door = nearbyDoor(game);
-      if (door?.target && hitsDoor(e, door)) {
+      const target = nearbyHoldTarget(game);
+      if (target && hitsHoldTarget(e, target)) {
         if (press) return;
-        press = { id: e.pointerId, start: e.timeStamp, door };
+        press = { id: e.pointerId, start: e.timeStamp, target };
         try { canvas.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
       } else state.attack = true;
     }
@@ -98,12 +99,12 @@ export function createInput(canvas, game, view) {
     poll() {
       if (game.fade) { reset(); return; }
       state.active = joy.id !== -1 || !!press || CONTROL_KEYS.some(code => keys[code]);
-      // A pointer belongs to the door where it went down. It cannot
+      // A pointer belongs to the target where it went down. It cannot
       // re-engage after a jump, knockback, slide or walk away.
       // Keep the pointer until release so a quick tap still attacks if
       // the joystick carries the player out of range between events.
-      if (press?.door && nearbyDoor(game) !== press.door) press.door = null;
-      const longPress = press?.door && performance.now() - press.start >= TAP_MS;
+      if (press?.target && nearbyHoldTarget(game) !== press.target) press.target = null;
+      const longPress = press?.target && performance.now() - press.start >= TAP_MS;
       state.doorHeld = !!(longPress || keys.KeyE || keys.ArrowDown || keys.KeyS);
       state.doorLead = longPress ? TAP_MS / 1000 : 0;
       let mx = 0;
