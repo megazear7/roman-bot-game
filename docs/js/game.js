@@ -1,4 +1,5 @@
 import M from './asset-manifest.js';
+import { DEFAULT_ENEMY_TIER, ENEMY_TIERS, ENEMY_W, ENEMY_H, enemySpawn } from './enemy-tiers.js';
 import { W, H, LEVELS, START, screenAt } from './screens.js';
 import { JUMP_V, PLAYER_W, RUN_SPEED, moveBody, steer, touchesWall, edgePoint, besideDoor, canStand } from './world.js';
 import { sfx } from './audio.js';
@@ -18,12 +19,9 @@ export const ATTACK = {
   hitTo: 0.27,
   reach: 100,
 };
-const KILL_SCORE = 10;
 const STAR_SCORE = 25;
 const STAR_PICKUP_R = 48;
 const FLAG_REACH = 24;
-const ENEMY_W = 46;
-const ENEMY_H = 34;
 const ENEMY_CONTACT_X = ENEMY_W / 2 - 6 + 24;
 const ENEMY_SPAWN_RADIUS = 230;
 const STOMP_BOUNCE_V = 360;
@@ -144,7 +142,7 @@ export function createGame() {
     player: {
       x: entry.x, y: entry.y, w: PLAYER_W, h: 95, vx: 0, vy: 0, onGround: true, dir: entry.facing === 'left' ? -1 : 1,
       wallJumpUsed: false,
-      invuln: 0, stun: 0, coyote: 0, attackT: 9, cooldown: 0, attackBuffer: 0, dead: false, deadT: 0,
+      invuln: 0, stun: 0, coyote: 0, attackT: 9, attackId: 0, cooldown: 0, attackBuffer: 0, dead: false, deadT: 0,
     },
     playerIdle: { ready: false, delay: null, elapsed: null, last: -1, frame: -1 },
     enemies: [],
@@ -255,8 +253,7 @@ function placePlayer(g, point, invuln) {
   p.dead = false; p.deadT = 0;
 }
 
-// Slimes patrol only within their own lane (the x-range of the solid they spawn
-// on) and turn at lane edges. Lanes come from the current screen's definition.
+// Enemies stay within the solid they spawn on, including while chasing.
 function spawnEnemy(g) {
   const lanes = g.screen.enemies.lanes;
   const e = g.enemies.find((en) => !en.alive);
@@ -264,11 +261,13 @@ function spawnEnemy(g) {
   // A fall can return the bot to its checkpoint immediately after a spawn.
   const protectedPoints = [g.player, g.respawn];
   const entries = Object.values(g.level.entries).filter(entry => entry.screen === g.screenIndex);
-  let lane, x;
+  let lane, tier, x;
   for (let tries = 0; tries < 30; tries++) {
-    lane = g.screen.solids[lanes[Math.floor(Math.random() * lanes.length)]];
+    const spawn = enemySpawn(lanes[Math.floor(Math.random() * lanes.length)]);
+    lane = g.screen.solids[spawn.lane];
+    tier = ENEMY_TIERS[spawn.tier];
     x = rand(lane.x0 + ENEMY_W / 2, lane.x1 - ENEMY_W / 2);
-    // Narrow ledges hold one slime, wide ones two.
+    // Narrow ledges hold one enemy, wide ones two.
     const crowd = g.enemies.filter((en) => en.alive && en.min === lane.x0 + ENEMY_W / 2).length;
     const nearRoute = entries.some(entry => Math.abs(x - entry.x) < 90) ||
       g.screen.doors.some(door => Math.abs(x - door.x) < door.w / 2 + 60);
@@ -277,15 +276,32 @@ function spawnEnemy(g) {
     if (tries === 29) return;
   }
   e.alive = true;
+  e.tier = tier.id;
+  e.hp = tier.hp;
+  e.swordHit = null;
+  e.flashUntil = 0;
   e.x = x;
   e.y = lane.top;
   e.min = lane.x0 + ENEMY_W / 2;
   e.max = lane.x1 - ENEMY_W / 2;
   e.dir = Math.random() < 0.5 ? -1 : 1;
-  e.speed = rand(38, 70);
+  e.speed = rand(...tier.speed);
   e.phase = rand(0, 10);
   e.spawnT = 0;
   e.spawnedAt = g.time; // visual growth continues while the slide freezes damage timers
+}
+
+function moveEnemy(e, tier, p, dt) {
+  if (tier.chaseRange > 0 && Math.hypot(p.x - e.x, p.y - e.y) <= tier.chaseRange) {
+    const target = Math.max(e.min, Math.min(e.max, p.x));
+    const dx = target - e.x;
+    e.dir = Math.sign(dx) || e.dir;
+    e.x += Math.sign(dx) * Math.min(Math.abs(dx), e.speed * tier.chaseMultiplier * dt);
+    return;
+  }
+  e.x += e.dir * e.speed * dt;
+  if (e.x < e.min) { e.x = e.min; e.dir = 1; }
+  if (e.x > e.max) { e.x = e.max; e.dir = -1; }
 }
 
 function burst(g, x, y, color, n, speed) {
@@ -308,23 +324,29 @@ function floatText(g, x, y, text, color) {
   t.x = x; t.y = y; t.text = text; t.color = color; t.life = 1;
 }
 
-function popEnemy(g, e) {
+function hitEnemy(g, e, tier) {
+  e.hp = (e.hp ?? tier.hp) - 1;
+  if (e.hp > 0) {
+    e.flashUntil = g.time + tier.hitFlash.duration;
+    return;
+  }
   e.alive = false;
-  g.score += KILL_SCORE;
+  g.score += tier.score;
   burst(g, e.x, e.y - ENEMY_H / 2, '#a45be0', 22, 300);
-  burst(g, e.x, e.y - ENEMY_H / 2, '#f3e3ff', 8, 220);
-  floatText(g, e.x, e.y - ENEMY_H - 10, '+10', '#ffe27a');
+  burst(g, e.x, e.y - ENEMY_H / 2, tier.hitFlash.color, 8, 220);
+  floatText(g, e.x, e.y - ENEMY_H - 10, `+${tier.score}`, '#ffe27a');
   sfx.pop();
 }
 
-function loseHeart(g) {
+function loseHearts(g, damage = 1) {
   cancelPlayerIdle(g);
   if (g.doorHold) {
     g.doorHold = null;
     g.doorBlocked = true;
   }
-  g.lives = Math.max(0, g.lives - 1);
-  g.heartFx[g.lives] = 0;
+  const remaining = Math.max(0, g.lives - damage);
+  g.heartFx.fill(0, remaining, g.lives);
+  g.lives = remaining;
   sfx.hurt();
   if (navigator.vibrate) navigator.vibrate(60);
 }
@@ -362,10 +384,10 @@ function reachFlag(g) {
   } catch { /* the checkpoint is still available for this session */ }
 }
 
-function hurtPlayer(g, fromX) {
+function hurtPlayer(g, fromX, damage) {
   const p = g.player;
   g.edgeT = 0;
-  loseHeart(g);
+  loseHearts(g, damage);
   if (g.lives <= 0) {
     p.dead = true;
     burst(g, p.x, p.y - 50, '#ff7a1a', 30, 320);
@@ -574,6 +596,7 @@ export function update(g, dt, input) {
   p.attackT += dt;
   if (p.attackBuffer > 0 && p.cooldown <= 0) {
     p.attackT = 0;
+    p.attackId++;
     p.cooldown = ATTACK.cooldown;
     p.attackBuffer = 0;
     sfx.slash();
@@ -588,7 +611,7 @@ export function update(g, dt, input) {
 
   // --- fell into the gap
   if (p.y > H + 110) {
-    loseHeart(g);
+    loseHearts(g);
     if (g.lives <= 0) { p.dead = true; return; }
     placePlayer(g, g.respawn, INVULN);
     prevY = p.y;
@@ -602,13 +625,11 @@ export function update(g, dt, input) {
     if (!e.alive) continue;
     const prevEnemyX = e.x;
     e.spawnT += dt;
-    e.x += e.dir * e.speed * dt;
-    if (e.x < e.min) { e.x = e.min; e.dir = 1; }
-    if (e.x > e.max) { e.x = e.max; e.dir = -1; }
+    moveEnemy(e, ENEMY_TIERS[e.tier ?? DEFAULT_ENEMY_TIER], p, dt);
 
     const top = e.y - ENEMY_H;
     if (fall <= 0 || prevY > top || p.y < top) continue;
-    // Check overlap when the feet cross the moving slime's top.
+    // Check overlap when the feet cross the moving enemy's top.
     const t = (top - prevY) / fall;
     const playerX = prevX + (p.x - prevX) * t;
     const enemyX = prevEnemyX + (e.x - prevEnemyX) * t;
@@ -622,7 +643,7 @@ export function update(g, dt, input) {
     p.vy = -STOMP_BOUNCE_V;
     p.onGround = false;
     p.coyote = 0;
-    popEnemy(g, stomped);
+    hitEnemy(g, stomped, ENEMY_TIERS[stomped.tier ?? DEFAULT_ENEMY_TIER]);
   }
 
   const hitting = p.attackT >= ATTACK.hitFrom && p.attackT <= ATTACK.hitTo;
@@ -631,15 +652,19 @@ export function update(g, dt, input) {
   let alive = 0;
   for (const e of g.enemies) {
     if (!e.alive) continue;
+    const tier = ENEMY_TIERS[e.tier ?? DEFAULT_ENEMY_TIER];
     const ex0 = e.x - ENEMY_W / 2, ex1 = e.x + ENEMY_W / 2, ey0 = e.y - ENEMY_H;
-    if (hitting && ex1 > ax0 && ex0 < ax1 && e.y > p.y - 120 && ey0 < p.y + 10) {
-      popEnemy(g, e);
+    if (hitting && e.swordHit !== p.attackId && ex1 > ax0 && ex0 < ax1 && e.y > p.y - 120 && ey0 < p.y + 10) {
+      e.swordHit = p.attackId;
+      // A simultaneous stomp takes priority and consumes this swing's hit.
+      if (e !== stomped) hitEnemy(g, e, tier);
+      if (e.alive) alive++;
       continue;
     }
     alive++;
-    // Harmless for half a second after spawning so a fresh slime can't ambush.
+    // Harmless for half a second after spawning so a fresh enemy can't ambush.
     if (p.invuln <= 0 && e.spawnT > 0.5 && Math.abs(p.x - e.x) < ENEMY_CONTACT_X && ey0 + 6 < p.y && e.y > p.y - 88) {
-      hurtPlayer(g, e.x);
+      hurtPlayer(g, e.x, tier.contactDamage);
       if (p.dead) return;
     }
   }
@@ -677,7 +702,7 @@ export function update(g, dt, input) {
     sfx.cleared();
   }
   reachFlag(g);
-  // A slime hit even on the last tick wins over entering the door.
+  // An enemy hit even on the last tick wins over entering the door.
   if (g.doorHold && g.doorProgress === 1) travelDoor(g, g.doorHold.door.id);
   updatePlayerIdle(g, dt, hasInput);
 }

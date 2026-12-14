@@ -1,6 +1,7 @@
 // Plain Node, no browser or npm dependencies.
 import assert from 'node:assert/strict';
 import M from '../docs/js/asset-manifest.js';
+import { ENEMY_TIERS, enemySpawn } from '../docs/js/enemy-tiers.js';
 import { HEART_BOB, touchesHeart } from '../docs/js/game.js';
 import { LEVELS, SCREENS, START, W, H, screenAt } from '../docs/js/screens.js';
 import {
@@ -80,7 +81,11 @@ for (const sc of SCREENS) {
   assert.equal(solids[0].x0, bounds.left, id);
   assert.equal(solids.at(-1).x1, bounds.right, id);
   for (const s of solids) assert(s.x0 < s.x1 && s.top >= 0 && s.top <= H, `${id}: invalid solid`);
-  for (const lane of sc.enemies.lanes) assert(solids[lane], `${id}: invalid slime lane ${lane}`);
+  for (const entry of sc.enemies.lanes) {
+    const { lane, tier } = enemySpawn(entry);
+    assert(Number.isInteger(lane) && solids[lane], `${id}: invalid enemy lane ${lane}`);
+    assert(typeof tier === 'string' && Object.hasOwn(ENEMY_TIERS, tier), `${id}: invalid enemy tier ${tier}`);
+  }
   for (const side of ['left', 'right']) {
     checkStanding(sc, sc.respawn[side], `${id} respawn ${side}`);
     checkStanding(sc, edgePoint(sc, side), `${id} landing ${side}`);

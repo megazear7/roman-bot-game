@@ -224,7 +224,7 @@ level. Both doors and static edge links point to a named entry with
    With no history that edge also stays closed.
 
 During transitions, player controls and enemy movement pause and the player
-takes no damage. Each arrival refreshes the destination's slimes.
+takes no damage. Each arrival refreshes the destination's enemies.
 Lives, collected stars and extra lives, score, star count and best score carry
 over. Falling costs a heart and respawns the player on the side nearest their
 arrival point. Restarting after game over clears travel history and begins a
@@ -250,9 +250,10 @@ from near its lip to the high ledge (y=243). This splits the climb into
    leave safe footing 70 px in from both edges.
 3. Give `respawn.left` and `respawn.right` safe feet positions
    `{ x, y, facing }` facing into the screen. Add `stars` as centre positions
-   and `enemies: { max, lanes }` with zero-based indices into `solids`.
+   and `enemies: { max, lanes }` with zero-based indices into `solids`. Use a
+   numeric lane for a slime or specify a tier with `{ lane: 2, tier: 'skeleton' }`.
    Optionally add `hearts: [{ id, x, y }]` with unique IDs and centre positions
-   reachable by a jump from a walkable top. Keep them clear of doors and slime spawns.
+   reachable by a jump from a walkable top. Keep them clear of doors and enemy spawns.
    Give the final screen a `flag: { x, y }` at a safe standing point near the
    east end. Those coordinates are where the bot starts when the checkpoint loads.
    Set `doors: []` or supply a record like the following. Door coordinates
@@ -304,6 +305,21 @@ romanBot.travelDoor('gate')  // enter fields.west
 romanBot.travelEdge('left')  // return to rome.gate
 ```
 
+### Enemy tiers
+
+| Tier ID | Patrol speed (px/s) | Hits to defeat | Contact damage (hearts) | Aggression | Points |
+| --- | ---: | ---: | ---: | --- | ---: |
+| `slime` | 38–70 | 1 | 1 | Patrol only | 10 |
+| `skeleton` | 75–95 | 2 | 1 | Chases within 160 px at 1.25× speed | 20 |
+| `skeleton-elite` | 100–125 | 3 | 2 | Chases within 260 px at 1.5× speed | 35 |
+
+Enemies stay on their spawn ledge. Each sword swing can hit an enemy once.
+Stomps deal one hit and bounce even when the enemy survives. Surviving enemies
+flash for 0.12 seconds. The surface screens use the default `slime` tier.
+Skeletons currently use tinted slime animations. Set a tier's `sprite` in
+`docs/js/enemy-tiers.js` to a sheet with the same relative `src`, frame and anchor
+metadata as the player sprites to give it its own animation.
+
 ## PWA (installable, fullscreen)
 
 The slide used to freeze the player's blink on a hidden frame, apply the slide
@@ -333,6 +349,7 @@ The heart test covers pickups, the three-life cap, travel, reload and restart.
 The checkpoint tests cover flag saves, reload, game-over restart and the default start.
 The idle test covers delays, playback, repeat prevention and cancellation.
 The stomp tests cover landing, bouncing, sword hits and side contact.
+The enemy tier tests cover spawn rules, patrols, chasing, multi-hit combat and contact damage.
 The sword sound tests cover random selection without repeats and playback after audio recovery.
 The wall jump tests cover keyboard and joystick controls, solid faces, and the landing reset.
 

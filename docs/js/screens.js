@@ -5,6 +5,7 @@
 // Doors use bottom-centre coordinates, like entries and respawn points.
 // A null door target marks a future route. Outer edges are 'wall', a
 // static { level, entry } link or null to retrace travel history.
+// Enemy lanes use a solid index for slimes, or { lane, tier } for any tier.
 import M from './asset-manifest.js';
 
 export const W = 1024;

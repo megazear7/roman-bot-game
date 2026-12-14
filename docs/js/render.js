@@ -1,4 +1,5 @@
 import M from './asset-manifest.js';
+import { DEFAULT_ENEMY_TIER, ENEMY_TIERS, ENEMY_W, ENEMY_H } from './enemy-tiers.js';
 import { RUN_SPEED } from './world.js';
 import { W, H, PLAYER_H, MAX_LIVES, floatingHeartY, ATTACK, EDGE_HOLD, nearbyDoor, ringY, easeSlide, playerIsStill } from './game.js';
 
@@ -80,7 +81,7 @@ function drawScreen(ctx, g, img, { screen, stars, hearts, enemies }, offset) {
   if (screen.flag) drawFlag(ctx, screen.flag, g.checkpoint?.screen === screen.id);
   drawStars(ctx, g, img.star, stars);
   drawHearts(ctx, g, img.floatingHeart, hearts);
-  for (const e of enemies) if (e.alive) drawSlime(ctx, e, g.time);
+  for (const e of enemies) if (e.alive) drawEnemy(ctx, e, g.time, img);
   ctx.restore();
 }
 
@@ -195,11 +196,36 @@ function drawStone(ctx, { x0, x1, top, stoneBase }) {
   ctx.restore();
 }
 
-function drawSlime(ctx, e, time) {
+function drawEnemy(ctx, e, time, img) {
+  const tier = ENEMY_TIERS[e.tier ?? DEFAULT_ENEMY_TIER];
+  const { sprite } = tier;
   const age = time - e.spawnedAt;
-  const sq = 1 + Math.sin((e.phase + age) * 7) * 0.08;
   const grow = Math.min(1, age / 0.35);
-  const w = 46 / sq * grow, h = 34 * sq * grow;
+  const flashColor = time < e.flashUntil ? tier.hitFlash.color : null;
+  if (sprite.kind === 'slime') {
+    drawSlime(ctx, e, age, grow, flashColor ?? tier.fill, tier.stroke);
+    return;
+  }
+  const sheet = img[sprite.src];
+  if (!sheet) return; // a debug teleport can precede decoding
+  const frame = Math.floor(age * sprite.fps) % sprite.count;
+  frameXY(sprite, frame);
+  const scale = ENEMY_H / sprite.bodyH * grow;
+  ctx.save();
+  ctx.translate(e.x, e.y);
+  ctx.scale(e.dir, 1);
+  if (flashColor) {
+    ctx.shadowColor = flashColor;
+    ctx.shadowBlur = 12;
+  }
+  ctx.drawImage(sheet, fr.x, fr.y, sprite.w, sprite.h,
+    -sprite.anchorX * scale, -sprite.anchorY * scale, sprite.w * scale, sprite.h * scale);
+  ctx.restore();
+}
+
+function drawSlime(ctx, e, age, grow, fill, stroke) {
+  const sq = 1 + Math.sin((e.phase + age) * 7) * 0.08;
+  const w = ENEMY_W / sq * grow, h = ENEMY_H * sq * grow;
   const x = e.x, y = e.y;
   ctx.fillStyle = 'rgba(0,0,0,0.25)';
   ctx.beginPath();
@@ -209,10 +235,10 @@ function drawSlime(ctx, e, time) {
   ctx.moveTo(x - w / 2, y);
   ctx.bezierCurveTo(x - w / 2, y - h * 1.3, x + w / 2, y - h * 1.3, x + w / 2, y);
   ctx.closePath();
-  ctx.fillStyle = '#7d3bc4';
+  ctx.fillStyle = fill;
   ctx.fill();
   ctx.lineWidth = 2.5;
-  ctx.strokeStyle = '#3d1466';
+  ctx.strokeStyle = stroke;
   ctx.stroke();
   ctx.fillStyle = 'rgba(255,255,255,0.35)';
   ctx.beginPath();
