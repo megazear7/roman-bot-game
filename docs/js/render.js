@@ -3,7 +3,7 @@ import { DEFAULT_ENEMY_TIER, ENEMY_TIERS, ENEMY_W, ENEMY_H } from './enemy-tiers
 import { RUN_SPEED } from './world.js';
 import { W, H, PLAYER_H, MAX_LIVES, floatingHeartY, ATTACK, EDGE_HOLD, FLAG_HEIGHT, nearbyDoor, nearbyHoldTarget, ringY, easeSlide, playerIsStill } from './game.js';
 
-const STAR_SIZE = 50; // world px
+const COIN_SIZE = 50; // world px
 const HEART_SIZE = 88; // includes room for the pickup animation around the heart
 const TAU = Math.PI * 2;
 
@@ -65,7 +65,7 @@ export function render(ctx, g, img, view, input) {
   }
 }
 
-function drawScreen(ctx, g, img, { screen, stars, hearts, enemies }, offset) {
+function drawScreen(ctx, g, img, { screen, coins, hearts, enemies }, offset) {
   ctx.save();
   ctx.translate(offset, 0);
   for (const solid of screen.solids) {
@@ -80,7 +80,7 @@ function drawScreen(ctx, g, img, { screen, stars, hearts, enemies }, offset) {
     ctx.drawImage(img[kind], x - w / 2, y - h, w, h);
   }
   if (screen.flag) drawFlag(ctx, screen.flag, g.checkpoint?.screen === screen.id);
-  drawStars(ctx, g, img.star, stars);
+  drawCoins(ctx, g, img.coin, coins);
   drawHearts(ctx, g, img.floatingHeart, hearts);
   for (const e of enemies) if (e.alive) drawEnemy(ctx, e, g.time, img);
   ctx.restore();
@@ -267,15 +267,15 @@ function drawSlime(ctx, e, age, grow, fill, stroke) {
   ctx.stroke();
 }
 
-function drawStars(ctx, g, sheet, stars) {
-  const m = M.star;
-  const dw = STAR_SIZE, dh = STAR_SIZE * m.h / m.w;
-  for (const st of stars) {
-    if (!st.alive) continue;
-    const f = Math.floor(g.time * m.fps + st.phase * m.count) % m.count;
+function drawCoins(ctx, g, sheet, coins) {
+  const m = M.coin;
+  const dw = COIN_SIZE, dh = COIN_SIZE * m.h / m.w;
+  for (const coin of coins) {
+    if (!coin.alive) continue;
+    const f = Math.floor(g.time * m.fps + coin.phase * m.count) % m.count;
     frameXY(m, f);
-    const bob = Math.sin(g.time * 2.6 + st.phase * TAU) * 4;
-    ctx.drawImage(sheet, fr.x, fr.y, m.w, m.h, st.x - dw / 2, st.y - dh / 2 + bob, dw, dh);
+    const bob = Math.sin(g.time * 2.6 + coin.phase * TAU) * 4;
+    ctx.drawImage(sheet, fr.x, fr.y, m.w, m.h, coin.x - dw / 2, coin.y - dh / 2 + bob, dw, dh);
   }
 }
 
@@ -422,16 +422,16 @@ function drawHud(ctx, g, img, view) {
       ctx.drawImage(img.heartLose, fr.x, fr.y, hl.w, hl.h, x - hl.heartX * k, y - hl.heartY * k, hl.w * k, hl.h * k);
     }
   }
-  // Stars collected this run, next to the hearts.
-  const m = M.star;
-  const ss = hs * 0.95;
-  const sxp = x0 + MAX_LIVES * (hs + 5) + 8;
+  // Coins collected this run, next to the hearts.
+  const m = M.coin;
+  const coinSize = hs * 0.95;
+  const coinX = x0 + MAX_LIVES * (hs + 5) + 8;
   frameXY(m, Math.floor(g.time * m.fps) % m.count);
-  ctx.drawImage(img.star, fr.x, fr.y, m.w, m.h, sxp, y0 + hh / 2 - ss / 2, ss, ss * m.h / m.w);
+  ctx.drawImage(img.coin, fr.x, fr.y, m.w, m.h, coinX, y0 + hh / 2 - coinSize / 2, coinSize, coinSize);
   ctx.font = `bold ${Math.round(hs * 0.62)}px system-ui, sans-serif`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  outlinedText(ctx, String(g.starCount), sxp + ss + 5, y0 + hh / 2 + 1, '#ffe27a');
+  outlinedText(ctx, String(g.coinCount), coinX + coinSize + 5, y0 + hh / 2 + 1, '#ffe27a');
 
   // Main score, top-right of the viewport (safe-area corner).
   ctx.textAlign = 'right';

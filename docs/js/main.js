@@ -176,7 +176,7 @@ game.prepareLevel = (level, index) => {
 
 async function preload() {
   const jobs = [
-    ['idle', M.idle.src], ['attack', M.attack.src], ['star', M.star.src],
+    ['idle', M.idle.src], ['attack', M.attack.src], ['coin', M.coin.src],
     ['heart', M.heart.src], ['heartLose', M.heartLose.src], ['floatingHeart', M.floatingHeart.src],
   ];
   let done = 0;
@@ -311,7 +311,7 @@ game.onGameOver = (g) => {
   input.state.enabled = false;
   input.reset();
   $('go-score').textContent = g.score;
-  $('go-stars').textContent = g.starCount;
+  $('go-coins').textContent = g.coinCount;
   $('go-best').textContent = g.best;
   overShownAt = performance.now();
   overEl.hidden = false;

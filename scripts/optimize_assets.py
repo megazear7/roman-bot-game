@@ -15,6 +15,8 @@ from itertools import accumulate
 import numpy as np
 from PIL import Image, ImageSequence
 
+from draw_roman_coin import COIN_FPS, coin_frames
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "source-assets")
 OUT = os.path.join(ROOT, "docs", "assets")
@@ -34,8 +36,6 @@ CHAR_SCALE = 0.28  # output px per char2 px -> body ~144 px tall (2x of ~72 CSS 
 IDLE_FRAMES = list(range(0, 25))  # char2 loops every 25 frames (frames 0-24, 50 ms)
 ATTACK_SRC_RANGE = (11, 69)  # char1 frames 0-10 and 69-79 are the static rest pose
 ATTACK_COUNT = 14
-STAR_FPS = 15
-STAR_SIZE = 88
 HEART_SIZE = 96  # ~2x the 32-44 CSS px HUD heart
 PAD = 2  # transparent padding around each sprite cell
 
@@ -165,22 +165,6 @@ def idle_animations(standing):
         })
         animations.append(meta)
     return animations
-
-
-def star_sheet():
-    src = frames("star.gif")
-    box = union([alpha_bbox(f) for f in src])
-    bw, bh = box[2] - box[0], box[3] - box[1]
-    s = STAR_SIZE / max(bw, bh)
-    ow, oh = round(bw * s), round(bh * s)
-    src_ms = src[0].info.get("duration", 50) or 50
-    loop_frames = len(src) - 1  # last frame duplicates the first
-    step = (1000 / STAR_FPS) / src_ms
-    idx = [round(i * step) for i in range(int(loop_frames / step))]
-    cells = [src[i].crop(box).resize((ow, oh), Image.LANCZOS) for i in idx]
-    meta = save_sheet(cells, "star.webp", cols=10, quality=80)
-    meta["fps"] = round(1000 / (step * src_ms), 2)
-    return meta
 
 
 def hearts():
@@ -333,6 +317,7 @@ def main():
     mode.add_argument("--levels", action="store_true", help="only build surface level art")
     mode.add_argument("--dungeon", action="store_true", help="only build dungeon rooms, stairs and skeletons")
     mode.add_argument("--hearts", action="store_true", help="only build collectible heart art and sound")
+    mode.add_argument("--coins", action="store_true", help="only draw and optimize the Roman coin sheet")
     mode.add_argument("--idle", action="store_true", help="only build player idle animations")
     mode.add_argument("--sounds", action="store_true", help="only copy sword swipe sounds")
     args = parser.parse_args()
@@ -344,9 +329,11 @@ def main():
     else:
         manifest = {"background": background()}
         manifest["idle"], manifest["attack"] = character_sheets()
-        manifest["star"] = star_sheet()
         manifest["heart"] = hearts()
         manifest["heartLose"] = heart_lose()
+    if full_build or args.coins:
+        manifest["coin"] = save_sheet(coin_frames(), "coin.webp", cols=5, quality=82)
+        manifest["coin"]["fps"] = COIN_FPS
     if full_build or args.hearts:
         manifest["floatingHeart"] = collectible_heart()
         manifest["gainLife"] = gain_life_sound()
@@ -371,6 +358,11 @@ def main():
     if args.levels:
         return
 
+    if full_build or args.coins:
+        print(f"Generated coin.webp ({human(os.path.getsize(os.path.join(OUT, 'coin.webp')))})")
+    if args.coins:
+        return
+
     pairs = []
     if full_build or args.dungeon:
         pairs += [(f"dungeon/dungeon-{i}-raw.png", [f"dungeon-{i}.webp"]) for i in range(1, 7)]
@@ -378,7 +370,7 @@ def main():
                   ("dungeon/skeleton-raw.png", ["skeleton.webp"])]
     if full_build:
         pairs.extend([("bg-nohearts.gif", ["bg.mp4", "bg.webp"]), ("char2.gif", ["idle.webp"]),
-                      ("char1.gif", ["attack.webp"]), ("star.gif", ["star.webp"]),
+                      ("char1.gif", ["attack.webp"]),
                       ("heart.png", ["heart.webp"]), ("heart-lose.gif", ["heart-lose.webp"])])
     if full_build or args.hearts:
         pairs.extend([("hearts/floating-heart.gif", ["floating-heart.webp"]),

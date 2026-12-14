@@ -94,9 +94,9 @@ try {
       }
       return count > 50;
     };
-    const star = g.stars[3];
+    const coin = g.coins[3];
     if (!visible(g.player.x, g.player.y - 50)) return false;
-    return !!g.slide || (visible(star.x, star.y) && g.enemies.some(e => e.alive && visible(e.x, e.y - 10, true)));
+    return !!g.slide || (visible(coin.x, coin.y) && g.enemies.some(e => e.alive && visible(e.x, e.y - 10, true)));
   };
 
   await page.touchscreen.tap(450, 200);
@@ -160,15 +160,16 @@ try {
     `red px after=${after}`);
   await page.screenshot({ path: 'test-results/heart-gone.png', clip: { x: 0, y: 0, width: 240, height: 70 } });
 
-  // Collect a star.
-  const before = await game(() => ({ n: romanBot.game.starCount, score: romanBot.game.score }));
+  // Collect a coin.
+  const before = await game(() => ({ n: romanBot.game.coinCount, score: romanBot.game.score }));
   await game(() => {
-    const s = romanBot.game.stars.find((st) => st.alive);
-    Object.assign(romanBot.game.player, { x: s.x, y: s.y + 30, vx: 0, vy: 0 });
+    const coin = romanBot.game.coins.find(coin => coin.alive);
+    Object.assign(romanBot.game.player, { x: coin.x, y: coin.y + 30, vx: 0, vy: 0 });
   });
   await sleep(100);
-  const st = await game(() => ({ n: romanBot.game.starCount, score: romanBot.game.score }));
-  check('star pickup', st.n === before.n + 1 && st.score === before.score + 25, `${JSON.stringify(before)} -> ${JSON.stringify(st)}`);
+  const pickup = await game(() => ({ n: romanBot.game.coinCount, score: romanBot.game.score }));
+  check('coin pickup', pickup.n === before.n + 1 && pickup.score === before.score + 25,
+    `${JSON.stringify(before)} -> ${JSON.stringify(pickup)}`);
 
   // --- Slide transition: walk to screen 1's highest step, hold right at the edge.
   await game(() => {
@@ -202,16 +203,16 @@ try {
   const s2 = await game(() => ({
     idx: romanBot.game.screenIndex,
     x: romanBot.game.player.x, y: romanBot.game.player.y,
-    stars: romanBot.game.stars.length,
+    coins: romanBot.game.coins.length,
     bg0: document.getElementById('bg0').style.visibility !== 'hidden',
     bg1: document.getElementById('bg1').style.visibility !== 'hidden',
   }));
   check('after slide: on screen 2, player on left ledge', s2.idx === 1 && Math.abs(s2.x - 70) < 25 && s2.y === 243, JSON.stringify(s2));
   check('after slide: screen 2 background visible, screen 1 hidden', s2.bg1 && !s2.bg0);
-  const screen2StarCount = await game(() => romanBot.screens[1].stars.length);
-  check('screen 2 has its own star set', s2.stars === screen2StarCount, `stars=${s2.stars}/${screen2StarCount}`);
+  const screen2CoinCount = await game(() => romanBot.screens[1].coins.length);
+  check('screen 2 has its own coin set', s2.coins === screen2CoinCount, `coins=${s2.coins}/${screen2CoinCount}`);
   // Allow for the normal invulnerability blink after landing.
-  check('screen 2 player, star and slime painted',
+  check('screen 2 player, coin and slime painted',
     await page.waitForFunction(painted, null, { timeout: 1000 }).then(() => true, () => false));
   check('audio running after slide', await game(() => window.gameAudio?.state === 'running'));
 
@@ -342,6 +343,11 @@ try {
   // Game over and restart.
   await game(() => { romanBot.game.lives = 1; romanBot.game.player.x = 417; romanBot.game.player.y = 100; });
   await page.waitForSelector('#gameover', { state: 'visible', timeout: 4000 });
+  check('game over displays the coin count', await game(() => {
+    const count = document.getElementById('go-coins');
+    return count?.previousSibling.textContent.endsWith('Coins ') &&
+      count.textContent === String(romanBot.game.coinCount);
+  }));
   await page.screenshot({ path: 'test-results/gameover.png' });
   const lastFx = await game(() => romanBot.game.heartFx[0]);
   check('final heart animation started before game over', lastFx > 0.5 && lastFx < 1.36, `heartFx[0]=${lastFx.toFixed(2)}s`);
@@ -418,9 +424,10 @@ try {
 
   // Exercise the HUD message that used to throw and leave globalAlpha at zero.
   await game(() => {
-    for (const star of romanBot.game.stars) star.alive = false;
+    for (const coin of romanBot.game.coins) coin.alive = false;
   });
-  await page.waitForFunction(() => romanBot.game.toast.t < 1, null, { timeout: 2000 });
+  await page.waitForFunction(() => romanBot.game.toast.text === 'Coins cleared!' && romanBot.game.toast.t < 1,
+    null, { timeout: 2000 });
   // Use the actual map at the Pages prefix. Force poster fallback even
   // on H.264 hosts and hold two images to exercise both loading barriers.
   const fixture = await browser.newPage({ serviceWorkers: 'block', viewport: { width: 1024, height: 576 } });

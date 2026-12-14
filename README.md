@@ -2,7 +2,7 @@
 
 A small, mobile-first 2D platformer starring a round orange bot in a Roman helmet.
 Run along sunny Roman ruins, jump up the stone staircase, slash angry purple slimes
-with your gladius and collect shimmering laurel stars. Don't fall into the valley!
+with your gladius and collect shimmering Roman coins. Don't fall into the valley!
 
 Plays in the browser (static HTML + canvas + vanilla JS modules, no build step, no
 dependencies). Designed for landscape phones (e.g. Galaxy S24 in Chrome), touch only,
@@ -21,9 +21,9 @@ but also playable with keyboard/mouse on desktop.
 A wall jump sends you back away from a solid ledge and a little higher than a
 regular jump. Land before you can wall jump again.
 
-- **Stars** give 25 points each. Once collected, a star stays gone when you
+- **Coins** give 25 points each. Once collected, a coin stays gone when you
   revisit a screen or respawn after losing a heart. Starting a new run restores
-  every star. The star counter sits next to the hearts.
+  every coin. The coin counter sits next to the hearts.
 - **Slimes** pop for +10 points when you hit them with your sword or land on top
   of them. A stomp gives you a small bounce and protects your hearts. Side
   contact costs a heart.
@@ -78,6 +78,7 @@ plus `docs/js/asset-manifest.js` for the game.
 ./scripts/optimize-assets --levels   # surface level art and manifest only
 ./scripts/optimize-assets --dungeon  # dungeon WebP rooms, stairs and skeleton sheet
 ./scripts/optimize-assets --hearts   # collectible heart sprite sheet, sound and manifest
+./scripts/optimize-assets --coins    # draw and optimize the Roman coin sheet
 ./scripts/optimize-assets --idle     # optional player idle sheets and manifest
 ./scripts/optimize-assets --sounds   # copy the sword swipe MP3s and update the manifest
 ./scripts/optimize-assets            # rebuild all asset groups
@@ -97,7 +98,7 @@ Keep the source directory out of Git.
 | `char2.gif` (idle loop) | 11.45 MB | `idle.webp` 217 KB (25 frames, 20 fps sprite sheet) |
 | `idle/idle1.gif` through `idle/idle4.gif` (one-shot idles) | 29 MB total | Four transparent WebP sheets (~1 MB total), loaded in the background after startup |
 | `char1.gif` (sword swing) | 6.92 MB | `attack.webp` 115 KB (14 frames sprite sheet) |
-| `star.gif` (collectible star) | 8.77 MB | `star.webp` 129 KB (66 frames, 15 fps, 88 px sprite sheet) |
+| `scripts/draw_roman_coin.py` (Pillow drawing) | — | `coin.webp` (19 frames, 12 fps, 88 px sprite sheet) |
 | `heart.png` (lives HUD) | 936 KB | `heart.webp` 3 KB (96 px) |
 | `heart-lose.gif` (life lost, plays once) | 675 KB | `heart-lose.webp` 44 KB (28 frames, 25 fps, ~100 px cells, cropped to content) |
 | `hearts/floating-heart.gif` (extra life) | 665 KiB | `floating-heart.webp` 109 KiB (41-frame sheet for the floating heart and the +1 animation) |
@@ -108,7 +109,7 @@ Keep the source directory out of Git.
 
 Level images live directly in `docs/assets/`. The six added screens reuse
 their levels' existing paintings, sometimes mirrored, with new limestone
-steps, stars and slime lanes. Door sprites use `door-<kind>`.
+steps, coins and slime lanes. Door sprites use `door-<kind>`.
 
 | Output | Format | Size |
 | --- | --- | --- |
@@ -170,7 +171,7 @@ The stone-ledge top edge (y≈224–227) continues across the join with no verti
 
 Your first run starts at `rome.start` in **Ruins of Rome**. To change screens, stand
 within 20 px of either edge and push outward for half a second. Releasing,
-jumping, moving away or getting hit cancels the hold. The scenery, stars and
+jumping, moving away or getting hit cancels the hold. The scenery, coins and
 slimes slide together for one second while the HUD stays fixed. The player
 walks 70 px into the incoming screen, landing at x=70 or x=954. Only visible
 videos play. If both loops are ready, the incoming one seeks once to match the
@@ -236,7 +237,7 @@ level. Both doors and static edge links point to a named entry with
 
 During transitions, player controls and enemy movement pause and the player
 takes no damage. Each arrival refreshes the destination's enemies.
-Lives, collected stars and extra lives, score, star count and best score carry
+Lives, collected coins and hearts, score, coin count and best score carry
 over. Falling costs a heart and respawns the player on the side nearest their
 arrival point. Restarting after game over clears travel history and begins a
 fresh run at the last flag reached, or in Rome if you have yet to reach one.
@@ -260,7 +261,7 @@ from near its lip to the high ledge (y=243). This splits the climb into
    from the top to that y coordinate. Match the floor heights at joins and
    leave safe footing 70 px in from both edges.
 3. Give `respawn.left` and `respawn.right` safe feet positions
-   `{ x, y, facing }` facing into the screen. Add `stars` as centre positions
+   `{ x, y, facing }` facing into the screen. Add `coins` as centre positions
    and `enemies: { max, lanes }` with zero-based indices into `solids`. Use a
    numeric lane for a slime or specify a tier with `{ lane: 2, tier: 'skeleton' }`.
    Optionally add `hearts: [{ id, x, y }]` with unique IDs and centre positions
@@ -334,8 +335,8 @@ metadata as the player sprites to give it its own animation.
 ## PWA (installable, fullscreen)
 
 The slide used to freeze the player's blink on a hidden frame, apply the slide
-offset twice and stall slime growth, while clearing all stars could leave the
-canvas transparent after a HUD error.
+offset twice and stall slime growth. The coin clear message can now display
+without leaving the canvas transparent.
 The renderer now keeps the player and slimes visible during the slide, and the
 game retries interrupted audio on return or the next gesture.
 
@@ -355,7 +356,7 @@ The Node checks need no installed packages. The travel test drives the
 engine through all 21 screens in both directions and checks enemy spawn
 clearance at arrivals and after heart loss. It covers held doors, the
 Rome–countryside–Ostia loop, the dungeon round trip, every edge link and
-nested returns with temporary map data. It also checks that stars stay
+nested returns with temporary map data. It also checks that coins stay
 collected until a new run begins.
 The heart test covers pickups, the three-life cap, travel, reload and restart.
 The checkpoint tests cover flag holds and cancellation, reload, game-over
@@ -379,7 +380,7 @@ npm test
 ```
 
 The smoke test serves `docs/` locally and exercises touch and keyboard input,
-stars, hearts, slides in both directions, game over, restart and PWA behaviour.
+coins, hearts, slides in both directions, game over, restart and PWA behaviour.
 Under `/roman-bot-game/` it forces poster fallback, delays two stills, checks
 every entry for decoded media and painted canvas pixels, and exercises
 door holds, the locked sign and westbound return route. Screenshots go to

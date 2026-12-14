@@ -16,7 +16,7 @@ function scene(player) {
     enemies: { max: 0, lanes: [] },
   };
   g.enemies = [];
-  g.stars = [];
+  g.coins = [];
   Object.assign(g.player, { x: 270, y: 470, onGround: false, vy: 30, ...player });
   return g;
 }

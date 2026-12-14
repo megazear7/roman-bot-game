@@ -90,7 +90,7 @@ export const sfx = {
   slash: playSlash,
   pop: () => blip(420, 0.13, 'triangle', 0.09, 1300),
   hurt: () => blip(240, 0.3, 'sawtooth', 0.06, 60),
-  star: () => { blip(988, 0.08, 'triangle', 0.07); blip(1480, 0.14, 'triangle', 0.07, 0, 0.07); },
+  coin: () => { blip(988, 0.08, 'triangle', 0.07); blip(1480, 0.14, 'triangle', 0.07, 0, 0.07); },
   gainLife: playGainLife,
   cleared: () => { blip(784, 0.1, 'triangle', 0.06); blip(988, 0.1, 'triangle', 0.06, 0, 0.1); blip(1319, 0.2, 'triangle', 0.06, 0, 0.2); },
   over: () => blip(300, 0.6, 'triangle', 0.08, 80),

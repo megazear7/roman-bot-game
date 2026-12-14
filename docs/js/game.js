@@ -19,8 +19,8 @@ export const ATTACK = {
   hitTo: 0.27,
   reach: 100,
 };
-const STAR_SCORE = 25;
-const STAR_PICKUP_R = 48;
+const COIN_SCORE = 25;
+const COIN_PICKUP_R = 48;
 const FLAG_REACH = 24;
 export const FLAG_HEIGHT = 92;
 const ENEMY_CONTACT_X = ENEMY_W / 2 - 6 + 24;
@@ -119,8 +119,8 @@ export function createGame() {
     state: 'title', // title | playing | over
     time: 0,
     score: 0,
-    starCount: 0,
-    collectedStars: new Set(),
+    coinCount: 0,
+    collectedCoins: new Set(),
     best: Number(readStorage(BEST_KEY)) || 0,
     lives: MAX_LIVES,
     heartFx: [9, 9, 9], // seconds since each heart slot was lost (drives the one-shot heart-lose animation)
@@ -148,8 +148,8 @@ export function createGame() {
     playerIdle: { ready: false, delay: null, elapsed: null, last: -1, frame: -1 },
     enemies: [],
     spawnTimer: -1,
-    stars: [],
-    starsCleared: false,
+    coins: [],
+    coinsCleared: false,
     particles: Array.from({ length: 160 }, () => ({ life: 0, max: 1, x: 0, y: 0, vx: 0, vy: 0, size: 3, color: '#fff' })),
     texts: Array.from({ length: 10 }, () => ({ life: 0, x: 0, y: 0, text: '', color: '#fff' })),
     prepareLevel: null,
@@ -167,8 +167,8 @@ export function startGame(g) {
   }
   g.state = 'playing';
   g.score = 0;
-  g.starCount = 0;
-  g.collectedStars.clear();
+  g.coinCount = 0;
+  g.collectedCoins.clear();
   g.lives = MAX_LIVES;
   g.heartFx.fill(9);
   g.heartGainAt.fill(-Infinity);
@@ -230,11 +230,11 @@ function enterScreen(g, level, entry) {
   g.enemies = Array.from({ length: sc.enemies.max }, () => ({ alive: false }));
   for (let i = 0; i < Math.min(3, sc.enemies.max); i++) spawnEnemy(g);
   g.spawnTimer = -1;
-  g.stars = sc.stars.map((s, i) => {
+  g.coins = sc.coins.map(({ x, y }, i) => {
     const key = JSON.stringify([level.id, sc.id, i]);
-    return { x: s.x, y: s.y, key, alive: !g.collectedStars.has(key), phase: (i * 0.37) % 1 };
+    return { x, y, key, alive: !g.collectedCoins.has(key), phase: (i * 0.37) % 1 };
   });
-  g.starsCleared = g.stars.every(s => !s.alive);
+  g.coinsCleared = g.coins.every(coin => !coin.alive);
   g.hearts = [];
   for (const heart of sc.hearts ?? []) {
     const key = JSON.stringify([level.id, sc.id, heart.id]);
@@ -503,7 +503,7 @@ function updateEdgeHold(g, dt, input) {
 // Keep the outgoing objects frozen. The strip and player share one eased
 // progress value, with the player's position already in viewport coordinates.
 function startSlide(g, next, dir) {
-  const out = { screen: g.screen, stars: g.stars, hearts: g.hearts, enemies: g.enemies };
+  const out = { screen: g.screen, coins: g.coins, hearts: g.hearts, enemies: g.enemies };
   const fromX = g.player.x, fromY = g.player.y;
   const target = edgePoint(screenAt(g.level, next), dir > 0 ? 'left' : 'right');
   enterScreen(g, g.level, { screen: next, ...target });
@@ -684,27 +684,27 @@ export function update(g, dt, input) {
 
   collectHeart(g);
 
-  // --- stars
+  // --- coins
   const bx = p.x, by = p.y - PLAYER_H / 2;
   let remaining = 0;
-  for (const s of g.stars) {
-    if (!s.alive) continue;
-    if (Math.hypot(s.x - bx, s.y - by) < STAR_PICKUP_R) {
-      s.alive = false;
-      g.collectedStars.add(s.key);
-      g.score += STAR_SCORE;
-      g.starCount++;
-      burst(g, s.x, s.y, '#ffd84a', 16, 260);
-      burst(g, s.x, s.y, '#fffbe0', 8, 160);
-      floatText(g, s.x, s.y - 26, '+25', '#ffe27a');
-      sfx.star();
+  for (const coin of g.coins) {
+    if (!coin.alive) continue;
+    if (Math.hypot(coin.x - bx, coin.y - by) < COIN_PICKUP_R) {
+      coin.alive = false;
+      g.collectedCoins.add(coin.key);
+      g.score += COIN_SCORE;
+      g.coinCount++;
+      burst(g, coin.x, coin.y, '#ffd84a', 16, 260);
+      burst(g, coin.x, coin.y, '#fffbe0', 8, 160);
+      floatText(g, coin.x, coin.y - 26, '+25', '#ffe27a');
+      sfx.coin();
       continue;
     }
     remaining++;
   }
-  if (g.stars.length && remaining === 0 && !g.starsCleared) {
-    g.starsCleared = true;
-    g.toast.text = 'Stars cleared!';
+  if (g.coins.length && remaining === 0 && !g.coinsCleared) {
+    g.coinsCleared = true;
+    g.toast.text = 'Coins cleared!';
     g.toast.t = 0;
     sfx.cleared();
   }

@@ -26,7 +26,7 @@ const SCREEN_1 = {
     right: { x: W - 90, y: 245, facing: 'left' },
   },
   doors: [],
-  stars: [
+  coins: [
     { x: 190, y: 376 },
     { x: 380, y: 376 },
     { x: 523, y: 282 }, // over the gap, on the jump arc
@@ -60,7 +60,7 @@ const SCREEN_2 = {
     id: 'ostia-road', kind: 'sign', x: 190, y: 243, w: 60, h: 126,
     label: 'Via Ostiensis - to the Port of Ostia', target: { level: 'docks', entry: 'east' },
   }],
-  stars: [
+  coins: [
     { x: 120, y: 199 }, // over the left ledge
     { x: 312, y: 199 }, // over the left ledge
     { x: 417, y: 260 }, // over the gap, on the jump arc
@@ -74,9 +74,9 @@ const SCREEN_2 = {
 
 // Keep respawns on the outer surfaces even when the two ends are at
 // different elevations.
-function screen(id, solids, stars, enemies, doors = [], hearts = [], background = M.backgrounds[id]) {
+function screen(id, solids, coins, enemies, doors = [], hearts = [], background = M.backgrounds[id]) {
   return {
-    id, background, solids, stars, enemies, doors, hearts,
+    id, background, solids, coins, enemies, doors, hearts,
     bounds: { left: 0, right: W },
     respawn: {
       left: { x: 90, y: solids[0].top, facing: 'right' },

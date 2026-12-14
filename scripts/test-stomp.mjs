@@ -14,7 +14,7 @@ function scene(player, slime) {
   startGame(g);
   const e = { alive: true, x: X, y: FLOOR, min: 23, max: 444, dir: 1, speed: 0, spawnT: 1, ...slime };
   g.enemies = [e];
-  g.stars = [];
+  g.coins = [];
   Object.assign(g.player, { x: X, y: FLOOR, invuln: 0, onGround: false, ...player });
   return { g, e, p: g.player };
 }

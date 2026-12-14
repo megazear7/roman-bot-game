@@ -34,17 +34,6 @@ export default {
     "anchorY": 166.62,
     "bodyH": 143.92
   },
-  "star": {
-    "src": "./assets/star.webp",
-    "w": 88,
-    "h": 84,
-    "cellW": 92,
-    "cellH": 88,
-    "pad": 2,
-    "cols": 10,
-    "count": 66,
-    "fps": 15.0
-  },
   "heart": {
     "src": "./assets/heart.webp",
     "w": 96,
@@ -400,5 +389,16 @@ export default {
     "anchorY": 78,
     "bodyH": 72,
     "facing": -1
+  },
+  "coin": {
+    "src": "./assets/coin.webp",
+    "w": 88,
+    "h": 88,
+    "cellW": 92,
+    "cellH": 92,
+    "pad": 2,
+    "cols": 5,
+    "count": 19,
+    "fps": 12
   }
 };

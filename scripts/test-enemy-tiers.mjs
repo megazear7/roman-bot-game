@@ -15,7 +15,7 @@ function startOnLane(t, entry, roll = 0.95) {
   t.after(() => { screen.enemies = enemies; });
   const random = t.mock.method(Math, 'random', () => roll);
   startGame(g);
-  g.stars = [];
+  g.coins = [];
   return { g, e: g.enemies[0], p: g.player, random };
 }
 
