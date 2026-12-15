@@ -49,6 +49,7 @@ assert.equal(new Set(SCREENS.map(sc => sc.id)).size, SCREENS.length, 'duplicate 
 const assigned = Object.values(LEVELS).flatMap(level => level.screens);
 assert.deepEqual(assigned.sort(), SCREENS.map(sc => sc.id).sort(), 'every screen must belong to exactly one level');
 checkLink(START, 'start');
+const levelsWithoutHearts = new Set(['alexandria', 'pyramids', 'pyramid-d1', 'pyramid-d3']);
 for (const [id, level] of Object.entries(LEVELS)) {
   assert.equal(level.id, id);
   assert(level.screens.length >= 4 && level.name, id);
@@ -63,7 +64,7 @@ for (const [id, level] of Object.entries(LEVELS)) {
       assert(Math.abs(dy) <= 2, `${screenId}: mismatched floor at join`);
     }
   }
-  assert.equal(hearts, 1, `${id}: expected one heart`);
+  assert.equal(hearts, levelsWithoutHearts.has(id) ? 0 : 1, `${id}: unexpected heart count`);
   const final = screenAt(level, level.screens.length - 1);
   assert(final.flag && canStand(final, final.flag), `${id}: final flag needs safe footing`);
   for (const [key, entry] of Object.entries(level.entries)) {

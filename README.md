@@ -40,7 +40,7 @@ animations differ, and using the controls interrupts playback.
 
 ### Collectible hearts
 
-Each level has one floating heart to reach with a jump. Touch one with fewer
+Floating hearts sit along some routes and take a jump to reach. Touch one with fewer
 than three lives to restore a life. At three lives it looks dimmer and stays
 available for later.
 
@@ -51,7 +51,7 @@ pickups for the next run.
 
 ### Victory flags
 
-Stand at the flag near the east end of any level and use the door controls.
+Stand at the flag on a level's last screen and use the door controls.
 Hold `E`, `↓` or `S`, or press and hold the flag, its ring or the right half of
 the screen. Hold for about a second until the ring fills and **Checkpoint saved**
 appears. The last flag you saved becomes your starting point after
@@ -80,6 +80,7 @@ plus `docs/js/asset-manifest.js` for the game.
 ./scripts/optimize-assets --dungeon-depths  # Deep Catacombs and Abyss Crypts WebPs
 ./scripts/optimize-assets --alps     # Alpine cave WebPs, stairs and frost bot sheet
 ./scripts/optimize-assets --mountain-trails  # Alpine Heights and Gaul pass WebPs
+./scripts/optimize-assets --egypt    # Egypt backgrounds, ship, entrances and scarab
 ./scripts/optimize-assets --wounded  # wounded enemy sheets and manifest
 ./scripts/optimize-assets --hearts   # collectible heart sprite sheet, sound and manifest
 ./scripts/optimize-assets --coins    # draw and optimize the Roman coin sheet
@@ -107,6 +108,12 @@ The mountain trail rebuild reads six PNGs each from `source-assets/alps-heights/
 and `source-assets/gaul-pass/`, named `<level>-<screen>-raw.png`. It writes twelve
 960×540 WebPs, aligns the trail at screen boundaries and blends adjoining edge
 colours, including the join at the summit col. It also runs as part of a full build.
+The Egypt rebuild reads six PNGs for each of `alexandria`, `desert`, `pyramids`,
+`pyramid-d1`, `pyramid-d2` and `pyramid-d3` from `source-assets/egypt/`, named
+`<level>-<screen>-raw.png`. The same folder supplies `ship-doorway-raw.png`,
+`pyramid-entrance-raw.png`, `stairs-down-sand-raw.png` and `scarab-bot-raw.png`.
+The build writes 36 seam-matched 960×540 WebPs, trims the four transparent
+sprites, and registers them in the manifest. The full build includes Egypt.
 The wounded rebuild reads five `*-dmgN-raw.png` files from `source-assets/wounded/`
 and writes transparent WebP sheets with the corresponding intact sprite's scale,
 anchor and six-frame bob. This target can run with just the wounded sources and
@@ -213,13 +220,19 @@ black with a loading hint until the destination is ready.
 | --- | --- | --- | --- | --- |
 | Ruins of Rome (`rome`) | `screen-1`, `screen-2`, `rome-3`, `rome-4`, `rome-5` | `start`, `tiber`, `ostia-road`, `gate`, `stairs-down` | wall | wall |
 | Italian Countryside (`fields`) | `fields-1`, `fields-2`, `fields-3`, `fields-4`, `fields-5` | `west`, `ostia-path`, `stairs-up` | `rome.gate` | wall |
-| Port of Ostia (`docks`) | `docks-1`, `docks-2`, `docks-quay`, `docks-cranes`, `docks-3` | `west`, `boat`, `east` | `fields.ostia-path` | `rome.ostia-road` |
+| Port of Ostia (`docks`) | `docks-1`, `docks-2`, `docks-quay`, `docks-cranes`, `docks-3` | `west`, `boat`, `east`, `egypt-ship` | `fields.ostia-path` | `rome.ostia-road` |
 | Dungeons under Rome (`dungeon`) | `dungeon-1` through `dungeon-6` | `west`, `stairs-down` | `rome.stairs-down` | wall |
 | Deep Catacombs (`dungeon2`) | `dungeon2-1` through `dungeon2-6` | `west`, `stairs-down` | `dungeon.stairs-down` | wall |
 | The Abyss Crypts (`dungeon3`) | `dungeon3-1` through `dungeon3-6` | `west` | `dungeon2.stairs-down` | wall |
 | Alpine Mountain Caves (`alps`) | `alps-cave-1` through `alps-cave-6` | `west`, `stairs-up` | `fields.stairs-up` | wall |
 | Alpine Heights (`alps-heights`) | `alps-heights-1` through `alps-heights-6` | `west`, `east` | `alps.stairs-up` | `gaul-pass.west` |
 | Mountain Pass to Gaul (`gaul-pass`) | `gaul-pass-1` through `gaul-pass-6` | `west` | `alps-heights.east` | palisade |
+| Alexandria (`alexandria`) | `alexandria-1` through `alexandria-6` | `ship`, `east` | wall | `desert.west` |
+| Egyptian Desert (`desert`) | `desert-1` through `desert-6` | `west`, `east` | `alexandria.east` | `pyramids.west` |
+| Pyramids of Giza (`pyramids`) | `pyramids-1` through `pyramids-6` | `west`, `entrance` | `desert.east` | wall |
+| Pyramid D1 · Sandstone Halls (`pyramid-d1`) | `pyramid-d1-1` through `pyramid-d1-6` | `west`, `stairs-down` | `pyramids.entrance` | wall |
+| Pyramid D2 · Tomb Chambers (`pyramid-d2`) | `pyramid-d2-1` through `pyramid-d2-6` | `west`, `stairs-down` | `pyramid-d1.stairs-down` | wall |
+| Pyramid D3 · Burial Depths (`pyramid-d3`) | `pyramid-d3-1` through `pyramid-d3-6` | `west` | `pyramid-d2.stairs-down` | sealed chamber |
 
 Stand on the ground at a door to see its destination. Hold
 until the gold ring fills clockwise. A quick tap still swings the sword.
@@ -243,6 +256,11 @@ An arrival inside an edge zone must leave it and come back to cross again.
 | `fields-5` | `stairs-up` | Alpine Mountain Caves | `alps.west` |
 | `alps-cave-6` | `stairs-up` | Alpine Heights | `alps-heights.west` |
 | `docks-1` | `boat` | Barge up the Tiber to Rome | `rome.tiber` |
+| `docks-2` | `egypt-ship` | Sail to Alexandria | `alexandria.ship` |
+| `alexandria-1` | `ship` | Sail to the Port of Ostia | `docks.egypt-ship` |
+| `pyramids-6` | `entrance` | Enter the Great Pyramid | `pyramid-d1.west` |
+| `pyramid-d1-6` | `stairs-down` | Descend to the Tomb Chambers | `pyramid-d2.west` |
+| `pyramid-d2-6` | `stairs-down` | Descend to the Burial Depths | `pyramid-d3.west` |
 
 Hold at the stairs on Rome's fourth screen to enter the catacombs. Walking
 left out of the first dungeon room returns you beside the stairs. Rooms
@@ -291,6 +309,38 @@ both levels have flags, and Gaul's heart floats over the forest path on screen s
 | Mountain Pass to Gaul | 2 frost bots, then 2, 3, 3, 2, 2 slimes |
 
 Patrols stay on the banks and spawn when there's room clear of the bot and stairs.
+
+### Egypt
+
+Hold at the gangplank on Port of Ostia screen 2, `docks-2`, beside the moored
+ship. The matching gangplank on Alexandria screen 1 sails back to the same quay.
+Walk east through Alexandria's gate to the Desert and across the Giza plateau to
+the Great Pyramid. Both surface boundaries work in either direction.
+
+Hold at the Great Pyramid entrance on Pyramids screen 6 to enter the Sandstone
+Halls. The stairs on the sixth screens of D1 and D2 descend to the Tomb Chambers
+and Burial Depths, respectively. Walk west out of screen 1 of any depth to
+return beside its entrance or stairs. Each depth gets darker and the gaps
+widen between ledges. A fall costs a heart and returns the bot to that room's
+arrival bank, preserving collected items, score and the saved checkpoint.
+The burial chamber on D3 screen 6 ends at a sealed wall.
+
+The Desert heart hangs high above the oasis gap on screen 3. The D2 heart is
+above the highest central shelf on screen 5. Reach that shelf and jump again
+to collect it.
+
+| Zone | Patrol slots by screen, west to east |
+| --- | --- |
+| Alexandria | 2, 2, 3, 2, 2, 2 slimes |
+| Desert | 2, 2, 2, 2, 3, 3 scarabs |
+| Pyramids | 2, 3, 2, 3, 3, 2 scarabs |
+| Pyramid D1 | 1 scarab + 1 skeleton on screens 1–4 and 6. Screen 5 has 2 scarabs + 1 skeleton. |
+| Pyramid D2 | 1 scarab + 1 elite on screens 2 and 6. Screens 1, 3 and 4 also have 1 skeleton. Screen 5 has 1 scarab + 2 elites. |
+| Pyramid D3 | 1 scarab per room plus 1, 2, 2, 3, 3, 2 elites. |
+
+The D2 and D3 patrols move 5% and 15% faster. The skeleton tiers are temporary
+pyramid enemies. The role mapping in `docs/js/screens.js` sets their tiers for
+all Egypt room rosters.
 
 ### Travel rules
 
@@ -401,14 +451,17 @@ romanBot.travelEdge('left')  // return to rome.gate
 | `skeleton` | 75–95 | 2 | 1 | Chases within 160 px at 1.25× speed | 20 |
 | `skeleton-elite` | 100–125 | 3 | 2 | Chases within 260 px at 1.5× speed | 35 |
 | `frost-bot` | 50–82 | 3 | 1 | Patrol only | 30 |
+| `scarab-bot` | 126–158 | 2 | 1 | Patrol only | 25 |
 
 Enemies stay on their spawn ledge. Each sword swing can hit an enemy once, and
 a stomp during the windup or hit window consumes that swing's hit on the
 stomped enemy. Stomps deal one hit and bounce even when the enemy survives.
 A surviving enemy reacts for 320 ms with a brief white flash, a decaying shake,
-and bone chips or ice shards. It recoils up to 16 px away from the hero within
+and chips or shards. It recoils up to 16 px away from the hero within
 its patrol bounds and resumes walking after the first 100 ms.
-The surface screens use the default `slime` tier.
+Slimes are the default tier and patrol Alexandria. Desert and Giza patrols
+use scarab bots, which bob and turn with their movement and show the crack
+overlay after a surviving hit.
 Regular skeletons use the bare-headed `skeleton-2hp.webp` sheet. Elite skeletons
 use the crested `skeleton-3hp.webp` sheet. Both bob and face their movement direction.
 Their sprites and collision boxes use two thirds of their original width and
@@ -444,12 +497,14 @@ for each release).
 ## Tests
 
 The Node checks need no installed packages. The travel test drives the
-engine through all 51 screens in both directions and checks enemy spawn
+engine through all 87 screens in both directions and checks enemy spawn
 clearance at arrivals and after heart loss. It covers held doors, the
 Rome–countryside–Ostia loop, the dungeon and Alpine round trips, the hold at
 cave six, both deeper dungeon stairs, every edge link and nested returns
 with temporary map data. It also checks that coins stay
-collected until a new run begins.
+collected until a new run begins. Egypt coverage includes the Ostia ship round
+trip, pyramid entrance and stair round trips, pit respawns, both heart jumps,
+the sealed burial chamber, and enemy patrols and scarab damage.
 The deeper dungeon tests cover walking into pits, respawning on the arrival bank,
 preserving checkpoints and pickups, game over, and ground and stair clearance
 for both skeleton rosters. The level checker verifies the westbound wall-jump

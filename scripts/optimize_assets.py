@@ -332,8 +332,8 @@ def save_room_backgrounds(prefix, paintings):
     return backgrounds
 
 
-def door_sprite(raw, name):
-    with Image.open(os.path.join(raw, f"{name}-raw.png")) as source:
+def door_sprite(raw, name, source_name=None):
+    with Image.open(os.path.join(raw, f"{source_name or name}-raw.png")) as source:
         stairs = source.crop(alpha_bbox(source))
     stairs.thumbnail((288, 288), Image.Resampling.LANCZOS)
     filename = f"door-{name}.webp"
@@ -479,6 +479,22 @@ def build_alps():
     return save_room_backgrounds("alps-cave", paintings), door_sprite(raw, "stairs-up"), frost_bot_sheet(raw)
 
 
+def align_room_edges(room, left, right):
+    # Vertical shifts are in world pixels. Keep the ceiling and bottom
+    # anchored, and ease the shift away from the bank at either edge.
+    x = np.arange(960)
+    y = np.arange(540)[:, None]
+    ramp = np.clip((170 - x) / 80, 0, 1)
+    weight = ramp ** 2 * (3 - 2 * ramp)
+    vertical = np.minimum(y / 140, (539 - y) / 54).clip(0, 1)
+    shift = left * weight + right * weight[::-1]
+    source_y = np.clip(y - shift * (540 / 576) * vertical, 0, 539)
+    low = source_y.astype(int)
+    mix = (source_y - low)[..., None]
+    pixels = np.array(room, dtype=np.float32)
+    return pixels[low, x] * (1 - mix) + pixels[np.minimum(low + 1, 539), x] * mix
+
+
 def build_mountain_trails():
     # Original and aligned trail heights in the game's 1024 x 576 coordinates.
     # Ease the shift into each bank without bending the bridge decks.
@@ -490,31 +506,62 @@ def build_mountain_trails():
     ]
     prefixes = ("alps-heights", "gaul-pass")
     rooms = [room for prefix in prefixes for room in room_paintings(os.path.join(SRC, prefix), prefix)]
-    x = np.arange(960)
-    y = np.arange(540)[:, None]
-    ramp = np.clip((170 - x) / 80, 0, 1)
-    weight = ramp ** 2 * (3 - 2 * ramp)
-    vertical = np.minimum(y / 140, (539 - y) / 54).clip(0, 1)
     paintings = []
     for i, room in enumerate(rooms):
-        shift = np.zeros(960)
+        left = right = 0
         if i:
             _, original, target = joins[i - 1]
-            shift += (target - original) * weight
+            left = target - original
         if i < len(joins):
             original, _, target = joins[i]
-            shift += (target - original) * weight[::-1]
-        source_y = np.clip(y - shift * (540 / 576) * vertical, 0, 539)
-        low = source_y.astype(int)
-        mix = (source_y - low)[..., None]
-        pixels = np.array(room, dtype=np.float32)
-        paintings.append(pixels[low, x] * (1 - mix) + pixels[np.minimum(low + 1, 539), x] * mix)
+            right = target - original
+        paintings.append(align_room_edges(room, left, right))
 
     match_room_seams(paintings[5:7])
     return {
         **save_room_backgrounds("alps-heights", paintings[:6]),
         **save_room_backgrounds("gaul-pass", paintings[6:]),
     }
+
+
+EGYPT_SURFACE = ("alexandria", "desert", "pyramids")
+EGYPT_DEPTHS = ("pyramid-d1", "pyramid-d2", "pyramid-d3")
+EGYPT_DOORS = {"ship": "ship-doorway", "pyramid-entrance": "pyramid-entrance",
+               "stairs-down-sand": "stairs-down-sand"}
+
+
+def build_egypt():
+    raw = os.path.join(SRC, "egypt")
+    paintings = {}
+    for prefix in (*EGYPT_SURFACE, *EGYPT_DEPTHS):
+        paintings[prefix] = []
+        for i, room in enumerate(room_paintings(raw, prefix), 1):
+            if (prefix, i) == ("desert", 6):
+                # The foreground bank begins inboard of the crop. Bring it
+                # to the edge to meet the bank from the previous screen.
+                room = room.resize(room.size, Image.Resampling.LANCZOS, box=(73, 0, 960, 540))
+            if (prefix, i) in (("alexandria", 4), ("pyramid-d2", 3)):
+                # Align the library bridge exit and tomb entrance with the
+                # adjoining bank, easing the shift out before the first gap.
+                left, right = (0, 16) if prefix == "alexandria" else (20, 0)
+                pixels = align_room_edges(room, left, right)
+            else:
+                pixels = np.array(room, dtype=np.float32)
+            paintings[prefix].append(pixels)
+    for west, east in zip(EGYPT_SURFACE, EGYPT_SURFACE[1:]):
+        match_room_seams([paintings[west][-1], paintings[east][0]])
+
+    backgrounds = {}
+    for prefix, rooms in paintings.items():
+        backgrounds.update(save_room_backgrounds(prefix, rooms))
+
+    doors = {kind: door_sprite(raw, kind, name) for kind, name in EGYPT_DOORS.items()}
+    with Image.open(os.path.join(raw, "scarab-bot-raw.png")) as source:
+        beetle = source.crop(alpha_bbox(source))
+    beetle.thumbnail((160, 160), Image.Resampling.LANCZOS)
+    beetle.save(os.path.join(OUT, "scarab-bot.webp"), quality=88, alpha_quality=100, method=6)
+    scarab = {"src": "./assets/scarab-bot.webp", "w": beetle.width, "h": beetle.height}
+    return backgrounds, doors, scarab
 
 
 def human(n):
@@ -529,6 +576,7 @@ def main():
     mode.add_argument("--dungeon-depths", action="store_true", help="only build the deeper dungeon rooms")
     mode.add_argument("--alps", action="store_true", help="only build Alpine caves, stairs and frost bot")
     mode.add_argument("--mountain-trails", action="store_true", help="only build Alpine Heights and Gaul pass art")
+    mode.add_argument("--egypt", action="store_true", help="only build Egypt backgrounds and sprites")
     mode.add_argument("--wounded", action="store_true", help="only build wounded enemy sheets")
     mode.add_argument("--hearts", action="store_true", help="only build collectible heart art and sound")
     mode.add_argument("--coins", action="store_true", help="only draw and optimize the Roman coin sheet")
@@ -570,6 +618,11 @@ def main():
         manifest["frostBot"] = frost_bot
     if full_build or args.mountain_trails:
         manifest["backgrounds"].update(build_mountain_trails())
+    if full_build or args.egypt:
+        backgrounds, doors, scarab = build_egypt()
+        manifest["backgrounds"].update(backgrounds)
+        manifest["doors"].update(doors)
+        manifest["scarabBot"] = scarab
     if full_build or args.wounded:
         manifest["enemyDamage"] = build_wounded()
     if full_build or args.sounds:
@@ -603,6 +656,11 @@ def main():
     if full_build or args.mountain_trails:
         pairs += [(f"{prefix}/{prefix}-{i}-raw.png", [f"{prefix}-{i}.webp"])
                   for prefix in ("alps-heights", "gaul-pass") for i in range(1, 7)]
+    if full_build or args.egypt:
+        pairs += [(f"egypt/{prefix}-{i}-raw.png", [f"{prefix}-{i}.webp"])
+                  for prefix in (*EGYPT_SURFACE, *EGYPT_DEPTHS) for i in range(1, 7)]
+        pairs += [(f"egypt/{name}-raw.png", [f"door-{kind}.webp"]) for kind, name in EGYPT_DOORS.items()]
+        pairs.append(("egypt/scarab-bot-raw.png", ["scarab-bot.webp"]))
     if full_build or args.wounded:
         pairs += [(f"wounded/{base}-dmg{hit}-raw.png", [f"{base}-dmg{hit}.webp"])
                   for base, (_, count) in WOUNDED_FRAMES.items() for hit in range(1, count + 1)]

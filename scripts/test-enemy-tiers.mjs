@@ -46,7 +46,7 @@ function renderedEnemy(g, sprite) {
     stroke() { if (this.strokeStyle === '#421e2d') cracks = true; },
     drawImage(image, ...args) {
       if (image !== sheet) return;
-      drawn = { facing, frameX: args[0], height: args[7] * sprite.bodyH / sprite.h };
+      drawn = { facing, frameX: args[0], height: sprite.kind === 'image' ? args[3] : args[7] * sprite.bodyH / sprite.h };
     },
   }, { get: (target, name) => target[name] ?? (() => {}) });
   const view = { scale: 1, dpr: 1, ox: 0, oy: 0, vw: 1024, vh: 576, safe: { top: 0, left: 0, right: 0 } };
@@ -259,6 +259,34 @@ test('missing damage art selects an overlay for each surviving hit', () => {
   const noArt = { hp: 2 };
   assert.deepEqual(enemyDamageState(noArt, { alive: true, hp: 1 }), { hitsTaken: 1, sprite: null });
   assert.equal(enemyDamageState(noArt, { alive: false, hp: 1 }), null);
+});
+
+test('a scarab scuttles, faces both ways and uses the wounded reaction and cracks after the first hit', t => {
+  const { g, e, p } = combat(t, 'scarab-bot');
+  const tier = ENEMY_TIERS['scarab-bot'];
+  assert(e.hp === 2 && tier.speed[0] > ENEMY_TIERS.slime.speed[1]);
+  e.spawnedAt = g.time - 1;
+  for (const dir of [-1, 1]) {
+    e.dir = dir;
+    const drawn = renderedEnemy(g, tier.sprite);
+    assert.equal(drawn.facing, dir);
+    assert.equal(drawn.height, tier.height);
+    assert.equal(drawn.cracks, false);
+  }
+
+  const before = e.x;
+  tick(g, { attack: true });
+  while (e.hp === 2 && p.attackT < ATTACK.hitTo) tick(g);
+  assert.equal(e.hp, 1);
+  assert.equal(e.woundedUntil, g.time + WOUNDED_DURATION);
+  assert.deepEqual(enemyDamageState(tier, e), { hitsTaken: 1, sprite: null });
+  assert(renderedEnemy(g, tier.sprite).cracks);
+  tick(g);
+  assert(e.x > before);
+  while (p.cooldown > 0) tick(g);
+  swing(g);
+  assert.equal(e.alive, false);
+  assert.equal(g.score, tier.score);
 });
 
 test('a stomp during sword windup consumes the swing hit on that enemy', t => {

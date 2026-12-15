@@ -194,6 +194,114 @@ export default {
     },
     "gaul-pass-6": {
       "image": "./assets/gaul-pass-6.webp"
+    },
+    "alexandria-1": {
+      "image": "./assets/alexandria-1.webp"
+    },
+    "alexandria-2": {
+      "image": "./assets/alexandria-2.webp"
+    },
+    "alexandria-3": {
+      "image": "./assets/alexandria-3.webp"
+    },
+    "alexandria-4": {
+      "image": "./assets/alexandria-4.webp"
+    },
+    "alexandria-5": {
+      "image": "./assets/alexandria-5.webp"
+    },
+    "alexandria-6": {
+      "image": "./assets/alexandria-6.webp"
+    },
+    "desert-1": {
+      "image": "./assets/desert-1.webp"
+    },
+    "desert-2": {
+      "image": "./assets/desert-2.webp"
+    },
+    "desert-3": {
+      "image": "./assets/desert-3.webp"
+    },
+    "desert-4": {
+      "image": "./assets/desert-4.webp"
+    },
+    "desert-5": {
+      "image": "./assets/desert-5.webp"
+    },
+    "desert-6": {
+      "image": "./assets/desert-6.webp"
+    },
+    "pyramids-1": {
+      "image": "./assets/pyramids-1.webp"
+    },
+    "pyramids-2": {
+      "image": "./assets/pyramids-2.webp"
+    },
+    "pyramids-3": {
+      "image": "./assets/pyramids-3.webp"
+    },
+    "pyramids-4": {
+      "image": "./assets/pyramids-4.webp"
+    },
+    "pyramids-5": {
+      "image": "./assets/pyramids-5.webp"
+    },
+    "pyramids-6": {
+      "image": "./assets/pyramids-6.webp"
+    },
+    "pyramid-d1-1": {
+      "image": "./assets/pyramid-d1-1.webp"
+    },
+    "pyramid-d1-2": {
+      "image": "./assets/pyramid-d1-2.webp"
+    },
+    "pyramid-d1-3": {
+      "image": "./assets/pyramid-d1-3.webp"
+    },
+    "pyramid-d1-4": {
+      "image": "./assets/pyramid-d1-4.webp"
+    },
+    "pyramid-d1-5": {
+      "image": "./assets/pyramid-d1-5.webp"
+    },
+    "pyramid-d1-6": {
+      "image": "./assets/pyramid-d1-6.webp"
+    },
+    "pyramid-d2-1": {
+      "image": "./assets/pyramid-d2-1.webp"
+    },
+    "pyramid-d2-2": {
+      "image": "./assets/pyramid-d2-2.webp"
+    },
+    "pyramid-d2-3": {
+      "image": "./assets/pyramid-d2-3.webp"
+    },
+    "pyramid-d2-4": {
+      "image": "./assets/pyramid-d2-4.webp"
+    },
+    "pyramid-d2-5": {
+      "image": "./assets/pyramid-d2-5.webp"
+    },
+    "pyramid-d2-6": {
+      "image": "./assets/pyramid-d2-6.webp"
+    },
+    "pyramid-d3-1": {
+      "image": "./assets/pyramid-d3-1.webp"
+    },
+    "pyramid-d3-2": {
+      "image": "./assets/pyramid-d3-2.webp"
+    },
+    "pyramid-d3-3": {
+      "image": "./assets/pyramid-d3-3.webp"
+    },
+    "pyramid-d3-4": {
+      "image": "./assets/pyramid-d3-4.webp"
+    },
+    "pyramid-d3-5": {
+      "image": "./assets/pyramid-d3-5.webp"
+    },
+    "pyramid-d3-6": {
+      "image": "./assets/pyramid-d3-6.webp"
     }
   },
   "doors": {
@@ -221,6 +329,21 @@ export default {
       "src": "./assets/door-stairs-up.webp",
       "w": 288,
       "h": 287
+    },
+    "ship": {
+      "src": "./assets/door-ship.webp",
+      "w": 288,
+      "h": 275
+    },
+    "pyramid-entrance": {
+      "src": "./assets/door-pyramid-entrance.webp",
+      "w": 288,
+      "h": 264
+    },
+    "stairs-down-sand": {
+      "src": "./assets/door-stairs-down-sand.webp",
+      "w": 288,
+      "h": 269
     }
   },
   "floatingHeart": {
@@ -610,5 +733,10 @@ export default {
         "facing": 1
       }
     ]
+  },
+  "scarabBot": {
+    "src": "./assets/scarab-bot.webp",
+    "w": 143,
+    "h": 160
   }
 };

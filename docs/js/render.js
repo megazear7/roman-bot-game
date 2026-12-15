@@ -81,7 +81,9 @@ function drawScreen(ctx, g, img, { screen, coins, hearts, enemies }, offset) {
     if (solid.stoneBase != null) drawStone(ctx, solid);
   }
   if (screen.palisade) drawPalisade(ctx, screen.bounds.right, screen.solids.at(-1).top);
-  for (const { kind, x, y, w, h } of screen.doors) {
+  for (const door of screen.doors) {
+    const { kind, x } = door;
+    const { y, w, h } = door.painting ?? door;
     if (!img[kind]) continue; // a debug teleport can precede decoding
     ctx.fillStyle = 'rgba(54, 29, 15, .32)';
     ctx.beginPath();
@@ -242,13 +244,11 @@ function drawEnemy(ctx, e, time, img) {
   const shake = remaining > 0 ? Math.sin((1 - remaining) * TAU * 6) * 4 * remaining : 0;
   const bodyHeight = tier.sprite.kind === 'sheet' ? PLAYER_H * (tier.spriteScale ?? 1) : tier.height;
   ctx.save();
-  ctx.translate(e.x + shake, e.y);
+  const bob = sprite.kind === 'image' ? (1 - Math.cos(age * 30 + e.phase)) * 1.5 : 0;
+  ctx.translate(e.x + shake, e.y - bob);
   if (tier.sprite.kind === 'slime') {
     drawSlime(ctx, e, tier, age, grow, flash > 0.66 ? '#fff' : tier.fill);
   } else if (img[sprite.src]) {
-    const frame = Math.floor(age * sprite.fps) % sprite.count;
-    frameXY(sprite, frame);
-    const scale = bodyHeight / sprite.bodyH * grow;
     ctx.save();
     ctx.scale(e.dir * sprite.facing, 1);
     if (flash > 0) {
@@ -256,8 +256,16 @@ function drawEnemy(ctx, e, time, img) {
       ctx.shadowBlur = 12 * flash;
       if (flash > 0.66) ctx.filter = 'brightness(0) invert(1)';
     }
-    ctx.drawImage(img[sprite.src], fr.x, fr.y, sprite.w, sprite.h,
-      -sprite.anchorX * scale, -sprite.anchorY * scale, sprite.w * scale, sprite.h * scale);
+    if (sprite.kind === 'image') {
+      const width = tier.width * grow, height = bodyHeight * grow;
+      ctx.drawImage(img[sprite.src], -width / 2, -height, width, height);
+    } else {
+      const frame = Math.floor(age * sprite.fps) % sprite.count;
+      frameXY(sprite, frame);
+      const scale = bodyHeight / sprite.bodyH * grow;
+      ctx.drawImage(img[sprite.src], fr.x, fr.y, sprite.w, sprite.h,
+        -sprite.anchorX * scale, -sprite.anchorY * scale, sprite.w * scale, sprite.h * scale);
+    }
     ctx.restore();
   }
   if (damage && !damagedSprite) {
