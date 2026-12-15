@@ -67,9 +67,17 @@ drawn from 48 adjectives and 48 nouns. Use **Delete** beside a slot and confirm
 to remove it. Deleting the active slot ends that run and returns to the main menu.
 
 In play, **Menu** or `Escape` pauses the game and cancels any held controls.
-Resume with **Resume** or `Escape`, return to the main menu, start a new game,
-or load another slot. Both menus offer controls help and a device-wide sound
-toggle. Menu motion follows the device's reduce-motion setting.
+Your current **Score** and **Coins** appear in a marble-and-gold plaque at
+the top of the pause menu. The playfield HUD shows your hearts. Resume with
+**Resume** or `Escape`, return to the main menu, start a new game, or load
+another slot. Both menus offer controls help and a device-wide sound toggle.
+Menu motion follows the device's reduce-motion setting.
+
+Open **Journal** from the pause menu to see the current slot's story clues in
+discovery order, including the intro and Holy Grail parchments once they have
+appeared. Select a title to reread the full parchment, then use **Back to
+Journal** or `Escape` to return to the list. Older slots recover known clues in
+the order recorded in their saved story history.
 
 The game autosaves on arrival after a screen transition, when you claim a flag
 or heart pickup, at game over, when you open the pause menu, and when the page
@@ -693,9 +701,12 @@ fresh starts, enemy snapshots, autosaving at transitions, and input reset.
 The story tests cover entry and proximity triggers, modal pause, once-per-slot
 persistence, the Story button and its shared control layout, the prologue
 phases, skip, reduced motion and mid-prologue reload.
+The menu tests cover score and coin placement, Journal navigation and focus
+restoration, and reduced motion.
 The inventory tests cover slot isolation, grants and handoffs, the input-driven
-route from Rome to the Grail, once-per-slot pickup and clue stories, and keyboard
-focus during the panel animation. The level checker verifies the Grail jump.
+route from Rome to the Grail, once-per-slot pickup and clue stories, Journal
+ordering across slots and older saves, and keyboard focus during the panel
+animation. The level checker verifies the Grail jump.
 
 ```sh
 npm run test:node

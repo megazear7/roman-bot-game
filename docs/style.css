@@ -184,6 +184,42 @@ body { position: fixed; inset: 0; }
   gap: .5rem;
   margin-top: .55rem;
 }
+.menu-score {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0 0 .55rem;
+  padding: .2rem;
+  border: 1px solid #a2763d;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 2px #fff4ce, 0 2px 3px #57371d30;
+  background: linear-gradient(153deg, #f8e7bf, #fffae8 45%, #e3c48a);
+  text-align: center;
+}
+.menu-score-stat + .menu-score-stat { border-inline-start: 1px solid #a2763d; }
+.menu-score dt {
+  color: #754d2a;
+  font-size: .8rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.menu-score dd {
+  margin: 0;
+  color: #4b241b;
+  font-size: clamp(1.25rem, 5vh, 1.85rem);
+  font-weight: 700;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.journal-list {
+  display: grid;
+  gap: .4rem;
+  margin: .55rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.journal-list button { width: 100%; text-align: start; }
+#menu[data-page="journal"] .menu-footer { justify-content: start; }
 .save-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .4rem; }
 .save-row button:first-child { text-align: start; }
 .save-row small {
@@ -252,8 +288,8 @@ body { position: fixed; inset: 0; }
   width: min(100%, 500px);
   text-align: center;
 }
-#story-panel h1 { font-size: clamp(1.4rem, 6vh, 2.65rem); }
-#story-text { font-size: clamp(1rem, 4.3vh, 1.25rem); }
+#story-panel h1, #menu[data-page="parchment"] h1 { font-size: clamp(1.4rem, 6vh, 2.65rem); }
+.story-text { font-size: clamp(1rem, 4.3vh, 1.25rem); text-align: center; }
 .story-actions { margin-top: .8rem; }
 .story-actions button + button { margin-inline-start: .4rem; }
 
@@ -281,7 +317,7 @@ body { position: fixed; inset: 0; }
 }
 #inventory-items p { margin: .2rem 0 0; }
 
-.menu-actions > *, .menu-footer, .save-row {
+.menu-actions > *, .menu-footer, .save-row, .menu-score {
   animation: engraved-in .25s both;
 }
 .menu-actions > :nth-child(2), .save-row:nth-child(2) { animation-delay: .035s; }

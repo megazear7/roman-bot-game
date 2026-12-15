@@ -8,7 +8,7 @@ import { render } from './render.js';
 import { unlockAudio, resumeAudio, setAudioPaused, setMuted } from './audio.js';
 import { createSaveStore } from './saves.js';
 import { createMenu } from './menu.js';
-import { createStoryDialog } from './story.js';
+import { createStoryDialog, journalEntries } from './story.js';
 import { createInventoryDialog } from './inventory.js';
 import { STEP } from './world.js';
 import { LEVELS, SCREENS, screenAt } from './screens.js';
@@ -413,6 +413,8 @@ function activateSlot(slot, fresh = false) {
 const menu = createMenu({ saves, actions: {
   ready: () => ready && !paused() && !storyOpen() && !inventoryOpen(),
   activeId: () => activeId,
+  stats: () => ({ score: game.score, coins: game.coinCount }),
+  journal: () => journalEntries(game.storiesSeen),
   pause: pauseForMenu,
   resume: resumePlay,
   main: returnToMain,

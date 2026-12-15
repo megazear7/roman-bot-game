@@ -10,6 +10,7 @@ export function createMenu({ saves, actions }) {
   let mode = 'main';
   let page = 'home';
   let confirmation = null;
+  let journalSelection = null;
   let busy = false;
 
   function notice(message = '') {
@@ -48,8 +49,10 @@ export function createMenu({ saves, actions }) {
 
   function render() {
     root.dataset.mode = mode;
+    root.dataset.page = page;
     content.replaceChildren();
-    panel.scrollTop = 0;
+    let focus = heading;
+    let scrollTop = 0;
     if (page === 'home') {
       const latest = saves.list()[0];
       const main = mode === 'main';
@@ -70,8 +73,45 @@ export function createMenu({ saves, actions }) {
         actions.setMuted(muted);
         sound.textContent = `Sound ${muted ? 'Off' : 'On'}`;
       }, { quiet: true });
+      const journal = !main && button('Journal', () => change('journal'));
+      if (!main) {
+        const { score, coins } = actions.stats();
+        const stats = document.createElement('dl');
+        stats.className = 'menu-score';
+        stats.append(group('menu-score-stat', text('dt', 'Score'), text('dd', score)),
+          group('menu-score-stat', text('dt', 'Coins'), text('dd', coins)));
+        content.append(stats);
+      }
       content.append(group('menu-actions', ...buttons), group('menu-footer',
-        button('Controls', () => change('help'), { quiet: true }), sound));
+        ...[journal, button('Controls', () => change('help'), { quiet: true }), sound].filter(Boolean)));
+    } else if (page === 'journal') {
+      heading.textContent = 'Journal';
+      const list = document.createElement('ol');
+      list.className = 'journal-list';
+      list.setAttribute('role', 'list');
+      for (const story of actions.journal()) {
+        const row = document.createElement('li');
+        const entry = button(story.title, () => {
+          journalSelection = { story, scrollTop: panel.scrollTop };
+          change('parchment');
+        });
+        if (story.id === journalSelection?.story.id) {
+          focus = entry;
+          scrollTop = journalSelection.scrollTop;
+        }
+        row.append(entry);
+        list.append(row);
+      }
+      journalSelection = null;
+      content.append(group('menu-footer', button('Back', () => change('home'), { quiet: true })),
+        list.childElementCount ? list : text('p', 'No story clues found yet.'));
+    } else if (page === 'parchment') {
+      const { story } = journalSelection;
+      heading.textContent = story.title;
+      const parchment = text('p', story.text);
+      parchment.className = 'story-text';
+      content.append(parchment, group('menu-footer',
+        button('Back to Journal', () => change('journal'), { primary: true })));
     } else if (page === 'saves') {
       heading.textContent = 'Saved Games';
       const rows = saves.list().map(slot => {
@@ -110,7 +150,8 @@ export function createMenu({ saves, actions }) {
         group('menu-footer', button('Back', () => change('home'), { quiet: true })));
     }
     notice();
-    heading.focus({ preventScroll: true });
+    focus.focus({ preventScroll: true });
+    panel.scrollTop = scrollTop;
   }
 
   function animate(el, frames, duration) {
@@ -178,6 +219,7 @@ export function createMenu({ saves, actions }) {
       if (event.repeat || busy) return;
       if (root.hidden) openPause();
       else if (page === 'confirm') change('saves');
+      else if (page === 'parchment') change('journal');
       else if (page !== 'home') change('home');
       else if (mode === 'pause') close();
     } else if (!root.hidden && event.key === 'Tab') {

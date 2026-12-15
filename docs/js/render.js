@@ -755,10 +755,7 @@ function outlinedText(ctx, text, x, y, fill) {
 
 function drawHud(ctx, g, img, view) {
   const { scale, safe, ox, oy } = view;
-  const vw = view.vw, vh = view.vh;
-  // HUD is anchored to the safe-area corners of the FULL viewport (not the
-  // 16:9 world rect), so hearts/score never hide under a cutout or rounded
-  // corner on any screen shape.
+  // Anchor hearts to the viewport safe area so cutouts cannot cover them.
   const hs = Math.max(32, Math.min(44, 30 * scale));
   const hh = hs * M.heart.h / M.heart.w;
   const x0 = safe.left + Math.max(8, 15 * scale);
@@ -780,26 +777,11 @@ function drawHud(ctx, g, img, view) {
       ctx.drawImage(img.heartLose, fr.x, fr.y, hl.w, hl.h, x - hl.heartX * k, y - hl.heartY * k, hl.w * k, hl.h * k);
     }
   }
-  // Coins collected this run, next to the hearts.
-  const m = M.coin;
-  const coinSize = hs * 0.95;
-  const coinX = x0 + MAX_LIVES * (hs + 5) + 8;
-  frameXY(m, Math.floor(g.time * m.fps) % m.count);
-  ctx.drawImage(img.coin, fr.x, fr.y, m.w, m.h, coinX, y0 + hh / 2 - coinSize / 2, coinSize, coinSize);
-  ctx.font = `bold ${Math.round(hs * 0.62)}px system-ui, sans-serif`;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  outlinedText(ctx, String(g.coinCount), coinX + coinSize + 5, y0 + hh / 2 + 1, '#ffe27a');
-
-  // Main score, top-right of the viewport (safe-area corner).
-  ctx.textAlign = 'right';
-  ctx.font = `bold ${Math.round(Math.max(18, Math.min(26, 20 * scale)))}px system-ui, sans-serif`;
-  outlinedText(ctx, `SCORE ${g.score}`, vw - safe.right - Math.max(10, 14 * scale), y0 + hh / 2 + 1, '#fff');
-
   if (g.toast.t < 2.2) {
     const a = Math.min(1, g.toast.t * 5, (2.2 - g.toast.t) * 3);
     ctx.globalAlpha = a;
     ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
     ctx.font = `bold ${Math.round(Math.max(24, 34 * scale))}px system-ui, sans-serif`;
     outlinedText(ctx, g.toast.text, ox + W * scale / 2, oy + H * scale * 0.24 - (1 - a) * 10, '#ffd84a');
     ctx.globalAlpha = 1;
