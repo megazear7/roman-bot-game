@@ -13,6 +13,8 @@ Object.defineProperty(globalThis, 'localStorage', { value: {
   removeItem: key => storage.delete(key),
 } });
 const g = createGame();
+// The story tests cover dismissal. These crossings focus on geometry and transitions.
+for (const screen of SCREENS) for (const story of screen.stories ?? []) g.storiesSeen.add(story.id);
 const p = g.player;
 const tick = (moveX = 0, jumpHeld = false, attack = false) => update(g, STEP, { moveX, jumpHeld, attack });
 function advance(seconds, moveX = 0) {

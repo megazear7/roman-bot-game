@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'roman-bot-';
-const CACHE_VERSION = 'v25'; // Bump on each release that changes docs/.
+const CACHE_VERSION = 'v27'; // Bump on each release that changes docs/.
 const CACHE = CACHE_PREFIX + CACHE_VERSION;
 const SCOPE = self.registration.scope;
 const INDEX_URL = new URL('./index.html', SCOPE).href;
@@ -13,6 +13,8 @@ const PRECACHE = [
   './js/menu.js',
   './js/saves.js',
   './js/story.js',
+  './js/inventory.js',
+  './js/items.js',
   './js/intro.js',
   './js/render.js',
   './js/game.js',

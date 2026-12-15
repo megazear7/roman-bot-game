@@ -105,7 +105,7 @@ export function createMenu({ saves, actions }) {
       heading.textContent = 'Controls';
       content.append(
         text('p', 'On touch, drag the stick to move, pull it up to jump, and tap the playfield to slash.'),
-        text('p', 'On keyboard, use A/D or ←/→ to move, W/↑/Space to jump, J/V to slash, and Escape for the menu.'),
+        text('p', 'On keyboard, use A/D or ←/→ to move, W/↑/Space to jump, J/V to slash, I for inventory, and Escape for the menu.'),
         text('p', 'At doors and flags, hold the target, its ring, or the right half of the playfield. On keyboard, hold E, S or ↓.'),
         group('menu-footer', button('Back', () => change('home'), { quiet: true })));
     }

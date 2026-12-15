@@ -3,7 +3,7 @@ import { accessSync } from 'node:fs';
 import test from 'node:test';
 import M from '../docs/js/asset-manifest.js';
 import { ENEMY_TIERS } from '../docs/js/enemy-tiers.js';
-import { createGame, goToLevel, startGame, update } from '../docs/js/game.js';
+import { createGame, dismissStory, goToLevel, startGame, update } from '../docs/js/game.js';
 import { LEVELS, screenAt } from '../docs/js/screens.js';
 import { STEP, besideDoor, edgePoint } from '../docs/js/world.js';
 import { planCrossing } from './screen-crossing.mjs';
@@ -13,6 +13,10 @@ const tick = (g, input) => update(g, STEP, { moveX: 0, ...input });
 function enter(g, levelId, index, side) {
   const screen = screenAt(LEVELS[levelId], index);
   assert(goToLevel(g, levelId, { screen: index, ...edgePoint(screen, side) }));
+  if (screen.stories?.some(story => !g.storiesSeen.has(story.id))) {
+    tick(g);
+    dismissStory(g);
+  }
 }
 
 function peaceful(g) {

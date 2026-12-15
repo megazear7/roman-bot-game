@@ -1,6 +1,7 @@
 import M from './asset-manifest.js';
 import { DEFAULT_ENEMY_TIER, ENEMY_TIERS, enemyDamageState } from './enemy-tiers.js';
 import { RUN_SPEED } from './world.js';
+import { ITEMS } from './items.js';
 import { INTRO_FADE, INTRO_GEAR_X, INTRO_IMPACT_X, introAllowsMovement, introSceneVisible } from './intro.js';
 import { W, H, PLAYER_H, MAX_LIVES, floatingHeartY, ATTACK, WOUNDED_DURATION, EDGE_HOLD, FLAG_HEIGHT, nearbyDoor, nearbyHoldTarget, ringY, easeSlide, playerIsStill } from './game.js';
 
@@ -105,8 +106,21 @@ function drawScreen(ctx, g, img, { screen, coins, hearts, enemies }, offset) {
   if (screen.flag) drawFlag(ctx, screen.flag, g.checkpoint?.screen === screen.id);
   drawCoins(ctx, g, img.coin, coins);
   drawHearts(ctx, g, img.floatingHeart, hearts);
+  for (const item of screen.items ?? []) {
+    if (!g.collectedItems.has(item.id)) drawItem(ctx, g, item);
+  }
   for (const e of enemies) if (e.alive) drawEnemy(ctx, e, g.time, img);
   ctx.restore();
+}
+
+function drawItem(ctx, g, { id, x, y }) {
+  const shimmer = g.reducedMotion ? 0 : Math.sin(g.time * 3);
+  const glow = ctx.createRadialGradient(x, y, 6, x, y, 55 + 5 * shimmer);
+  glow.addColorStop(0, `rgba(255, 211, 88, ${.58 + .12 * shimmer})`);
+  glow.addColorStop(1, 'rgba(255, 170, 44, 0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(x - 60, y - 60, 120, 120);
+  ITEMS[id].draw(ctx, x, y, 48);
 }
 
 function drawPalisade(ctx, x, y) {

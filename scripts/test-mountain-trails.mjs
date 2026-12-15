@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ENEMY_TIERS } from '../docs/js/enemy-tiers.js';
-import { createGame, goToLevel, startGame, update } from '../docs/js/game.js';
+import { createGame, dismissStory, goToLevel, startGame, update } from '../docs/js/game.js';
 import { LEVELS, screenAt } from '../docs/js/screens.js';
 import { STEP, edgePoint } from '../docs/js/world.js';
 
@@ -11,6 +11,10 @@ const gaul = LEVELS['gaul-pass'];
 
 function enter(g, level, screen, side) {
   assert(goToLevel(g, level.id, { screen, ...edgePoint(screenAt(level, screen), side) }));
+  if (g.screen.stories?.some(story => !g.storiesSeen.has(story.id))) {
+    tick(g);
+    dismissStory(g);
+  }
 }
 
 function peaceful(g) {

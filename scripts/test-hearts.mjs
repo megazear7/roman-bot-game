@@ -1,6 +1,6 @@
 // Drive the production game loop without a browser.
 import assert from 'node:assert/strict';
-import { createGame, floatingHeartY, goToLevel, startGame, touchesHeart, travelDoor, travelEdge, update } from '../docs/js/game.js';
+import { createGame, dismissStory, floatingHeartY, goToLevel, startGame, touchesHeart, travelDoor, travelEdge, update } from '../docs/js/game.js';
 import { sfx } from '../docs/js/audio.js';
 import { STEP } from '../docs/js/world.js';
 
@@ -113,6 +113,8 @@ assert(goToLevel(fresh, 'docks', 'east'));
 assert.equal(fresh.hearts[0].id, 'east-walkway');
 
 assert(goToLevel(fresh, 'dungeon', 'west'));
+tick(fresh);
+dismissStory(fresh);
 fall(fresh);
 cross(fresh, travelEdge, 'right', 'dungeon-2');
 assert.equal(fresh.lives, 2);

@@ -18,6 +18,7 @@ but also playable with keyboard/mouse on desktop.
 | Sword attack | Tap anywhere else (works with a second finger while moving) | `J` or left click |
 | Enter a door | Stand at the door and hold the sprite, its ring or the right half of the screen for about a second | Hold `E`, `↓` or `S`, or click and hold |
 | Open the menu | Tap **Menu** in the top-right | Press `Escape` |
+| Open or close inventory | Tap **Inventory** beside **Menu**, then **Close** in the panel | Press `I` to toggle or `Escape` to close |
 
 A wall jump sends you back away from a solid ledge and a little higher than a
 regular jump. Land before you can wall jump again.
@@ -54,7 +55,7 @@ Stand at the flag on a level's last screen and use the door controls.
 Hold `E`, `↓` or `S`, or press and hold the flag, its ring or the right half of
 the screen. Hold for about a second until the ring fills and **Checkpoint saved**
 appears. After game over, **Tap to restart** takes you to that slot's last
-flag and resets its lives, pickups, and score for the next run. Without a
+flag and resets its lives, coin and heart pickups, and score for the next run. Without a
 saved flag, it takes you to Rome.
 
 ### Menus and saved games
@@ -83,6 +84,42 @@ changes last for the current session.
 The first launch imports the old checkpoint and collected-heart keys into a
 named slot if either contains progress. The old global best score still applies
 across slots.
+
+### Inventory and the Holy Grail
+
+Open **Inventory** during play to see the items the current save is carrying.
+The parchment panel pauses the game and releases held movement, attacks, and
+door holds until it has closed. Reduce Motion skips the panel animation and
+keeps the Grail's glow steady.
+
+Each slot saves the IDs it owns in `inventory` and its one-time world pickups
+in `collectedItems`. The two lists start empty on older saves and survive
+checkpoint restarts. Picking up the Grail autosaves both lists and its story
+ID together, so the Grail stays gone after it is given away.
+
+From the normal Rome start, travel right through `screen-1`, `screen-2` and
+`rome-3` into `rome-4`. Climb the terraces and hold at **Dungeons under Rome**
+near the right edge. Head east from `dungeon-1` to `dungeon-6` and hold at
+**Deep Catacombs**. Head east from `dungeon2-1` to `dungeon2-6` and hold at
+**The Abyss Crypts**. Cross the chasms heading east from `dungeon3-1` to
+`dungeon3-6`. In the last chamber, jump into the gold glow between the floating
+heart and the checkpoint flag. The Grail's world position is `(912, 156)`.
+
+The pursuit starts in the Italian countryside (`fields-1`), where a farmer
+points north. A rumor at Ostia (`docks-2`) sends the player to Alexandria,
+where the final screen (`alexandria-6`) turns the trail back toward Gaul.
+The mountain pass (`gaul-pass-1`) points to the coast, and a sailor in
+Carthage (`carthage-1`) tells of a ship to Britain and a Roman general
+who can grant passage for a price. The general and the coast of Gaul are
+reserved for a future level.
+
+Register items in [docs/js/items.js](docs/js/items.js) and place one-time
+pickups in a screen's `items` array with an item `id`, `x`, `y`, and
+optional pickup `story`. In [docs/js/game.js](docs/js/game.js),
+`giveItem(game, id)` and `removeItem(game, id)` update ownership and
+autosave on success. `handoffItem(game, npc, id)` consumes an owned item
+when `npc.requestedItem` matches. Call it from a future NPC interaction
+after checking proximity and dialogue.
 
 ### The Sack of Rome
 
@@ -115,8 +152,10 @@ enter a circle in world coordinates. The prologue uses the starting screen's
 
 The parchment pauses the game, clears held controls, and keeps input locked
 through dismissal. The game autosaves its ID in that slot's `storiesSeen`
-array when the parchment opens, so revisits, reloads and restarts after game
-over preserve the record.
+array when the parchment first opens, so revisits, reloads and restarts
+after game over preserve the record. Use **Story** beside **Inventory** and
+**Menu** to reread a screen's clue once you have seen it. The prologue
+parchment can also be reread from the starting screen after it has played.
 
 ## Run locally
 
@@ -652,7 +691,11 @@ The wall jump tests cover keyboard and joystick controls, solid faces, and the l
 The save tests cover unique names, slot isolation, deletion, legacy migration,
 fresh starts, enemy snapshots, autosaving at transitions, and input reset.
 The story tests cover entry and proximity triggers, modal pause, once-per-slot
-persistence, the prologue phases, skip, reduced motion and mid-prologue reload.
+persistence, the Story button and its shared control layout, the prologue
+phases, skip, reduced motion and mid-prologue reload.
+The inventory tests cover slot isolation, grants and handoffs, the input-driven
+route from Rome to the Grail, once-per-slot pickup and clue stories, and keyboard
+focus during the panel animation. The level checker verifies the Grail jump.
 
 ```sh
 npm run test:node

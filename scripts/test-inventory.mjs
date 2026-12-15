@@ -1,0 +1,229 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  beginIntro, captureProgress, createGame, giveItem, goToLevel, handoffItem, removeItem,
+  restoreProgress, skipIntro, startGame, travelDoor, travelEdge, update,
+} from '../docs/js/game.js';
+import { createInventoryDialog } from '../docs/js/inventory.js';
+import { createSaveStore } from '../docs/js/saves.js';
+import { SCREENS } from '../docs/js/screens.js';
+import { STEP } from '../docs/js/world.js';
+import { planCrossing } from './screen-crossing.mjs';
+
+const grailId = 'holy-grail';
+const abyssEnd = { screen: 5, x: 912, y: 337, facing: 'right' };
+const tick = (g, controls) => update(g, STEP, { moveX: 0, ...controls });
+
+function memoryStorage() {
+  const data = new Map();
+  return { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) };
+}
+
+function peaceful(g) {
+  g.enemies.fill({ alive: false });
+  g.spawnTimer = 10000;
+}
+
+function finishTravel(g) {
+  for (let i = 0; i < 180 && (g.slide || g.fade); i++) {
+    tick(g);
+    assert.equal(g.story, null, 'no parchment over a transition');
+  }
+  assert(!g.slide && !g.fade);
+}
+
+function jump(g) {
+  peaceful(g);
+  tick(g, { jumpHeld: true });
+  for (let i = 0; i < 96 && !g.story && !g.player.onGround; i++) tick(g);
+}
+
+test('inventory grants and removals autosave and stay isolated across slots', () => {
+  const storage = memoryStorage();
+  const saves = createSaveStore(storage);
+  const first = saves.create({});
+  const second = saves.create({ inventory: null });
+  const g = createGame({ legacy: false });
+  restoreProgress(g, saves.load(first).progress);
+  assert.deepEqual([...g.inventory], []);
+  g.onProgress = () => saves.update(first, captureProgress(g));
+
+  assert(!giveItem(g, 'missing'));
+  assert(giveItem(g, grailId));
+  assert(!giveItem(g, grailId));
+  assert.deepEqual(createSaveStore(storage).load(first).progress.inventory, [grailId]);
+  assert.deepEqual(saves.load(first).progress.collectedItems, []);
+  assert(!handoffItem(g, { requestedItem: 'missing' }, grailId));
+  assert(!removeItem(g, 'missing'));
+  restoreProgress(g, saves.load(second).progress);
+  assert.deepEqual([...g.inventory], []);
+  restoreProgress(g, saves.load(first).progress);
+  assert.deepEqual([...g.inventory], [grailId]);
+  assert(removeItem(g, grailId));
+  assert(!removeItem(g, grailId));
+  assert.deepEqual(createSaveStore(storage).load(first).progress.inventory, []);
+});
+
+test('real inputs reach the Grail from Rome and pickup is permanent after handoff', () => {
+  const storage = memoryStorage();
+  const saves = createSaveStore(storage);
+  const slot = saves.create({ introDone: false });
+  const otherSlot = saves.create({});
+  const g = createGame({ legacy: false });
+  restoreProgress(g, saves.load(slot).progress);
+  assert(beginIntro(g) && skipIntro(g));
+  g.onProgress = () => saves.update(slot, captureProgress(g));
+
+  for (const [last, next] of [
+    ['rome-4', 'dungeon-1'], ['dungeon-6', 'dungeon2-1'],
+    ['dungeon2-6', 'dungeon3-1'], ['dungeon3-6', null],
+  ]) {
+    while (true) {
+      peaceful(g);
+      for (const controls of planCrossing(g.screen, g.player, 1)) tick(g, controls);
+      if (g.screen.id === last) break;
+      for (let i = 0; i < 5 / STEP && !g.slide; i++) tick(g, { moveX: 1 });
+      assert(g.slide, `east exit of ${g.screen.id}`);
+      finishTravel(g);
+    }
+    if (!next) break;
+    const stairs = g.screen.doors.find(door => door.id === 'stairs-down');
+    for (let i = 0; i < 5 / STEP && Math.abs(g.player.x - stairs.x) > 12; i++) {
+      tick(g, { moveX: Math.sign(stairs.x - g.player.x) });
+    }
+    assert(g.player.onGround && Math.abs(g.player.x - stairs.x) <= 12, last);
+    for (let i = 0; i < 140 && !g.fade; i++) tick(g, { doorHeld: true });
+    assert.equal(g.fade?.door, stairs);
+    finishTravel(g);
+    assert.equal(g.screen.id, next);
+  }
+
+  for (let i = 0; i < 5 / STEP && g.player.x < abyssEnd.x - 8; i++) tick(g, { moveX: 1 });
+  for (let i = 0; i < 50; i++) tick(g);
+  assert(Math.abs(g.player.x - abyssEnd.x) < 16 && g.player.onGround);
+  assert(!g.inventory.has(grailId), 'walking under the Grail does not collect it');
+  jump(g);
+  assert.equal(g.story?.id, 'holy-grail-found');
+  assert(g.texts.some(label => label.life > 0 && label.text === 'Holy Grail'));
+  const saved = createSaveStore(storage).load(slot).progress;
+  assert.deepEqual(saved.inventory, [grailId]);
+  assert.deepEqual(saved.collectedItems, [grailId]);
+  assert.deepEqual(saved.storiesSeen, ['holy-grail-found']);
+  assert.equal(saves.load(otherSlot).progress.inventory, undefined);
+
+  restoreProgress(g, saved);
+  assert(g.inventory.has(grailId));
+  const npc = { requestedItem: grailId };
+  assert(handoffItem(g, npc, grailId));
+  assert(!handoffItem(g, npc, grailId));
+  const afterHandoff = createSaveStore(storage).load(slot).progress;
+  assert.deepEqual(afterHandoff.inventory, []);
+  assert.deepEqual(afterHandoff.collectedItems, [grailId]);
+  restoreProgress(g, { ...afterHandoff, lives: 0 });
+  startGame(g);
+  assert(goToLevel(g, 'dungeon3', abyssEnd));
+  jump(g);
+  assert(!g.inventory.has(grailId) && !g.story);
+  assert(g.collectedItems.has(grailId));
+
+  g.onProgress = () => saves.update(otherSlot, captureProgress(g));
+  restoreProgress(g, saves.load(otherSlot).progress);
+  assert(goToLevel(g, 'dungeon3', abyssEnd));
+  jump(g);
+  assert.equal(g.story?.id, 'holy-grail-found');
+  assert(g.inventory.has(grailId));
+});
+
+test('all five clues open on their actual arrival screens once per save', () => {
+  const saves = createSaveStore(memoryStorage());
+  const first = saves.create({ storiesSeen: ['dungeon-northbound'] });
+  const second = saves.create({});
+  const g = createGame({ legacy: false });
+  const routes = [
+    ['rome', 'gate', travelDoor, 'gate', 'fields-1', 'fields-northbound'],
+    ['docks', 'west', travelEdge, 'right', 'docks-2', 'ostia-alexandria-rumor'],
+    ['alexandria', 'carthage-ship', travelEdge, 'right', 'alexandria-6', 'alexandria-gaul-trail'],
+    ['alps-heights', 'east', travelEdge, 'right', 'gaul-pass-1', 'gaul-captive-trail'],
+    ['alexandria', 'carthage-ship', travelDoor, 'carthage-ship', 'carthage-1', 'carthage-britain-passage'],
+  ];
+  const triggers = SCREENS.flatMap(screen => (screen.stories ?? []).map(story => `${screen.id}:${story.id}`));
+  assert.deepEqual(triggers.sort(), routes.map(([, , , , screen, story]) => `${screen}:${story}`).sort());
+
+  for (const id of [first, second]) {
+    restoreProgress(g, saves.load(id).progress);
+    g.onProgress = () => saves.update(id, captureProgress(g));
+    for (const [level, entry, travel, exit, screen, storyId] of routes) {
+      function arrive() {
+        assert(goToLevel(g, level, entry));
+        assert(travel(g, exit));
+        finishTravel(g);
+        assert.equal(g.screen.id, screen);
+        tick(g);
+      }
+      assert(!saves.load(id).progress.storiesSeen?.includes(storyId));
+      arrive();
+      assert.equal(g.story?.id, storyId);
+      assert(saves.load(id).progress.storiesSeen.includes(storyId));
+      restoreProgress(g, saves.load(id).progress);
+      tick(g);
+      assert.equal(g.story, null);
+      arrive();
+      assert.equal(g.story, null);
+    }
+  }
+});
+
+test('inventory takes focus and keeps gameplay keys blocked through closing', async t => {
+  const animations = [];
+  const ids = ['inventory', 'inventory-panel', 'inventory-heading', 'inventory-items', 'inventory-empty', 'inventory-close'];
+  const elements = Object.fromEntries(ids.map(id => [id, Object.assign(new EventTarget(), {
+    hidden: true,
+    replaceChildren() {},
+    focus() { document.activeElement = this; },
+    animate() { return { finished: new Promise(resolve => animations.push(resolve)) }; },
+  })]));
+  const window = new EventTarget();
+  globalThis.addEventListener = window.addEventListener.bind(window);
+  globalThis.document = { getElementById: id => elements[id] };
+  t.after(() => {
+    delete globalThis.addEventListener;
+    delete globalThis.document;
+  });
+  const events = [];
+  const reducedMotion = { matches: false };
+  const dialog = createInventoryDialog({
+    canOpen: () => true,
+    items: () => [],
+    pause: () => events.push('pause'),
+    resume: () => events.push('resume'),
+    reducedMotion,
+  });
+  window.addEventListener('keydown', () => events.push('gameplay'));
+  const key = (name, code = name) => window.dispatchEvent(Object.assign(
+    new Event('keydown', { cancelable: true }), { key: name, code },
+  ));
+  assert.equal(key('i', 'KeyI'), false);
+  assert.equal(document.activeElement, elements['inventory-heading']);
+  assert(!elements['inventory-empty'].hidden);
+  key('Tab');
+  assert.equal(document.activeElement, elements['inventory-close']);
+  key('Escape');
+  animations.splice(0).forEach(finish => finish());
+  await new Promise(setImmediate);
+  assert.equal(animations.length, 2);
+  assert(dialog.isOpen());
+  key('ArrowRight');
+  assert.deepEqual(events, ['pause']);
+  animations.splice(0).forEach(finish => finish());
+  await new Promise(setImmediate);
+  assert(!dialog.isOpen());
+  key('ArrowRight');
+  assert.deepEqual(events, ['pause', 'resume', 'gameplay']);
+
+  reducedMotion.matches = true;
+  assert(dialog.open());
+  elements['inventory-close'].dispatchEvent(new Event('click'));
+  await new Promise(setImmediate);
+  assert(!dialog.isOpen());
+  assert.equal(animations.length, 0);
+});
