@@ -262,6 +262,25 @@ for (const [upper, lower] of [['dungeon', 'dungeon2'], ['dungeon2', 'dungeon3']]
 }
 console.log('PASS both deeper stair holds and westbound returns beside the stairs');
 
+assert(goToLevel(g, 'docks', 'egypt-ship'));
+enter('egypt-ship', 'alexandria', 'ship');
+enter('ship', 'docks', 'egypt-ship');
+assert(!nearbyDoor(g));
+console.log('PASS ship holds and round trip between Ostia screen 2 and Alexandria screen 1');
+
+for (const [upper, door, lower] of [
+  ['pyramids', 'entrance', 'pyramid-d1'],
+  ['pyramid-d1', 'stairs-down', 'pyramid-d2'],
+  ['pyramid-d2', 'stairs-down', 'pyramid-d3'],
+]) {
+  assert(goToLevel(g, upper, door));
+  enter(door, lower, 'west');
+  walkOut(-1, `${upper}-6`);
+  landed(upper, door);
+  assert(!nearbyDoor(g));
+}
+console.log('PASS pyramid entrance and both stair holds with westbound returns');
+
 goToLevel(g, 'rome', 'gate');
 enter('gate', 'fields', 'west');
 walkOut(1, 'fields-2');

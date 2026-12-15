@@ -43,6 +43,12 @@ export const ENEMY_TIERS = {
     speed: [50, 82], hp: 3, contactDamage: 1, chaseRange: 0, chaseMultiplier: 1,
     score: 30, hitFlash: { duration: 0.12, color: '#d9faff' },
   },
+  'scarab-bot': {
+    id: 'scarab-bot', sprite: { ...M.scarabBot, kind: 'image', facing: 1 },
+    width: 52, height: 59,
+    speed: [126, 158], hp: 2, contactDamage: 1, chaseRange: 0, chaseMultiplier: 1,
+    score: 25, hitFlash: { duration: 0.12, color: '#ffda84' },
+  },
 };
 
 export function enemyDamageState(tier, enemy) {

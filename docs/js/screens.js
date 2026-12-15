@@ -8,6 +8,7 @@
 // static { level, entry } link or null to retrace travel history.
 // Enemy lanes use a solid index for slimes, or { lane, tier } for any tier.
 import M from './asset-manifest.js';
+import { besideDoor } from './world.js';
 
 export const W = 1024;
 export const H = 576;
@@ -207,6 +208,9 @@ const DOCKS_1 = screen('docks-1', [
   label: 'Barge up the Tiber to Rome', target: { level: 'rome', entry: 'tiber' },
 }]);
 
+const OSTIA_SHIP = egyptDoor('egypt-ship', 'ship', 345, 411, 174,
+  'Sail to Alexandria', 'alexandria', 'ship');
+
 const DOCKS_2 = screen('docks-2', [
   { x0: 0, x1: 442, top: 411 },
   { x0: 442, x1: 840, top: 338 },
@@ -214,7 +218,7 @@ const DOCKS_2 = screen('docks-2', [
 ], [
   { x: 151, y: 365 }, { x: 303, y: 292 }, { x: 431, y: 233 },
   { x: 570, y: 291 }, { x: 737, y: 204 }, { x: 908, y: 365 },
-], { max: 3, lanes: [0, 1, 2] });
+], { max: 3, lanes: [{ lane: 0, patrol: [0, 236] }, 1, 2] }, [OSTIA_SHIP]);
 
 const DOCKS_QUAY = screen('docks-quay', [
   { x0: 0, x1: 158, top: 411 },
@@ -629,6 +633,179 @@ GAUL_6.palisade = true;
 const HEIGHTS = [HEIGHTS_1, HEIGHTS_2, HEIGHTS_3, HEIGHTS_4, HEIGHTS_5, HEIGHTS_6];
 const GAUL = [GAUL_1, GAUL_2, GAUL_3, GAUL_4, GAUL_5, GAUL_6];
 
+// Foreground platforms measured in the 1024 × 576 world. Where a painting
+// shows a bridge or a broken slab, its collision ends at the underside.
+function egyptDoor(id, kind, x, y, w, label, level, entry, painting) {
+  const sprite = M.doors[kind];
+  const aspect = sprite.h / sprite.w;
+  const door = { id, kind, x, y, w, h: w * aspect, label, target: { level, entry } };
+  // Align the visible arch with the one in the painting. The hold starts
+  // below it, on the walkable part of the forecourt.
+  if (painting) door.painting = { ...painting, h: painting.w * aspect };
+  return door;
+}
+
+const ALEXANDRIA_SHIP = egyptDoor('ship', 'ship', 700, 477, 202,
+  'Sail to the Port of Ostia', 'docks', 'egypt-ship');
+const PYRAMID_ENTRANCE = egyptDoor('entrance', 'pyramid-entrance', 746, 442, 146,
+  'Enter the Great Pyramid', 'pyramid-d1', 'west', { y: 360, w: 302 });
+const TOMB_STAIRS = egyptDoor('stairs-down', 'stairs-down-sand', 730, 427, 138,
+  'Descend to the Tomb Chambers', 'pyramid-d2', 'west', { y: 368, w: 286 });
+const BURIAL_STAIRS = egyptDoor('stairs-down', 'stairs-down-sand', 943, 373, 143,
+  'Descend to the Burial Depths', 'pyramid-d3', 'west');
+
+// The dead in the pyramid use the Rome skeleton tiers until mummy art is available.
+const egyptEnemyTiers = {
+  slime: 'slime', scarab: 'scarab-bot', guard: 'skeleton', elite: 'skeleton-elite',
+};
+
+function egyptRooms(prefix, layouts, { darkness = 0, speedScale = 1, doors = {}, hearts = {}, flag } = {}) {
+  const rooms = layouts.map(([terrain, patrols, coins], i) => {
+    const solids = terrain.map(([x0, x1, top, bottom]) =>
+      bottom == null ? { x0, x1, top } : { x0, x1, top, bottom });
+    const lanes = patrols.map(([role, lane, left, right]) =>
+      ({ tier: egyptEnemyTiers[role], lane, patrol: [left, right] }));
+    const room = screen(`${prefix}-${i + 1}`, solids, coins.map(([x, y]) => ({ x, y })),
+      { max: lanes.length, lanes, fixedRoster: true, speedScale }, doors[i], hearts[i]);
+    room.darkness = darkness;
+    return room;
+  });
+  const [x, y] = flag;
+  rooms.at(-1).flag = { x, y };
+  return rooms;
+}
+
+const ALEXANDRIA = egyptRooms('alexandria', [
+  [[[0, W, 477]],
+    [['slime', 0, 160, 385], ['slime', 0, 856, 992]], [[288, 430], [476, 405]]],
+  [[[0, W, 477]],
+    [['slime', 0, 240, 430], ['slime', 0, 579, 788]], [[317, 430], [545, 371]]],
+  [[[0, W, 475]],
+    [['slime', 0, 169, 355], ['slime', 0, 470, 666], ['slime', 0, 760, 908]],
+    [[238, 428], [517, 376], [835, 428]]],
+  [[[0, 607, 474], [570, 681, 418, 460], [694, 898, 392, 426], [901, W, 410]],
+    [['slime', 0, 157, 343], ['slime', 0, 397, 541]], [[318, 429], [797, 348]]],
+  [[[0, 110, 410], [110, 633, 452], [688, 922, 369], [922, W, 354]],
+    [['slime', 1, 238, 404], ['slime', 2, 734, 876]], [[482, 405], [815, 307]]],
+  [[[0, 223, 354], [223, W, 450]],
+    [['slime', 1, 356, 567], ['slime', 1, 665, 839]], [[368, 404], [782, 404]]],
+], { doors: { 0: [ALEXANDRIA_SHIP] }, flag: [965, 450] });
+
+const DESERT = egyptRooms('desert', [
+  [[[0, 612, 450], [612, 669, 381], [745, 813, 378], [813, W, 460]],
+    [['scarab', 0, 188, 378], ['scarab', 0, 411, 577]], [[341, 404], [781, 275]]],
+  [[[0, 480, 460], [480, 518, 371], [650, 775, 355], [775, W, 463]],
+    [['scarab', 0, 171, 358], ['scarab', 3, 800, 980]], [[320, 413], [714, 295]]],
+  [[[0, 497, 463], [497, 542, 401], [670, 740, 401], [740, W, 457]],
+    [['scarab', 0, 163, 365], ['scarab', 3, 770, 975]], [[337, 416], [617, 300]]],
+  [[[0, 498, 457], [498, 598, 415], [598, 644, 379], [721, 774, 420], [774, W, 449]],
+    [['scarab', 0, 162, 355], ['scarab', 4, 799, 962]], [[255, 410], [660, 309]]],
+  [[[0, 495, 449], [495, 594, 413], [732, W, 445]],
+    [['scarab', 0, 154, 292], ['scarab', 0, 322, 470], ['scarab', 2, 763, 970]],
+    [[399, 403], [669, 334], [857, 398]]],
+  [[[0, 466, 445], [466, 575, 382], [702, W, 442]],
+    [['scarab', 0, 159, 313], ['scarab', 0, 330, 446], ['scarab', 2, 731, 886]],
+    [[363, 398], [519, 336], [805, 393]]],
+], { hearts: { 2: [{ id: 'oasis-crossing', x: 617, y: 229 }] }, flag: [967, 442] });
+
+const PYRAMIDS = egyptRooms('pyramids', [
+  [[[0, 548, 442], [548, 589, 425], [727, W, 440]],
+    [['scarab', 0, 155, 325], ['scarab', 2, 772, 963]], [[324, 396], [663, 323]]],
+  [[[0, 543, 440], [543, 616, 395], [712, W, 438]],
+    [['scarab', 0, 140, 306], ['scarab', 0, 332, 509], ['scarab', 2, 754, 970]],
+    [[244, 394], [584, 347], [810, 391]]],
+  [[[0, 499, 438], [499, 612, 402], [715, W, 444]],
+    [['scarab', 0, 150, 327], ['scarab', 2, 747, 962]], [[351, 390], [665, 327]]],
+  [[[0, 510, 444], [510, 585, 386], [674, 711, 395], [711, W, 438]],
+    [['scarab', 0, 157, 298], ['scarab', 0, 330, 484], ['scarab', 3, 753, 949]],
+    [[340, 398], [558, 339], [817, 391]]],
+  [[[0, 485, 438], [485, 556, 399], [668, W, 442]],
+    [['scarab', 0, 157, 295], ['scarab', 2, 703, 827], ['scarab', 2, 848, 989]],
+    [[294, 393], [609, 310], [795, 395]]],
+  [[[0, 458, 442], [458, 520, 417], [663, W, 442]],
+    [['scarab', 0, 155, 315], ['scarab', 0, 327, 451]], [[339, 394], [572, 330]]],
+], { doors: { 5: [PYRAMID_ENTRANCE] }, flag: [963, 442] });
+
+const PYRAMID_D1 = egyptRooms('pyramid-d1', [
+  [[[0, 495, 427], [495, 557, 396], [691, W, 427]],
+    [['scarab', 0, 206, 455], ['guard', 2, 727, 966]], [[295, 381], [614, 319]]],
+  [[[0, 475, 427], [475, 529, 405], [658, W, 425]],
+    [['scarab', 0, 169, 406], ['guard', 2, 698, 968]], [[335, 382], [599, 316]]],
+  [[[0, 435, 425], [435, 509, 404], [656, W, 427]],
+    [['scarab', 0, 164, 393], ['guard', 2, 688, 967]], [[363, 381], [558, 313]]],
+  [[[0, 477, 427], [477, 514, 402], [659, W, 427]],
+    [['scarab', 0, 157, 389], ['guard', 2, 697, 975]], [[315, 381], [590, 310]]],
+  [[[0, 440, 427], [440, 508, 402], [652, W, 427]],
+    [['guard', 0, 151, 283], ['scarab', 0, 305, 431], ['scarab', 2, 700, 958]],
+    [[302, 381], [558, 311], [769, 382]]],
+  [[[0, 436, 427], [436, 509, 405], [650, W, 427]],
+    [['scarab', 0, 151, 300], ['guard', 0, 313, 429]], [[354, 381], [569, 313]]],
+], { darkness: .14, doors: { 5: [TOMB_STAIRS] }, flag: [968, 427] });
+
+const PYRAMID_D2 = egyptRooms('pyramid-d2', [
+  [[[0, 454, 432], [454, 540, 410], [540, 690, 383, 420], [740, 852, 349, 392], [852, W, 306]],
+    [['scarab', 0, 201, 314], ['guard', 0, 329, 440], ['elite', 4, 877, 997]],
+    [[486, 362], [799, 300]]],
+  [[[0, 156, 306], [156, 259, 357, 412], [294, 358, 383, 418], [443, 574, 366, 421],
+    [628, 698, 327, 356], [707, 865, 367, 420], [875, W, 386]],
+    [['scarab', 0, 22, 147], ['elite', 6, 881, 997]], [[333, 338], [510, 320], [774, 321]]],
+  [[[0, 175, 386], [175, 292, 352, 396], [320, 423, 396, 445], [476, 617, 352, 407],
+    [675, 787, 395, 439], [815, W, 369]],
+    [['scarab', 0, 18, 161], ['guard', 5, 826, 907], ['elite', 5, 919, 1000]],
+    [[376, 347], [545, 307], [736, 350]]],
+  [[[0, 192, 369], [281, 401, 428, 477], [405, 514, 391, 427], [518, 634, 345, 380],
+    [656, 806, 380, 421], [827, W, 365]],
+    [['scarab', 0, 22, 173], ['guard', 5, 836, 910], ['elite', 5, 926, 1003]],
+    [[341, 382], [581, 299], [725, 335]]],
+  [[[0, 180, 365], [234, 375, 392, 448], [390, 453, 349, 383], [480, 559, 320, 350],
+    [596, 685, 348, 377], [690, 831, 391, 441], [831, W, 370]],
+    [['scarab', 0, 19, 164], ['elite', 6, 838, 915], ['elite', 6, 929, 1001]],
+    [[308, 344], [518, 272], [766, 344]]],
+  [[[0, 186, 370], [213, 408, 392, 438], [417, 522, 427, 460], [575, 675, 385, 426],
+    [751, 835, 404, 436], [835, W, 373]],
+    [['scarab', 0, 18, 100], ['elite', 0, 106, 183]],
+    [[339, 344], [620, 337], [794, 358]]],
+], {
+  darkness: .33, speedScale: 1.05, doors: { 5: [BURIAL_STAIRS] },
+  hearts: { 4: [{ id: 'tomb-shelf', x: 519, y: 113 }] }, flag: [90, 370],
+});
+
+const PYRAMID_D3 = egyptRooms('pyramid-d3', [
+  [[[0, 185, 370], [265, 411, 402, 442], [461, 613, 368, 416], [752, 840, 398, 431], [840, W, 370]],
+    [['scarab', 4, 848, 929], ['elite', 4, 940, 1013]], [[341, 356], [540, 321], [791, 352]]],
+  [[[0, 188, 370], [258, 368, 401, 441], [481, 619, 368, 409], [640, 699, 345, 375],
+    [736, 825, 409, 454], [844, W, 370]],
+    [['elite', 0, 17, 92], ['scarab', 0, 102, 184], ['elite', 5, 867, 1004]],
+    [[310, 354], [549, 320], [784, 360]]],
+  [[[0, 188, 370], [247, 350, 344, 382], [421, 589, 371, 418], [638, 735, 405, 447],
+    [753, 825, 344, 378], [831, W, 368]],
+    [['elite', 0, 17, 95], ['scarab', 0, 106, 185], ['elite', 5, 854, 1000]],
+    [[294, 299], [517, 324], [689, 357]]],
+  [[[0, 194, 368], [224, 386, 398, 450], [494, 631, 385, 430], [710, 797, 386, 428], [834, W, 371]],
+    [['elite', 0, 17, 90], ['scarab', 0, 103, 188], ['elite', 4, 845, 922], ['elite', 4, 932, 1008]],
+    [[312, 351], [555, 339], [752, 340]]],
+  [[[0, 179, 371], [215, 322, 365, 400], [330, 425, 391, 438], [480, 643, 376, 423],
+    [758, 837, 398, 438], [837, W, 378]],
+    [['elite', 0, 15, 91], ['scarab', 0, 98, 177], ['elite', 5, 851, 930], ['elite', 5, 940, 1008]],
+    [[368, 345], [563, 328], [800, 350]]],
+  [[[0, 145, 378], [145, 273, 420], [273, W, 452]],
+    [['scarab', 2, 301, 466], ['elite', 2, 534, 705], ['elite', 2, 746, 898]],
+    [[338, 408], [548, 334], [702, 407]]],
+], { darkness: .55, speedScale: 1.15, flag: [956, 452] });
+
+function egyptLevel(rooms, name, left, right, { arrivalDoor, exitDoor } = {}) {
+  const last = rooms.length - 1;
+  const entries = {};
+  if (arrivalDoor) entries.ship = { screen: 0, ...besideDoor(rooms[0], arrivalDoor, arrivalDoor.x) };
+  else entries.west = { screen: 0, ...rooms[0].respawn.left };
+  if (right !== 'wall') entries.east = { screen: last, ...rooms[last].respawn.right };
+  if (exitDoor) entries[exitDoor.id] = { screen: last, ...besideDoor(rooms[last], exitDoor, exitDoor.x) };
+  return {
+    id: rooms[0].id.slice(0, -2), name, screens: rooms.map(room => room.id),
+    entries, edges: { left, right },
+  };
+}
+
 export const SCREENS = [
   SCREEN_1, SCREEN_2, ROME_3, ROME_4, ROME_5,
   FIELDS_1, FIELDS_2, FIELDS_3, FIELDS_4, FIELDS_5,
@@ -637,6 +814,7 @@ export const SCREENS = [
   ...CATACOMBS, ...ABYSS_CRYPTS,
   ALPS_1, ALPS_2, ALPS_3, ALPS_4, ALPS_5, ALPS_6,
   ...HEIGHTS, ...GAUL,
+  ...ALEXANDRIA, ...DESERT, ...PYRAMIDS, ...PYRAMID_D1, ...PYRAMID_D2, ...PYRAMID_D3,
 ];
 
 export const LEVELS = {
@@ -669,6 +847,7 @@ export const LEVELS = {
       west: { screen: 0, x: 80, y: 411, facing: 'right' },
       east: { screen: 4, x: W - 80, y: 411, facing: 'left' },
       boat: { screen: 0, x: 389, y: 411, facing: 'right' },
+      'egypt-ship': { screen: 1, ...besideDoor(DOCKS_2, OSTIA_SHIP, OSTIA_SHIP.x) },
     },
     edges: {
       left: { level: 'fields', entry: 'ostia-path' },
@@ -723,6 +902,18 @@ export const LEVELS = {
     entries: { west: { screen: 0, ...GAUL_1.respawn.left } },
     edges: { left: { level: 'alps-heights', entry: 'east' }, right: 'wall' },
   },
+  alexandria: egyptLevel(ALEXANDRIA, 'Alexandria', 'wall', { level: 'desert', entry: 'west' },
+    { arrivalDoor: ALEXANDRIA_SHIP }),
+  desert: egyptLevel(DESERT, 'Egyptian Desert', { level: 'alexandria', entry: 'east' },
+    { level: 'pyramids', entry: 'west' }),
+  pyramids: egyptLevel(PYRAMIDS, 'Pyramids of Giza', { level: 'desert', entry: 'east' }, 'wall',
+    { exitDoor: PYRAMID_ENTRANCE }),
+  'pyramid-d1': egyptLevel(PYRAMID_D1, 'Pyramid D1 · Sandstone Halls',
+    { level: 'pyramids', entry: 'entrance' }, 'wall', { exitDoor: TOMB_STAIRS }),
+  'pyramid-d2': egyptLevel(PYRAMID_D2, 'Pyramid D2 · Tomb Chambers',
+    { level: 'pyramid-d1', entry: 'stairs-down' }, 'wall', { exitDoor: BURIAL_STAIRS }),
+  'pyramid-d3': egyptLevel(PYRAMID_D3, 'Pyramid D3 · Burial Depths',
+    { level: 'pyramid-d2', entry: 'stairs-down' }, 'wall'),
 };
 
 export const START = { level: 'rome', entry: 'start' };

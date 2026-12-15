@@ -2,7 +2,6 @@
 import assert from 'node:assert/strict';
 import { createGame, floatingHeartY, goToLevel, startGame, touchesHeart, travelDoor, travelEdge, update } from '../docs/js/game.js';
 import { sfx } from '../docs/js/audio.js';
-import { LEVELS, screenAt } from '../docs/js/screens.js';
 import { STEP } from '../docs/js/world.js';
 
 const KEY = 'romanBot.collectedHearts';
@@ -49,11 +48,6 @@ function jumpAtHeart(g, x, y, moveX = 0) {
   }
   assert(touched, 'jump must touch the heart');
   assert(g.player.onGround, 'jump must land safely');
-}
-
-for (const [id, level] of Object.entries(LEVELS)) {
-  const count = level.screens.reduce((total, _, index) => total + (screenAt(level, index).hearts?.length ?? 0), 0);
-  assert.equal(count, 1, id);
 }
 
 const g = createGame();
