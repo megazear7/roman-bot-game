@@ -1,3 +1,16 @@
+import { SCREENS } from './screens.js';
+
+const storiesById = new Map(SCREENS.flatMap(screen => [
+  screen.introStory,
+  ...(screen.stories ?? []),
+  ...(screen.items ?? []).map(item => item.story),
+]).filter(Boolean).map(story => [story.id, story]));
+
+export function journalEntries(storiesSeen) {
+  // Saves already store IDs in their first-opened order, including older slots.
+  return [...storiesSeen].map(id => storiesById.get(id)).filter(Boolean);
+}
+
 export function createStoryDialog({ ready, pause, resume, dismiss, reopen, reducedMotion }) {
   const root = document.getElementById('story');
   const panel = document.getElementById('story-panel');

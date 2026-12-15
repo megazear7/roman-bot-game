@@ -1,0 +1,143 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createGame, restoreProgress } from '../docs/js/game.js';
+import { createMenu } from '../docs/js/menu.js';
+import { render } from '../docs/js/render.js';
+import { journalEntries } from '../docs/js/story.js';
+
+function menuFixture(t, game, reducedMotion = false) {
+  const animations = [];
+  class Element extends EventTarget {
+    children = [];
+    dataset = {};
+    text = '';
+
+    set textContent(value) { this.text = String(value); }
+    get textContent() { return this.text + this.children.map(child => child.textContent).join(''); }
+    get childElementCount() { return this.children.length; }
+    setAttribute() {}
+    append(...children) { this.children.push(...children); }
+    replaceChildren() { this.children = []; }
+    focus() { document.activeElement = this; }
+    click() { this.dispatchEvent(new Event('click')); }
+    animate() { return { finished: new Promise(resolve => animations.push(resolve)) }; }
+  }
+  const ids = ['menu', 'menu-panel', 'menu-heading', 'menu-content', 'menu-status'];
+  const elements = new Map(ids.map(id => [id, new Element()]));
+  const [root, panel, heading, content] = elements.values();
+  const window = new EventTarget();
+  globalThis.document = { getElementById: id => elements.get(id), createElement: () => new Element() };
+  globalThis.addEventListener = window.addEventListener.bind(window);
+  globalThis.matchMedia = () => ({ matches: reducedMotion });
+  t.after(() => {
+    delete globalThis.document;
+    delete globalThis.addEventListener;
+    delete globalThis.matchMedia;
+  });
+  const events = [];
+  const menu = createMenu({ saves: { list: () => [], persistent: true }, actions: {
+    ready: () => true,
+    stats: () => ({ score: game.score, coins: game.coinCount }),
+    journal: () => journalEntries(game.storiesSeen),
+    muted: () => false,
+    pause: () => events.push('pause'),
+    resume: () => events.push('resume'),
+  } });
+  return {
+    menu, root, panel, heading, content, events, animations,
+    escape: () => window.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape' })),
+    async finish(count) {
+      assert.equal(animations.length, count);
+      animations.splice(0).forEach(resolve => resolve());
+      await new Promise(resolve => setImmediate(resolve));
+    },
+  };
+}
+
+test('coins appear in the canvas HUD and the pause menu, with score only in the pause menu', async t => {
+  const game = createGame({ legacy: false });
+  restoreProgress(game, { score: 325, collectedCoins: ['one', 'two'] });
+  const labels = [];
+  const images = [];
+  const ctx = new Proxy({
+    canvas: { width: 1024, height: 576 },
+    fillText: label => labels.push(label),
+    drawImage: image => images.push(image),
+    createRadialGradient: () => ({ addColorStop() {} }),
+  }, { get: (target, prop) => target[prop] ?? (() => {}) });
+  const img = { coin: {}, heart: {}, idle: {} };
+  render(ctx, game, img, { dpr: 1, scale: 1, ox: 0, oy: 0, safe: { top: 0, left: 0 } },
+    { joy: { cx: 0, cy: 0, r: 1, dx: 0, dy: 0, knobR: 1 } });
+  assert(labels.includes('2'));
+  assert(!labels.some(label => /score|^325$/i.test(label)));
+  assert.equal(images.filter(image => image === img.coin).length, game.coins.filter(coin => coin.alive).length + 1);
+  assert.equal(images.filter(image => image === img.heart).length, game.lives);
+
+  const { menu, root, content, escape, finish, events } = menuFixture(t, game);
+  menu.showMain();
+  await finish(1);
+  assert(!content.children.some(child => child.className === 'menu-score'));
+  root.hidden = true;
+  escape();
+  const [stats, actions] = content.children;
+  assert.equal(stats.className, 'menu-score');
+  assert.deepEqual(stats.children.map(stat => stat.children.map(child => child.textContent)),
+    [['Score', '325'], ['Coins', '2']]);
+  assert.deepEqual(actions.children.map(button => button.textContent),
+    ['Resume', 'Start a New Game', 'Load Game', 'Main Menu']);
+  await finish(2);
+  escape();
+  assert.equal(root.hidden, false);
+  assert.deepEqual(events, ['pause']);
+  await finish(2);
+  assert.equal(root.hidden, true);
+  assert.deepEqual(events, ['pause', 'resume']);
+});
+
+test('Journal and parchment use menu transitions and return focus to the selected clue', async t => {
+  const game = createGame({ legacy: false });
+  const saved = ['rome-intro', 'holy-grail-found', 'fields-northbound'];
+  restoreProgress(game, { storiesSeen: saved });
+  const { menu, root, panel, heading, content, events, escape, finish } = menuFixture(t, game);
+  root.hidden = true;
+  menu.openPause();
+  await finish(2);
+  content.children.at(-1).children.find(child => child.textContent === 'Journal').click();
+  assert.equal(heading.textContent, 'Game Menu');
+  await finish(1);
+  assert.equal(heading.textContent, 'Journal');
+  const entries = content.children.at(-1).children.map(row => row.children[0]);
+  assert.deepEqual(entries.map(entry => entry.textContent), ['The Sack of Rome', 'The Holy Grail!', 'The North Road']);
+  await finish(1);
+  panel.scrollTop = 40;
+  entries[1].click();
+  await finish(1);
+  assert.equal(heading.textContent, 'The Holy Grail!');
+  assert.equal(content.children[0].textContent, journalEntries(game.storiesSeen)[1].text);
+  assert.equal(panel.scrollTop, 0);
+  await finish(1);
+  escape();
+  await finish(1);
+  assert.equal(document.activeElement.textContent, 'The Holy Grail!');
+  assert.equal(panel.scrollTop, 40);
+  assert.deepEqual([...game.storiesSeen], saved);
+  assert.equal(game.story, null);
+  assert.deepEqual(events, ['pause']);
+  assert.equal(root.hidden, false);
+  await finish(1);
+});
+
+test('empty Journal opens and returns without animations in reduced motion', async t => {
+  const game = createGame({ legacy: false });
+  const { menu, root, content, heading, animations, finish } = menuFixture(t, game, true);
+  root.hidden = true;
+  await menu.openPause();
+  content.children.at(-1).children.find(child => child.textContent === 'Journal').click();
+  await finish(0);
+  assert.equal(heading.textContent, 'Journal');
+  assert.equal(content.children.at(-1).textContent, 'No story clues found yet.');
+  content.children[0].children[0].click();
+  await finish(0);
+  assert.equal(heading.textContent, 'Game Menu');
+  assert.deepEqual(animations, []);
+});

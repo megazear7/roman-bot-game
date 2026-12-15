@@ -7,6 +7,7 @@ import {
 import { createInventoryDialog } from '../docs/js/inventory.js';
 import { createSaveStore } from '../docs/js/saves.js';
 import { SCREENS } from '../docs/js/screens.js';
+import { journalEntries } from '../docs/js/story.js';
 import { STEP } from '../docs/js/world.js';
 import { planCrossing } from './screen-crossing.mjs';
 
@@ -109,6 +110,7 @@ test('real inputs reach the Grail from Rome and pickup is permanent after handof
   assert.deepEqual(saved.inventory, [grailId]);
   assert.deepEqual(saved.collectedItems, [grailId]);
   assert.deepEqual(saved.storiesSeen, ['holy-grail-found']);
+  assert.deepEqual(journalEntries(g.storiesSeen), [g.story]);
   assert.equal(saves.load(otherSlot).progress.inventory, undefined);
 
   restoreProgress(g, saved);
@@ -125,6 +127,7 @@ test('real inputs reach the Grail from Rome and pickup is permanent after handof
   jump(g);
   assert(!g.inventory.has(grailId) && !g.story);
   assert(g.collectedItems.has(grailId));
+  assert.deepEqual(journalEntries(g.storiesSeen).map(({ title }) => title), ['The Holy Grail!']);
 
   g.onProgress = () => saves.update(otherSlot, captureProgress(g));
   restoreProgress(g, saves.load(otherSlot).progress);
@@ -134,9 +137,10 @@ test('real inputs reach the Grail from Rome and pickup is permanent after handof
   assert(g.inventory.has(grailId));
 });
 
-test('all five clues open on their actual arrival screens once per save', () => {
-  const saves = createSaveStore(memoryStorage());
-  const first = saves.create({ storiesSeen: ['dungeon-northbound'] });
+test('all five clues open once per save and the Journal keeps each slot’s discovery order', () => {
+  const storage = memoryStorage();
+  const saves = createSaveStore(storage);
+  const first = saves.create({ storiesSeen: ['dungeon-northbound', 'rome-intro'] });
   const second = saves.create({});
   const g = createGame({ legacy: false });
   const routes = [
@@ -149,10 +153,13 @@ test('all five clues open on their actual arrival screens once per save', () => 
   const triggers = SCREENS.flatMap(screen => (screen.stories ?? []).map(story => `${screen.id}:${story.id}`));
   assert.deepEqual(triggers.sort(), routes.map(([, , , , screen, story]) => `${screen}:${story}`).sort());
 
-  for (const id of [first, second]) {
+  const reversedRoutes = routes.slice().reverse();
+  for (const [id, itinerary] of [[first, routes], [second, reversedRoutes]]) {
     restoreProgress(g, saves.load(id).progress);
+    assert.deepEqual(journalEntries(g.storiesSeen).map(({ title }) => title),
+      id === first ? ['The Sack of Rome'] : []);
     g.onProgress = () => saves.update(id, captureProgress(g));
-    for (const [level, entry, travel, exit, screen, storyId] of routes) {
+    for (const [level, entry, travel, exit, screen, storyId] of itinerary) {
       function arrive() {
         assert(goToLevel(g, level, entry));
         assert(travel(g, exit));
@@ -170,6 +177,13 @@ test('all five clues open on their actual arrival screens once per save', () => 
       arrive();
       assert.equal(g.story, null);
     }
+  }
+
+  const reloaded = createSaveStore(storage);
+  for (const [id, itinerary] of [[first, routes], [second, reversedRoutes]]) {
+    restoreProgress(g, reloaded.load(id).progress);
+    assert.deepEqual(journalEntries(g.storiesSeen).map(story => story.id),
+      [...(id === first ? ['rome-intro'] : []), ...itinerary.map(route => route[5])]);
   }
 });
 

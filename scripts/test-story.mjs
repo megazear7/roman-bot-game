@@ -9,7 +9,7 @@ import { INTRO_BACKGROUND_SCREEN, INTRO_GEAR_X, introSceneVisible } from '../doc
 import { render } from '../docs/js/render.js';
 import { createSaveStore } from '../docs/js/saves.js';
 import { H, LEVELS, START, W, screenAt } from '../docs/js/screens.js';
-import { createStoryDialog } from '../docs/js/story.js';
+import { createStoryDialog, journalEntries } from '../docs/js/story.js';
 import { STEP } from '../docs/js/world.js';
 
 const start = LEVELS[START.level].entries[START.entry];
@@ -457,6 +457,7 @@ test('skip saves the equipped start immediately, including while the parchment i
     assert.equal(loaded.intro, null);
     assert.equal(loaded.introDone, true);
     assert.equal(loaded.storiesSeen.has(startingScreen.introStory.id), atStory);
+    assert.deepEqual(journalEntries(loaded.storiesSeen), atStory ? [startingScreen.introStory] : []);
   }
 });
 
