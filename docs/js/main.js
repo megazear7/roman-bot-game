@@ -1,6 +1,6 @@
 import M from './asset-manifest.js';
 import { createInput } from './input.js';
-import { acceptPassage, beginIntro, buyService, canBuyHealing, canBuyRepair, cancelGameplayInput,
+import { acceptPassage, beginIntro, bookCoastalPassage, coastalDestinations, buyService, canBuyHealing, canBuyRepair, cancelGameplayInput,
   cancelPlayerIdle, captureProgress, closeInteraction, createGame, dismissStory, progressScreen,
   readLegacyProgress, reopenStory, replayableStory, restoreProgress, skipIntro, startGame, update,
   goToLevel, travelDoor, travelEdge, W, H } from './game.js';
@@ -89,7 +89,7 @@ const storyDialog = createStoryDialog({
 });
 const storyOpen = storyDialog.isOpen;
 const canOpenInventory = () => ready && !paused() && !overlayOpen() &&
-  game.state === 'playing' && !game.intro && !game.story;
+  game.state === 'playing' && !game.intro && !game.story && !game.voyage;
 const inventory = createInventoryDialog({
   canOpen: canOpenInventory,
   items: () => game.inventory,
@@ -108,6 +108,8 @@ const trade = createTradeDialog({
     canRepair: () => canBuyRepair(game),
     buy: service => buyService(game, service),
     accept: () => acceptPassage(game),
+    destinations: () => coastalDestinations(game),
+    sail: destination => bookCoastalPassage(game, destination),
     dismiss: () => closeInteraction(game),
   },
 });
@@ -212,11 +214,15 @@ function loadBackground(screen) {
   const enemySheets = [...enemyTiers].map(tier => tier.sprite.src).filter(Boolean);
   const damageSheets = [...enemyTiers].flatMap(tier => tier.damageSprites ?? [])
     .filter(Boolean).map(sprite => sprite.src);
+  if (screen.items?.some(item => item.id === 'magic-sword')) loadMagicBlade();
   const job = Promise.all([
     ...images.map(el => el.decode()),
     ...screen.doors.map(({ kind }) => loadScreenSprite(kind, M.doors[kind].src)),
     ...(screen.items ?? []).filter(({ id }) => ITEMS[id].sprite)
       .map(({ id }) => loadScreenSprite(id, ITEMS[id].sprite.src)),
+    ...(screen.port ? [loadScreenSprite('sign', M.doors.sign.src)] : []),
+    ...(screen.villagers ? [loadScreenSprite('pict-villager', M.equipment['pict-villager'].src)] : []),
+    ...(screen.port?.port === 'north-coast' ? [loadScreenSprite('coastal-ship', M.equipment['coastal-ship'].src)] : []),
     ...(screen.soldiers ? [loadScreenSprite('roman-soldier', M.equipment['roman-soldier'].src)] : []),
     ...enemySheets.map(src => loadScreenSprite(src, src)),
     ...damageSheets.map(src => loadScreenSprite(src, src).catch(() => { /* draw the crack overlay */ })),
@@ -237,6 +243,17 @@ game.prepareLevel = (level, index) => {
   loadBackground(screenAt(level, index));
   level.screens.forEach((_, i) => { if (i !== index) loadBackground(screenAt(level, i)); });
 };
+
+function loadMagicBlade() {
+  if (img.magicBladeRequested) return;
+  img.magicBladeRequested = true;
+  const { idle, attack, idleAnimations } = M.magicBlade;
+  Promise.all([
+    loadScreenSprite('magicIdle', idle),
+    loadScreenSprite('magicAttack', attack),
+    ...idleAnimations.map((src, index) => loadScreenSprite(`magicIdle${index}`, src)),
+  ]).catch(() => { img.magicBladeRequested = false; });
+}
 
 async function preload() {
   const jobs = [
@@ -365,6 +382,7 @@ async function checkForUpdate() {
 addEventListener('load', checkForUpdate);
 
 function autosave() {
+  if (game.inventory.has('magic-sword')) loadMagicBlade();
   if (activeId === null) return false;
   return saves.update(activeId, captureProgress(game)) && saves.persistent;
 }
@@ -376,13 +394,13 @@ function syncStoryControl() {
 
 function syncControls() {
   const blocked = overlayOpen() || !!game.story;
-  const enabled = !blocked && game.state === 'playing' &&
+  const enabled = !blocked && game.state === 'playing' && !game.voyage &&
     (!game.intro || introAllowsMovement(game.intro));
   if (input.state.enabled !== enabled) input.reset();
   input.state.enabled = enabled;
   canvas.inert = overEl.inert = blocked;
   menuToggle.hidden = blocked;
-  inventoryToggle.hidden = blocked || game.state !== 'playing' || !!game.intro;
+  inventoryToggle.hidden = blocked || game.state !== 'playing' || !!game.intro || !!game.voyage;
   introSkip.hidden = blocked || !game.intro;
   syncStoryControl();
 }
@@ -552,10 +570,11 @@ function frame(now) {
     while (acc >= STEP && !overlayOpen()) {
       input.poll();
       const introPhase = game.intro?.phase;
+      const voyage = game.voyage;
       update(game, STEP, input.state);
       if (game.story && !storyOpen()) storyDialog.show(game.story, !!game.intro);
       else if (game.interaction) trade.show(game.interaction);
-      else if (introPhase !== game.intro?.phase) syncControls();
+      else if (introPhase !== game.intro?.phase || voyage !== game.voyage) syncControls();
       acc -= STEP;
     }
   }

@@ -650,7 +650,7 @@ def coast_sprite(group, name):
         sprite = sprite.resize(tuple(round(n * 160 / 950) for n in sprite.size),
                                Image.Resampling.LANCZOS)
     else:
-        size = GEN4_SPRITES.get(name, 192)
+        size = GEN4_SPRITES.get(name, {"coastal-ship": 440, "nemesis-northman": 224}.get(name, 192))
         sprite.thumbnail((size, size), Image.Resampling.LANCZOS)
     filename = f"{name}.webp"
     sprite.save(os.path.join(OUT, filename), quality=88, alpha_quality=100, method=6)
@@ -659,6 +659,66 @@ def coast_sprite(group, name):
         meta.update(anchorX=round((604 - box[0]) * 160 / 950, 2),
                     anchorY=round((1107 - box[1]) * 160 / 950, 2), bodyH=160)
     return meta
+
+
+GEN5_BOTS = ("pict-lands-bot", "barrow-wight-bot", "barrow-guardian-bot",
+             "highlands-bot", "mountain-bot", "north-coast-bot", "nemesis-northman")
+GEN5_DOORS = ("pict-chief",)
+GEN5_EQUIPMENT = ("pict-villager", "magic-sword", "pyramid-armor", "coastal-ship")
+GEN5_REGIONS = {
+    "pict-lands": ((-10, 0), (1, -1), (1, 0), (0, -1), (1, 0)),
+    "highlands": ((0, 1), (1, 0), (0, 1), (1, 0), (0, 1)),
+    "mountains": ((-2, 0), (0, -1), (1, 0), (0, 1), (1, 0)),
+    "north-coast": ((1, 0), (0, -1), (1, 0), (0, 0), (1, 0)),
+    "pict-village": ((0, 0), (0, -1), (1, 0)),
+    "burial-mounds-1": ((0, 0), (1, 0), (0, 0)),
+    "burial-mounds-2": ((0, 0), (0, 0), (0, 0)),
+    "burial-mounds-3": ((0, -1), (1, 0), (0, 0)),
+}
+
+
+def build_gen5_backgrounds():
+    regions = {}
+    for prefix, shifts in GEN5_REGIONS.items():
+        paintings = []
+        for i, (left, right) in enumerate(shifts, 1):
+            with Image.open(os.path.join(SRC, "gen5", f"{prefix}-{i}-raw.jpg")) as source:
+                room = source.convert("RGB").resize((960, 540), Image.Resampling.LANCZOS)
+            paintings.append(align_room_edges(room, left, right))
+        regions[prefix] = paintings
+    road = ("pict-lands", "highlands", "mountains", "north-coast")
+    for west, east in zip(road, road[1:]):
+        match_room_seams([regions[west][-1], regions[east][0]])
+    backgrounds = {}
+    for prefix, paintings in regions.items():
+        backgrounds.update(save_room_backgrounds(prefix, paintings))
+    return backgrounds
+
+
+def magic_blade_sheet(meta):
+    # The steel blade is near-neutral RGB. Bronze, skin and the eyes fall
+    # outside this mask. Keep the existing poses and anchors for every clip.
+    name = os.path.basename(meta["src"])
+    with Image.open(os.path.join(OUT, name)) as source:
+        sheet = source.convert("RGBA")
+    for i in range(meta["count"]):
+        x = i % meta["cols"] * meta["cellW"] + meta["pad"]
+        y = i // meta["cols"] * meta["cellH"] + meta["pad"]
+        box = (x, y, x + meta["w"], y + meta["h"])
+        pose = np.array(sheet.crop(box))
+        r, g, b, alpha = np.moveaxis(pose.astype(np.float32), -1, 0)
+        intensity = np.clip((b - 53) / 28, 0, 1)
+        neutral = np.clip((28 - (r - b)) / 15, 0, 1) * np.clip((21 - (g - b)) / 13, 0, 1)
+        blade = (intensity * neutral * (alpha / 255))
+        cyan = np.stack([b * .53, b * .54 + 115, b * .33 + 171], axis=-1).clip(0, 255)
+        pose[..., :3] = pose[..., :3] * (1 - blade[..., None]) + cyan * blade[..., None]
+        glow = Image.new("RGBA", (meta["w"], meta["h"]), "#35c9ff")
+        glow.putalpha(Image.fromarray(np.uint8(blade * 190)).filter(ImageFilter.GaussianBlur(4)))
+        glow.alpha_composite(Image.fromarray(pose))
+        sheet.paste(glow, box[:2])
+    filename = f"magic-{name}"
+    sheet.save(os.path.join(OUT, filename), quality=86, alpha_quality=100, method=6)
+    return f"./assets/{filename}"
 
 
 def human(n):
@@ -678,6 +738,7 @@ def main():
     mode.add_argument("--rhine", action="store_true", help="only build Rhine frontier backgrounds")
     mode.add_argument("--coasts", action="store_true", help="only build coast and Wall art and replacement monsters")
     mode.add_argument("--gen4", action="store_true", help="only build armor, shield, merchant and Roman NPC art")
+    mode.add_argument("--gen5", action="store_true", help="only build the northern lands and quest art")
     mode.add_argument("--wounded", action="store_true", help="only build wounded enemy sheets")
     mode.add_argument("--hearts", action="store_true", help="only build collectible heart art and sound")
     mode.add_argument("--coins", action="store_true", help="only draw and optimize the Roman coin sheet")
@@ -738,23 +799,33 @@ def main():
             "mummy-bot": [bots["mummy-bot-dmg1"], bots["mummy-bot-dmg2"]],
             "scarab-bot": [bots["scarab-bot-dmg1"]],
         })
-        manifest["bots"] = {name: bots[name] for name in
-                            ("mummy-bot", "rhine-bot", "gaul-coast-bot", "britain-bot", "wall-bot")}
+        manifest.setdefault("bots", {}).update({name: bots[name] for name in
+                            ("mummy-bot", "rhine-bot", "gaul-coast-bot", "britain-bot", "wall-bot")})
     if full_build or args.gen4:
         sprites = {name: coast_sprite("gen4", name) for name in GEN4_SPRITES}
         manifest["doors"].pop("roman-general", None)
         manifest["doors"].update({name: sprites.pop(name) for name in ("merchant-bot", "roman-general-v2")})
-        manifest["equipment"] = sprites
+        manifest.setdefault("equipment", {}).update(sprites)
     if full_build or args.sounds:
         swipe_names = sword_swipe_sounds()
         manifest["swordSwipes"] = ["./assets/" + name for name in swipe_names]
     if full_build or args.idle:
         manifest["idleAnimations"] = idle_animations(manifest["idle"])
+    if full_build or args.gen5:
+        manifest["backgrounds"].update(build_gen5_backgrounds())
+        for group, names in (("bots", GEN5_BOTS), ("doors", GEN5_DOORS), ("equipment", GEN5_EQUIPMENT)):
+            manifest[group].update({name: coast_sprite("gen5", name) for name in names})
+    if full_build or args.gen5 or (args.idle and "magicBlade" in manifest):
+        manifest["magicBlade"] = {
+            "idle": magic_blade_sheet(manifest["idle"]),
+            "attack": magic_blade_sheet(manifest["attack"]),
+            "idleAnimations": [magic_blade_sheet(clip) for clip in manifest["idleAnimations"]],
+        }
     with open(MANIFEST, "w") as f:
         f.write("// Generated by scripts/optimize-assets. Do not edit by hand.\n")
         f.write("export default " + json.dumps(manifest, indent=2) + ";\n")
 
-    if args.levels or args.gen4:
+    if args.levels or args.gen4 or args.gen5:
         return
 
     if full_build or args.coins:

@@ -413,7 +413,7 @@ test('the Alexandria merchant pauses play and spends only the slot wallet', () =
   assert(!g.inventory.has('armor'));
 });
 
-test('Britain leads to the Wall in both directions and the north road ends at the sign', () => {
+test('Britain leads to the Wall and the north road leads to the Pict Lands', () => {
   const g = createGame({ legacy: false });
   startGame(g);
   enter(g, britain, 4);
@@ -428,10 +428,14 @@ test('Britain leads to the Wall in both directions and the north road ends at th
   approach(g, 'north-road');
   for (let i = 0; i < 120 && g.player.x < 910; i++) tick(g, { moveX: 1 });
   assert(g.player.x >= 910);
-  assert.equal(doorPromptLabel(g, nearbyDoor(g)), 'The road north is not yet passable');
-  assert.equal(nearbyHoldTarget(g), undefined);
-  assert.equal(travelDoor(g, 'north-road'), false);
-  assert.equal(travelEdge(g, 'right'), false);
+  assert.equal(doorPromptLabel(g, nearbyDoor(g)), 'Road to the Pict Lands');
+  assert.equal(nearbyHoldTarget(g).id, 'north-road');
+  hold(g);
+  settle(g);
+  assert.equal(g.screen.id, 'pict-lands-1');
+  assert(travelEdge(g, 'left'));
+  settle(g);
+  assert.equal(g.screen.id, 'hadrians-wall-5');
 });
 
 test('the three coastal parchments auto-open once per save, reopen and appear in Journal order', () => {

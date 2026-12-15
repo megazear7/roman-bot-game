@@ -3,7 +3,7 @@ import { DEFAULT_ENEMY_TIER, ENEMY_TIERS, enemyDamageState } from './enemy-tiers
 import { RUN_SPEED } from './world.js';
 import { ITEMS } from './items.js';
 import { INTRO_FADE, INTRO_GEAR_X, INTRO_IMPACT_X, introAllowsMovement, introSceneVisible } from './intro.js';
-import { W, H, PLAYER_H, MAX_LIVES, floatingHeartY, ATTACK, WOUNDED_DURATION, EDGE_HOLD, FLAG_HEIGHT, nearbyDoor, nearbyHoldTarget, doorPromptLabel, ringY, easeSlide, playerIsStill } from './game.js';
+import { W, H, PLAYER_H, MAX_LIVES, floatingHeartY, ATTACK, WOUNDED_DURATION, EDGE_HOLD, FLAG_HEIGHT, nearbyDoor, nearbyHoldTarget, doorPromptLabel, ringY, easeSlide, heartIsShielded, playerIsStill, VOYAGE_DURATION } from './game.js';
 
 const COIN_SIZE = 50; // world px
 const HEART_SIZE = 88; // includes room for the pickup animation around the heart
@@ -40,7 +40,9 @@ export function render(ctx, g, img, view, input) {
     drawScreen(ctx, g, img, g, 0);
   }
   // updateSlide already moves the player across the viewport.
-  if (!prologue) {
+  if (g.voyage) {
+    drawVoyage(ctx, g, img);
+  } else if (!prologue) {
     drawPlayer(ctx, g, img);
     drawParticles(ctx, g);
   }
@@ -61,8 +63,8 @@ export function render(ctx, g, img, view, input) {
     outlinedText(ctx, g.fade.level.name, view.vw / 2, view.vh / 2, '#ffd56a');
     ctx.restore();
   }
-  if (!g.intro || g.intro.phase === 'arrival') drawHud(ctx, g, img, view);
-  if (g.state === 'playing' && !g.fade && (!g.intro || introAllowsMovement(g.intro))) drawJoystick(ctx, input.joy);
+  if (!g.voyage && (!g.intro || g.intro.phase === 'arrival')) drawHud(ctx, g, img, view);
+  if (g.state === 'playing' && !g.fade && !g.voyage && (!g.intro || introAllowsMovement(g.intro))) drawJoystick(ctx, input.joy);
   if (!g.reducedMotion && (g.intro?.phase === 'depart' || g.intro?.phase === 'arrival')) {
     const q = Math.min(1, g.intro.elapsed / INTRO_FADE);
     ctx.fillStyle = `rgba(22, 16, 11, ${g.intro.phase === 'depart' ? q : 1 - q})`;
@@ -93,7 +95,10 @@ function drawScreen(ctx, g, img, { screen, coins, hearts, enemies }, offset) {
     if (solid.stoneBase != null) drawStone(ctx, solid);
   }
   if (screen.palisade) drawPalisade(ctx, screen.bounds.right, screen.solids.at(-1).top);
-  for (const door of screen.doors) {
+  if (screen.gate && g.unlockedRoutes.has(screen.gate.requires)) drawOpenVillageGate(ctx, screen.gate);
+  const doors = screen.port && g.unlockedRoutes.has('coastal-travel')
+    ? [...screen.doors, screen.port] : screen.doors;
+  for (const door of doors) {
     const { kind, x } = door;
     const { y, w, h } = door.painting ?? door;
     if (!img[kind]) continue; // a debug teleport can precede decoding
@@ -102,6 +107,18 @@ function drawScreen(ctx, g, img, { screen, coins, hearts, enemies }, offset) {
     ctx.ellipse(x, y - (kind === 'boat' ? 12 : 2), w * .51, 5, 0, 0, TAU);
     ctx.fill();
     ctx.drawImage(img[kind], x - w / 2, y - h, w, h);
+  }
+  for (const villager of screen.villagers ?? []) {
+    const art = M.equipment['pict-villager'];
+    const height = 80, width = height * art.w / art.h;
+    if (img['pict-villager']) ctx.drawImage(img['pict-villager'],
+      villager.x - width / 2, villager.y - height, width, height);
+  }
+  if (screen.wife && !g.unlockedRoutes.has('family-voyage-arrived')) {
+    drawWife(ctx, img.idle, screen.wife.x, screen.wife.y);
+  }
+  if (screen.port?.port === 'docks' && g.story?.id === 'ostia-family-voyage') {
+    drawWife(ctx, img.idle, 710, 338);
   }
   if (img['roman-soldier']) {
     for (const soldier of screen.soldiers ?? []) drawSoldier(ctx, g, img['roman-soldier'], soldier);
@@ -113,6 +130,42 @@ function drawScreen(ctx, g, img, { screen, coins, hearts, enemies }, offset) {
     if (!g.collectedItems.has(item.id)) drawItem(ctx, g, img, item);
   }
   for (const e of enemies) if (e.alive) drawEnemy(ctx, e, g.time, img, g.reducedMotion);
+  ctx.restore();
+}
+
+function drawWife(ctx, sheet, x, y) {
+  drawBareBot(ctx, sheet, x, y, FAMILY[0].size, FAMILY[0].hair, 0, 0, 0);
+}
+
+function drawOpenVillageGate(ctx, { y }) {
+  // Reveal the passage inside the painted gate frame.
+  const left = 434, width = 151, height = 109;
+  const shade = ctx.createLinearGradient(0, y - height, 0, y);
+  shade.addColorStop(0, '#1b1a13');
+  shade.addColorStop(.66, '#362e1d');
+  shade.addColorStop(1, '#988049');
+  ctx.fillStyle = shade;
+  ctx.beginPath();
+  ctx.roundRect(left, y - height, width, height, [6, 6, 0, 0]);
+  ctx.fill();
+  ctx.strokeStyle = '#6a4626';
+  ctx.lineWidth = 5;
+  ctx.stroke();
+}
+
+function drawVoyage(ctx, g, img) {
+  const { w, h } = M.equipment['coastal-ship'];
+  const q = g.reducedMotion ? .5 : easeSlide(Math.min(1, g.voyage.elapsed / VOYAGE_DURATION));
+  const x = 656 - 538 * q;
+  const y = 362 + (g.reducedMotion ? 0 : Math.sin(g.voyage.elapsed * 6) * 3);
+  const width = 254, height = width * h / w;
+  ctx.fillStyle = '#0c223d38';
+  ctx.fillRect(0, 0, W, H);
+  if (img['coastal-ship']) ctx.drawImage(img['coastal-ship'], x - width / 2, y - height, width, height);
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 33px Georgia, serif';
+  outlinedText(ctx, 'Sailing to Ostia', W / 2, 83, '#ffe2a5');
   ctx.restore();
 }
 
@@ -322,6 +375,16 @@ function drawEnemy(ctx, e, time, img, reducedMotion) {
   if (damage && !damagedSprite) {
     const width = sprite.bodyH && sprite.kind === 'image' ? sprite.w * bodyHeight / sprite.bodyH : tier.width;
     drawDamageCracks(ctx, damage.hitsTaken, tier.hp, e.dir * width * grow, bodyHeight * grow);
+  }
+  if (tier.id === 'nemesis-northman') {
+    const y = -bodyHeight - 15;
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 16px Georgia, serif';
+    outlinedText(ctx, 'The Northman', 0, y - 5, '#ffdeb1');
+    ctx.fillStyle = '#261915';
+    ctx.fillRect(-49, y, 98, 8);
+    ctx.fillStyle = '#dc6b49';
+    ctx.fillRect(-47, y + 2, 94 * e.hp / tier.hp, 4);
   }
   ctx.restore();
 }
@@ -681,15 +744,16 @@ function drawPlayer(ctx, g, img) {
   const attacking = p.attackT < ATTACK.dur;
   const { last, frame } = g.playerIdle;
   const clip = M.idleAnimations[last];
-  let m = M.idle, sheet = img.idle;
+  const magic = g.inventory.has('magic-sword');
+  let m = M.idle, sheet = (magic && img.magicIdle) || img.idle;
   let f = playerIsStill(p) && !g.fade && !g.slide ? 0 : Math.floor(g.time * m.fps) % m.count;
   if (attacking) {
     m = M.attack;
-    sheet = img.attack;
+    sheet = (magic && img.magicAttack) || img.attack;
     f = Math.min(m.count - 1, Math.floor(p.attackT * m.fps));
   } else if (clip && frame >= 0 && frame < clip.count && img.idleAnimations?.[last]) {
     m = clip;
-    sheet = img.idleAnimations[last];
+    sheet = (magic && img[`magicIdle${last}`]) || img.idleAnimations[last];
     f = frame;
   }
   frameXY(m, f);
@@ -705,10 +769,10 @@ function drawPlayer(ctx, g, img) {
   if (g.introDone || g.intro?.phase === 'arrival') drawShield(ctx, -47, -32);
   ctx.drawImage(sheet, fr.x, fr.y, m.w, m.h, -m.anchorX * k, -m.anchorY * k, m.w * k, m.h * k);
   ctx.restore();
-  if (attacking) drawSlash(ctx, p);
+  if (attacking) drawSlash(ctx, p, magic);
 }
 
-function drawSlash(ctx, p) {
+function drawSlash(ctx, p, magic) {
   const t0 = ATTACK.hitFrom - 0.02, t1 = ATTACK.hitTo + 0.05;
   if (p.attackT < t0 || p.attackT > t1) return;
   const q = (p.attackT - t0) / (t1 - t0);
@@ -722,10 +786,10 @@ function drawSlash(ctx, p) {
   ctx.arc(0, 0, 84, tail, head);
   ctx.arc(0, 0, 62, head, tail, true);
   ctx.closePath();
-  ctx.fillStyle = 'rgba(255,250,220,0.85)';
+  ctx.fillStyle = magic ? 'rgba(201,248,255,.9)' : 'rgba(255,250,220,0.85)';
   ctx.fill();
   ctx.lineWidth = 3;
-  ctx.strokeStyle = 'rgba(255,200,80,0.9)';
+  ctx.strokeStyle = magic ? 'rgba(77,204,255,.95)' : 'rgba(255,200,80,0.9)';
   ctx.beginPath();
   ctx.arc(0, 0, 86, tail, head);
   ctx.stroke();
@@ -795,7 +859,7 @@ function drawHud(ctx, g, img, view) {
       const t = (g.time - g.heartGainAt[i]) / .32;
       const pop = t < 1 ? .26 * Math.sin(Math.PI * t) : 0;
       ctx.drawImage(img.heart, x - hs * pop / 2, y - hh * pop / 2, hs * (1 + pop), hh * (1 + pop));
-      if (i === 0 && g.shield && img.shieldHeart) {
+      if (heartIsShielded(g, i) && img.shieldHeart) {
         const { w, h } = M.equipment['shield-heart-icon'];
         const shieldH = hh * .83;
         const shieldW = shieldH * w / h;

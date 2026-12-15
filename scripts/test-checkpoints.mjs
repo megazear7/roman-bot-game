@@ -48,8 +48,12 @@ function walkToFlag(g, level) {
   for (const controls of planCrossing(screen, start, 1)) {
     if (nearbyHoldTarget(g) === screen.flag) break;
     tick(g, controls);
+    if (g.story) dismissStory(g);
   }
-  for (let i = 0; i < 5 / STEP && nearbyHoldTarget(g) !== screen.flag; i++) tick(g, { moveX: 1 });
+  for (let i = 0; i < 5 / STEP && nearbyHoldTarget(g) !== screen.flag; i++) {
+    tick(g, { moveX: 1 });
+    if (g.story) dismissStory(g);
+  }
   assert.equal(nearbyHoldTarget(g), screen.flag);
   return { level: level.id, screen: screen.id, ...screen.flag };
 }
