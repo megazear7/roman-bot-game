@@ -4,11 +4,12 @@ import test from 'node:test';
 import M from '../docs/js/asset-manifest.js';
 import { ENEMY_TIERS } from '../docs/js/enemy-tiers.js';
 import {
-  captureProgress, createGame, dismissStory, doorPromptLabel, giveItem, goToLevel, nearbyDoor,
+  acceptPassage, buyService, captureProgress, closeInteraction, createGame, dismissStory,
+  doorPromptLabel, giveItem, goToLevel, nearbyDoor,
   nearbyHoldTarget, reopenStory, restoreProgress, startGame, travelDoor, travelEdge, update,
 } from '../docs/js/game.js';
 import { createSaveStore } from '../docs/js/saves.js';
-import { LEVELS, screenAt } from '../docs/js/screens.js';
+import { H, LEVELS, screenAt } from '../docs/js/screens.js';
 import { journalEntries } from '../docs/js/story.js';
 import { besideDoor, edgePoint, STEP } from '../docs/js/world.js';
 import { planCrossing } from './screen-crossing.mjs';
@@ -83,7 +84,7 @@ function approach(g, id) {
 }
 
 function hold(g) {
-  for (let i = 0; i < 123 && !g.fade && !g.story; i++) tick(g, { doorHeld: true });
+  for (let i = 0; i < 123 && !g.fade && !g.story && !g.interaction; i++) tick(g, { doorHeld: true });
 }
 
 function webpHeader(path) {
@@ -96,7 +97,7 @@ function webpHeader(path) {
 test('all 15 new rooms use WebP paintings, fixed patrols and cross both ways with real inputs', () => {
   const g = createGame({ legacy: false });
   startGame(g);
-  const counts = [[1, 2, 3, 3, 3], [1, 2, 3, 4, 4], [2, 3, 4, 4, 4]];
+  const counts = [[1, 2, 3, 3, 0], [1, 2, 3, 4, 4], [2, 3, 4, 4, 4]];
   const coins = [[3, 3, 4, 4, 4], [3, 3, 4, 4, 5], [3, 4, 4, 5, 5]];
   const guards = ['gaul-coast-bot', 'britain-bot', 'wall-bot'];
   const heartScreens = [3, 1, 2];
@@ -134,7 +135,7 @@ test('all 15 new rooms use WebP paintings, fixed patrols and cross both ways wit
   assert(ENEMY_TIERS['britain-bot'].speed[0] > ENEMY_TIERS['gaul-coast-bot'].speed[0]);
 });
 
-test('the road sign is reachable from the Rome start and returns to Gaul screen 1', () => {
+test('the coast road requires crossing the whole Gaul pass and returns to the palisade', () => {
   const g = createGame({ legacy: false });
   startGame(g);
   peaceful(g);
@@ -154,6 +155,13 @@ test('the road sign is reachable from the Rome start and returns to Gaul screen 
   pushEdge(g, 1);
   clearStory(g);
   assert.equal(g.screen.id, 'gaul-pass-1');
+  assert.equal(travelDoor(g, 'coast-road'), false);
+  const heights = LEVELS['alps-heights'];
+  for (const i of heights.screens.keys()) {
+    const room = screenAt(heights, i);
+    assert(room.doors.every(d => d.target?.level !== gaul.id));
+  }
+  advanceTo(g, 'gaul-pass-6');
   const road = approach(g, 'coast-road');
   assert.equal(road.label, 'Road to the Coast of Gaul');
   hold(g);
@@ -162,7 +170,7 @@ test('the road sign is reachable from the Rome start and returns to Gaul screen 
   approach(g, 'mountain-road');
   hold(g);
   settle(g);
-  assert.equal(g.screen.id, 'gaul-pass-1');
+  assert.equal(g.screen.id, 'gaul-pass-6');
   assert.equal(g.player.x, LEVELS['gaul-pass'].entries['coast-road'].x);
 });
 
@@ -179,13 +187,17 @@ test('the general and ships enforce a per-slot Grail exchange followed by a roun
   restoreProgress(g, saves.load(first).progress);
   enter(g, gaul, 4);
   const [general, ship] = g.screen.doors;
-  assert.equal(general.kind, 'roman-general');
+  assert.equal(general.kind, 'roman-general-v2');
   webpHeader(M.doors[general.kind].src);
   g.onProgress = game => saves.update(activeSlot, captureProgress(game));
 
   assert.equal(travelDoor(g, ship.id), false);
   clearStory(g);
   approach(g, general.id);
+  hold(g);
+  assert.equal(g.interaction?.kind, 'passage');
+  closeInteraction(g);
+  tick(g);
   hold(g);
   assert.equal(g.story, general.story);
   assert.equal(g.unlockedRoutes.size, 0);
@@ -232,6 +244,173 @@ test('the general and ships enforce a per-slot Grail exchange followed by a roun
   hold(g);
   settle(g);
   assert.equal(g.screen.id, 'britain-coast-1');
+});
+
+test('the general is flanked by stationary soldiers and no hostile roster can respawn', () => {
+  const g = createGame({ legacy: false });
+  startGame(g);
+  assert(goToLevel(g, gaul.id, 'britain-ship'));
+  const soldiers = g.screen.soldiers.map(({ x, y }) => ({ x, y }));
+  assert.equal(soldiers.length, 3);
+  assert(webpHeader(M.equipment['roman-soldier'].src)[20] & 0x10);
+  assert.deepEqual(g.screen.enemies.lanes, []);
+  clearStory(g);
+  for (let i = 0; i < 1200; i++) tick(g);
+  assert.deepEqual(g.enemies, []);
+  assert.deepEqual(g.screen.soldiers, soldiers);
+  restoreProgress(g, { ...captureProgress(g), enemies: [{ tier: 'slime' }] });
+  assert.deepEqual(g.enemies, []);
+});
+
+test('each slot gets one Ostia offer, with payment and the destination saved together', () => {
+  const saves = createSaveStore();
+  const poorSlot = saves.create({ coinCount: 19 });
+  const paidSlot = saves.create({ coinCount: 23 });
+  const g = createGame({ legacy: false });
+  let active = poorSlot;
+  g.onProgress = () => saves.update(active, captureProgress(g));
+
+  function greet() {
+    assert(goToLevel(g, gaul.id, 'britain-ship'));
+    clearStory(g);
+    approach(g, 'roman-general');
+    hold(g);
+  }
+
+  restoreProgress(g, saves.load(active).progress);
+  greet();
+  assert.equal(g.interaction.kind, 'passage');
+  assert.equal(acceptPassage(g), false);
+  assert.equal(g.coinCount, 19);
+  assert(saves.load(poorSlot).progress.passageOffered);
+  closeInteraction(g);
+  restoreProgress(g, saves.load(active).progress);
+  greet();
+  assert.equal(g.interaction, null);
+
+  active = paidSlot;
+  restoreProgress(g, saves.load(active).progress);
+  greet();
+  assert.equal(g.interaction.kind, 'passage');
+  assert(acceptPassage(g));
+  assert.equal(acceptPassage(g), false);
+  assert.equal(g.coinCount, 3);
+  assert.equal(g.level.id, gaul.id);
+  const pending = saves.load(active).progress;
+  assert.equal(pending.location.level, 'docks');
+  assert.equal(pending.coinCount, 3);
+  assert.deepEqual(pending.unlockedRoutes, []);
+  settle(g);
+  const arrival = LEVELS.docks.entries.boat;
+  assert.equal(g.screen.id, LEVELS.docks.screens[arrival.screen]);
+  assert.equal(g.player.x, arrival.x);
+  restoreProgress(g, pending);
+  assert.equal(g.screen.id, LEVELS.docks.screens[arrival.screen]);
+  assert.equal(g.player.x, arrival.x);
+  greet();
+  assert.equal(g.interaction, null);
+});
+
+test('the Heights flag and two-way armor cave save armor and renew its shield on restart', () => {
+  const g = createGame({ legacy: false });
+  const heights = LEVELS['alps-heights'];
+  startGame(g);
+  enter(g, heights, 0);
+  for (let i = 0; i < 100 && nearbyHoldTarget(g) !== g.screen.flag; i++) tick(g, { moveX: 1 });
+  assert.equal(nearbyHoldTarget(g), g.screen.flag);
+  hold(g);
+  const checkpoint = { level: heights.id, screen: g.screen.id, ...g.screen.flag };
+  assert.deepEqual(g.checkpoint, checkpoint);
+  approach(g, 'armor-cave');
+  hold(g);
+  settle(g);
+  assert.equal(g.screen.id, 'armor-cave-1');
+  pathToEdge(g, 1);
+  for (let i = 0; i < 480 && !g.inventory.has('armor'); i++) tick(g, { moveX: 1 });
+  assert(g.inventory.has('armor'));
+  assert(g.collectedItems.has('armor'));
+  assert(g.shield);
+  const armored = captureProgress(g);
+  approach(g, 'stairs-up');
+  hold(g);
+  settle(g);
+  assert.equal(g.screen.id, checkpoint.screen);
+  assert.equal(g.player.x, heights.entries['armor-cave'].x);
+
+  restoreProgress(g, armored);
+  assert(g.shield);
+  peaceful(g);
+  function fall() {
+    g.player.y = H + 111;
+    tick(g);
+  }
+  fall();
+  fall();
+  assert.equal(g.lives, 1);
+  assert(g.shield);
+  fall();
+  assert.equal(g.lives, 1);
+  assert(!g.shield);
+  restoreProgress(g, captureProgress(g));
+  assert(g.inventory.has('armor'));
+  assert(!g.shield);
+  fall();
+  for (let i = 0; i < 120; i++) tick(g);
+  assert.equal(g.state, 'over');
+  startGame(g);
+  assert.equal(g.screen.id, checkpoint.screen);
+  assert.equal(g.player.x, checkpoint.x);
+  assert.equal(g.lives, 3);
+  assert(g.shield);
+  assert(g.collectedItems.has('armor'));
+});
+
+test('the Alexandria merchant pauses play and spends only the slot wallet', () => {
+  const g = createGame({ legacy: false });
+  startGame(g);
+  const level = LEVELS.alexandria;
+  enter(g, level, 1);
+  g.lives = 1;
+  g.coinCount = 25;
+  g.collectedCoins.add('existing-coin');
+  assert(buyService(g, 'heal') === false);
+  approach(g, 'merchant');
+  hold(g);
+  assert.equal(g.interaction.kind, 'shop');
+  const { time } = g;
+  const { x } = g.player;
+  tick(g, { moveX: 1, jumpHeld: true, attack: true });
+  assert.equal(g.time, time);
+  assert.equal(g.player.x, x);
+  assert.equal(buyService(g, 'repair'), false);
+  giveItem(g, 'armor');
+  assert.equal(buyService(g, 'repair'), false);
+  g.shield = false;
+  const saves = createSaveStore();
+  const slot = saves.create({});
+  const other = saves.create({});
+  g.onProgress = () => saves.update(slot, captureProgress(g));
+  g.coinCount = 14;
+  assert(buyService(g, 'heal'));
+  assert.equal(buyService(g, 'heal'), false);
+  assert.equal(buyService(g, 'repair'), false);
+  g.coinCount = 15;
+  assert(buyService(g, 'heal'));
+  assert.equal(buyService(g, 'heal'), false);
+  assert(buyService(g, 'repair'));
+  assert.equal(buyService(g, 'repair'), false);
+  assert.equal(g.lives, 3);
+  assert.equal(g.coinCount, 0);
+  assert(g.shield);
+  assert(g.collectedCoins.has('existing-coin'));
+  closeInteraction(g);
+  restoreProgress(g, saves.load(slot).progress);
+  assert.equal(g.lives, 3);
+  assert.equal(g.coinCount, 0);
+  assert(g.shield);
+  assert(g.collectedCoins.has('existing-coin'));
+  restoreProgress(g, saves.load(other).progress);
+  assert(!g.inventory.has('armor'));
 });
 
 test('Britain leads to the Wall in both directions and the north road ends at the sign', () => {

@@ -1,6 +1,6 @@
 // Exercise transitions with real engine ticks and in-memory links only.
 import assert from 'node:assert/strict';
-import { createGame, startGame, update, goToLevel, travelEdge, travelDoor, nearbyDoor } from '../docs/js/game.js';
+import { createGame, startGame, update, goToLevel, travelEdge, travelDoor, nearbyDoor, removeItem } from '../docs/js/game.js';
 import { createInput } from '../docs/js/input.js';
 import { LEVELS, SCREENS, screenAt, START } from '../docs/js/screens.js';
 import { STEP, edgePoint } from '../docs/js/world.js';
@@ -514,6 +514,7 @@ assert.deepEqual(totals(), saved);
 assert(!travelEdge(g, 'left'));
 assert(travelDoor(g, 'test'));
 startGame(g);
+removeItem(g, 'armor'); // The armor cave crossing above picks it up.
 assert(!g.fade && !g.travelStack.length);
 assert.equal(g.checkpoint, null);
 const entry = LEVELS[START.level].entries[START.entry];

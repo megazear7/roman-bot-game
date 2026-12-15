@@ -1,8 +1,15 @@
+import M from './asset-manifest.js';
+
 export const ITEMS = {
   'holy-grail': {
     name: 'Holy Grail',
     description: 'A golden chalice from the Abyss Crypts. A Roman general on the coast of Gaul seeks it.',
     draw: drawChalice,
+  },
+  armor: {
+    name: 'Bronze Armor',
+    description: 'The shield absorbs one point of damage when your last heart is threatened. It returns when you respawn or pay the Alexandria merchant to repair it.',
+    sprite: M.equipment['armor-pickup'],
   },
 };
 

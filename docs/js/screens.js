@@ -525,6 +525,23 @@ const HEIGHTS_1 = screen('alps-heights-1', [
 ], [
   { x: 220, y: 416 }, { x: 420, y: 305 }, { x: 598, y: 282 }, { x: 800, y: 211 },
 ], frostPatrols([3, 492, 649]));
+HEIGHTS_1.flag = { x: 125, y: 460 };
+const ARMOR_STAIRS = {
+  id: 'armor-cave', kind: 'stairs-down', x: 228, y: 460, w: 70, h: 85,
+  label: 'Descend to the Armor Cave', target: { level: 'armor-cave', entry: 'stairs' },
+};
+HEIGHTS_1.doors.push(ARMOR_STAIRS);
+
+const ARMOR_CAVE_EXIT = {
+  id: 'stairs-up', kind: 'stairs-up', x: 78, y: ALPS_UPPER_STAIRS, w: 24, h: 86,
+  painting: { y: ALPS_UPPER_STAIRS, w: 86, h: 86 },
+  label: 'Climb back to Alpine Heights', target: { level: 'alps-heights', entry: 'armor-cave' },
+};
+const ARMOR_CAVE = {
+  ...screen('armor-cave-1', ALPS_3.solids, [], frostPatrols([3, 380, 655]), [ARMOR_CAVE_EXIT]),
+  background: ALPS_3.background,
+  items: [{ id: 'armor', x: 890, y: ALPS_FLOOR - 52 }],
+};
 
 const HEIGHTS_2 = screen('alps-heights-2', [
   { x0: 0, x1: 274, top: 186 },
@@ -661,10 +678,11 @@ GAUL_6.palisade = true;
 const HEIGHTS = [HEIGHTS_1, HEIGHTS_2, HEIGHTS_3, HEIGHTS_4, HEIGHTS_5, HEIGHTS_6];
 const GAUL = [GAUL_1, GAUL_2, GAUL_3, GAUL_4, GAUL_5, GAUL_6];
 const COAST_ROAD = {
-  id: 'coast-road', kind: 'sign', x: 960, y: 475, w: 56, h: 119,
+  id: 'coast-road', kind: 'sign', x: 900, y: 471, w: 28, h: 119,
+  painting: { y: 471, w: 56, h: 119 },
   label: 'Road to the Coast of Gaul', target: { level: 'gaul-coast', entry: 'mountain-road' },
 };
-GAUL_1.doors.push(COAST_ROAD);
+GAUL_6.doors.push(COAST_ROAD);
 GAUL_1.stories = [{
   id: 'gaul-captive-trail',
   title: 'Tracks in the Snow',
@@ -752,6 +770,11 @@ const ALEXANDRIA_SHIP = routeDoor('ship', 'ship', 700, 477, 202,
   'Sail to the Port of Ostia', 'docks', 'egypt-ship');
 const ALEXANDRIA_CARTHAGE_SHIP = routeDoor('carthage-ship', 'ship', 545, 452, 150,
   'Sail to Carthage', 'carthage', 'ship');
+const MERCHANT = {
+  id: 'merchant', kind: 'merchant-bot', x: 505, y: 477, w: 140,
+  h: 140 * M.doors['merchant-bot'].h / M.doors['merchant-bot'].w,
+  label: 'Shop with the merchant', target: null, shop: true,
+};
 const CARTHAGE_SHIP = routeDoor('ship', 'ship', 210, 432, 202,
   'Sail to Alexandria', 'alexandria', 'carthage-ship');
 const PYRAMID_ENTRANCE = routeDoor('entrance', 'pyramid-entrance', 746, 442, 146,
@@ -796,7 +819,7 @@ const ALEXANDRIA = terrainRooms('alexandria', [
     [['slime', 1, 238, 404], ['slime', 2, 734, 876]], [[482, 405], [815, 307]]],
   [[[0, 223, 354], [223, W, 450]],
     [['slime', 1, 356, 567], ['slime', 1, 665, 839]], [[368, 404], [782, 404]]],
-], { doors: { 0: [ALEXANDRIA_SHIP], 4: [ALEXANDRIA_CARTHAGE_SHIP] }, flag: [965, 450] });
+], { doors: { 0: [ALEXANDRIA_SHIP], 1: [MERCHANT], 4: [ALEXANDRIA_CARTHAGE_SHIP] }, flag: [965, 450] });
 ALEXANDRIA.at(-1).stories = [{
   id: 'alexandria-gaul-trail',
   title: 'Back Toward Gaul',
@@ -953,9 +976,11 @@ const GENERAL_STORY = {
   text: 'The Roman general stands beside his trireme. “I will grant passage to Britain to whoever brings me the Holy Grail. Bring it to me here, and my crew will take you across.”',
 };
 const GENERAL = {
-  id: 'roman-general', kind: 'roman-general', x: 530, y: 468, w: 72, h: 84,
+  id: 'roman-general', kind: 'roman-general-v2', x: 530, y: 468, w: 74,
+  h: 74 * M.doors['roman-general-v2'].h / M.doors['roman-general-v2'].w,
   label: 'Talk to the Roman general', target: null, story: GENERAL_STORY,
   requestedItem: 'holy-grail', unlocks: BRITAIN_SHIP.requires,
+  passage: { price: 20, level: 'docks', entry: 'boat' },
 };
 const NORTH_ROAD = {
   id: 'north-road', kind: 'sign', x: 928, y: 440, w: 56, h: 119,
@@ -976,8 +1001,7 @@ const GAUL_COAST = terrainRooms('gaul-coast', [
     [['guard', 0, 151, 248], ['slime', 1, 325, 465], ['guard', 1, 540, 712]],
     [[211, 392], [396, 426], [631, 405], [835, 396]]],
   [[[0, 350, 441], [350, 661, 468], [661, W, 441]],
-    [['slime', 0, 118, 215], ['guard', 0, 224, 344], ['guard', 2, 664, 777]],
-    [[186, 396], [425, 423], [729, 396], [961, 396]]],
+    [], [[186, 396], [425, 423], [729, 396], [961, 396]]],
 ], {
   tiers: { slime: 'slime', guard: 'gaul-coast-bot' },
   doors: { 0: [MOUNTAIN_ROAD], 4: [GENERAL, BRITAIN_SHIP] },
@@ -985,6 +1009,7 @@ const GAUL_COAST = terrainRooms('gaul-coast', [
   flag: [980, 441],
 });
 GAUL_COAST[4].stories = [GENERAL_STORY];
+GAUL_COAST[4].soldiers = [{ x: 190, y: 441 }, { x: 396, y: 468 }, { x: 730, y: 441 }];
 
 const BRITAIN_COAST = terrainRooms('britain-coast', [
   [[[0, 335, 452], [335, 674, 479], [674, W, 449]],
@@ -1063,6 +1088,7 @@ export const SCREENS = [
   DUNGEON_1, DUNGEON_2, DUNGEON_3, DUNGEON_4, DUNGEON_5, DUNGEON_6,
   ...CATACOMBS, ...ABYSS_CRYPTS,
   ALPS_1, ALPS_2, ALPS_3, ALPS_4, ALPS_5, ALPS_6,
+  ARMOR_CAVE,
   ...HEIGHTS, ...GAUL, ...RHINE, ...GAUL_COAST, ...BRITAIN_COAST, ...HADRIANS_WALL,
   ...ALEXANDRIA, ...DESERT, ...PYRAMIDS, ...PYRAMID_D1, ...PYRAMID_D2, ...PYRAMID_D3, ...CARTHAGE,
 ];
@@ -1143,15 +1169,21 @@ export const LEVELS = {
     entries: {
       west: { screen: 0, ...HEIGHTS_1.respawn.left },
       east: { screen: 5, ...HEIGHTS_6.respawn.right },
+      'armor-cave': { screen: 0, ...besideDoor(HEIGHTS_1, ARMOR_STAIRS, ARMOR_STAIRS.x) },
     },
     edges: { left: { level: 'alps', entry: 'stairs-up' }, right: { level: 'gaul-pass', entry: 'west' } },
+  },
+  'armor-cave': {
+    id: 'armor-cave', name: 'Alpine Armor Cave', screens: [ARMOR_CAVE.id],
+    entries: { stairs: { screen: 0, ...besideDoor(ARMOR_CAVE, ARMOR_CAVE_EXIT, ARMOR_CAVE_EXIT.x) } },
+    edges: { left: 'wall', right: 'wall' },
   },
   'gaul-pass': {
     id: 'gaul-pass', name: 'Mountain Pass to Gaul',
     screens: GAUL.map(sc => sc.id),
     entries: {
       west: { screen: 0, ...GAUL_1.respawn.left },
-      'coast-road': { screen: 0, ...besideDoor(GAUL_1, COAST_ROAD, COAST_ROAD.x) },
+      'coast-road': { screen: 5, ...besideDoor(GAUL_6, COAST_ROAD, COAST_ROAD.x) },
       'rhine-trail': { screen: 5, ...besideDoor(GAUL_6, RHINE_SIGN, RHINE_SIGN.x) },
     },
     edges: { left: { level: 'alps-heights', entry: 'east' }, right: 'wall' },

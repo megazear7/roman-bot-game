@@ -8,6 +8,8 @@ import { ITEMS } from './items.js';
 
 export const PLAYER_H = 105; // on-screen body height (helmet top to bottom) in world px
 export const MAX_LIVES = 3;
+export const HEAL_PRICE = 10;
+export const REPAIR_PRICE = 5;
 export const HEART_BOB = 5;
 export const floatingHeartY = (heart, time) => heart.y + Math.sin(time * 2.6) * HEART_BOB;
 export const touchesHeart = (p, x, y) => Math.hypot(p.x - x, p.y - PLAYER_H / 2 - y) < 34;
@@ -152,8 +154,11 @@ export function createGame({ legacy = true } = {}) {
     fade: null,
     slide: null,
     story: null,
+    interaction: null,
+    passageOffered: false,
     storiesSeen: new Set(),
     inventory: new Set(),
+    shield: false,
     collectedItems: new Set(),
     unlockedRoutes: new Set(),
     intro: null,
@@ -186,13 +191,8 @@ export function createGame({ legacy = true } = {}) {
 }
 
 export function startGame(g) {
-  if (g.state === 'over') {
-    g.collectedHearts.clear();
-    if (g.legacy) {
-      try { localStorage.removeItem(HEARTS_KEY); } catch { /* storage unavailable */ }
-    }
-  }
   resetRun(g);
+  g.shield = g.inventory.has('armor');
   const { level, entry } = startingPoint(g.checkpoint);
   goToLevel(g, level.id, entry);
 }
@@ -206,35 +206,43 @@ function resetRun(g, progress) {
   g.time = 0;
   g.score = count(progress?.score);
   g.collectedCoins = pickupKeys(progress?.collectedCoins);
-  g.coinCount = g.collectedCoins.size;
+  g.coinCount = progress?.coinCount == null ? g.collectedCoins.size : count(progress.coinCount);
   g.lives = Number.isInteger(progress?.lives) ? Math.max(0, Math.min(MAX_LIVES, progress.lives)) : MAX_LIVES;
   g.heartFx.fill(9);
   g.heartGainAt.fill(-Infinity);
   g.toast.text = '';
   g.toast.t = 9;
+  g.interaction = null;
   g.player.attackId = 0;
   g.playerIdle.last = -1;
 }
 
 export function captureProgress(g) {
   const p = g.player;
-  const point = g.slide?.target ?? (!p.dead && canStand(g.screen, p) ? p : g.respawn);
+  // Commit the fare and its destination together, even during the fade.
+  const passage = g.fade?.paidPassage && !g.fade.entered ? g.fade : null;
+  const level = passage?.level ?? g.level;
+  const screen = passage ? screenAt(level, passage.entry.screen) : g.screen;
+  const point = passage?.entry ?? g.slide?.target ?? (!p.dead && canStand(g.screen, p) ? p : g.respawn);
   return {
-    location: { level: g.level.id, screen: g.screen.id, x: point.x, y: point.y,
+    location: { level: level.id, screen: screen.id, x: point.x, y: point.y,
       facing: point.facing ?? (p.dir < 0 ? 'left' : 'right') },
-    respawn: g.respawn,
+    respawn: passage ? undefined : g.respawn,
     lives: g.lives,
     score: g.score,
+    coinCount: g.coinCount,
     collectedCoins: [...g.collectedCoins],
     collectedHearts: [...g.collectedHearts],
     checkpoint: g.checkpoint,
     storiesSeen: [...g.storiesSeen],
     inventory: [...g.inventory],
+    shield: g.shield,
+    passageOffered: g.passageOffered,
     collectedItems: [...g.collectedItems],
     unlockedRoutes: [...g.unlockedRoutes],
     introDone: g.introDone,
     travelStack: !g.fade?.entered && g.fade?.originStack ? g.fade.originStack : g.travelStack.slice(),
-    enemies: g.enemies.map(e => {
+    enemies: passage ? undefined : g.enemies.map(e => {
       if (!e.alive) return null;
       const { tier, hp, x, y, min, max, dir, speed, phase, spawnT } = e;
       return { tier, hp, x, y, min, max, dir, speed, phase, spawnT, lane: g.screen.solids.indexOf(e.lane) };
@@ -261,12 +269,14 @@ export function restoreProgress(g, progress) {
   g.story = g.intro = null;
   g.storiesSeen = pickupKeys(progress?.storiesSeen);
   g.inventory = pickupKeys(progress?.inventory);
+  g.shield = g.lives > 0 && g.inventory.has('armor') && progress?.shield !== false;
+  g.passageOffered = progress?.passageOffered === true;
   g.collectedItems = pickupKeys(progress?.collectedItems);
   g.unlockedRoutes = pickupKeys(progress?.unlockedRoutes);
   // Loading an unfinished prologue resumes at the normal, equipped start.
   g.introDone = typeof progress?.introDone === 'boolean' ? true : undefined;
   g.checkpoint = validCheckpoint(progress?.checkpoint);
-  g.collectedHearts = pickupKeys(progress?.collectedHearts);
+  g.collectedHearts = pickupKeys(g.lives > 0 ? progress?.collectedHearts : undefined);
   const { level, entry } = progressEntry(progress, g.checkpoint);
   if (g.lives === 0) g.state = 'over';
   g.slide = g.fade = null;
@@ -363,6 +373,7 @@ export function dismissStory(g) {
 function addItem(g, id) {
   if (typeof id !== 'string' || !Object.hasOwn(ITEMS, id) || g.inventory.has(id)) return false;
   g.inventory.add(id);
+  if (id === 'armor') g.shield = true;
   return true;
 }
 
@@ -374,6 +385,7 @@ export function giveItem(g, id) {
 
 export function removeItem(g, id) {
   if (!g.inventory.delete(id)) return false;
+  if (id === 'armor') g.shield = false;
   g.onProgress?.(g);
   return true;
 }
@@ -385,6 +397,40 @@ export function handoffItem(g, npc, id) {
     g.unlockedRoutes.add(npc.unlocks);
   }
   return removeItem(g, id);
+}
+
+export function canBuyHealing(g) {
+  return g.interaction?.kind === 'shop' && g.lives < MAX_LIVES && g.coinCount >= HEAL_PRICE;
+}
+
+export function canBuyRepair(g) {
+  return g.interaction?.kind === 'shop' && g.inventory.has('armor') && !g.shield && g.coinCount >= REPAIR_PRICE;
+}
+
+export function buyService(g, service) {
+  if (service === 'heal' && canBuyHealing(g)) {
+    g.coinCount -= HEAL_PRICE;
+    gainHeart(g);
+  } else if (service === 'repair' && canBuyRepair(g)) {
+    g.coinCount -= REPAIR_PRICE;
+    g.shield = true;
+  } else return false;
+  g.onProgress?.(g);
+  return true;
+}
+
+export function closeInteraction(g) {
+  g.interaction = null;
+}
+
+export function acceptPassage(g) {
+  if (g.interaction?.kind !== 'passage') return false;
+  const { price, level, entry } = g.interaction.passage;
+  if (g.coinCount < price || !goToLevel(g, level, entry, { via: 'paid-passage' })) return false;
+  g.coinCount -= price;
+  closeInteraction(g);
+  g.onProgress?.(g);
+  return true;
 }
 
 export function touchesItem(player, { x, y }) {
@@ -428,13 +474,15 @@ export function goToLevel(g, levelId, entryId, { via, door } = {}) {
     enterScreen(g, level, entry);
     g.onProgress?.(g);
   } else {
-    const originStack = g.travelStack.slice();
+    const paidPassage = via === 'paid-passage';
+    const originStack = paidPassage ? undefined : g.travelStack.slice();
     if (via === 'return') g.travelStack.pop();
+    else if (paidPassage) g.travelStack.length = 0;
     else {
       g.travelStack.push({ level: g.level.id, entry: { screen: g.screenIndex, ...via } });
       if (g.travelStack.length > HISTORY_LIMIT) g.travelStack.shift();
     }
-    g.fade = { t: 0, half: FADE_HALF, level, entry, originStack };
+    g.fade = { t: 0, half: FADE_HALF, level, entry, paidPassage, originStack };
     if (door) {
       if (!g.reducedMotion) {
         g.fade.door = door;
@@ -608,11 +656,22 @@ function loseHearts(g, damage = 1) {
     g.doorHold = null;
     g.doorBlocked = true;
   }
+  if (g.shield && damage >= g.lives) {
+    g.shield = false;
+    damage--;
+  }
   const remaining = Math.max(0, g.lives - damage);
   g.heartFx.fill(0, remaining, g.lives);
   g.lives = remaining;
   sfx.hurt();
   if (navigator.vibrate) navigator.vibrate(60);
+}
+
+function gainHeart(g) {
+  g.heartFx[g.lives] = 9;
+  g.heartGainAt[g.lives] = g.time;
+  g.lives++;
+  sfx.gainLife();
 }
 
 function collectHeart(g) {
@@ -625,14 +684,11 @@ function collectHeart(g) {
     heart.collectedAt = g.time;
     heart.pickupY = y;
     g.collectedHearts.add(heart.key);
-    g.heartFx[g.lives] = 9;
-    g.heartGainAt[g.lives] = g.time;
-    g.lives++;
+    gainHeart(g);
     if (g.legacy) {
       try { localStorage.setItem(HEARTS_KEY, JSON.stringify([...g.collectedHearts])); } catch { /* storage unavailable */ }
     }
     g.onProgress?.(g);
-    sfx.gainLife();
     break;
   }
 }
@@ -653,8 +709,8 @@ function hurtPlayer(g, fromX, damage) {
   g.edgeT = 0;
   loseHearts(g, damage);
   if (g.lives <= 0) {
-    p.dead = true;
     burst(g, p.x, p.y - 50, '#ff7a1a', 30, 320);
+    killPlayer(g);
     return;
   }
   p.invuln = INVULN;
@@ -663,6 +719,16 @@ function hurtPlayer(g, fromX, damage) {
   p.vx = 380 * kd;
   p.vy = -440;
   p.onGround = false;
+  g.onProgress?.(g);
+}
+
+function killPlayer(g) {
+  g.player.dead = true;
+  g.collectedHearts.clear();
+  if (g.legacy) {
+    try { localStorage.removeItem(HEARTS_KEY); } catch { /* storage unavailable */ }
+  }
+  g.onProgress?.(g);
 }
 
 function gameOver(g) {
@@ -678,7 +744,7 @@ function gameOver(g) {
 }
 
 function canTravel(g) {
-  return g.state === 'playing' && !g.player.dead && !g.slide && !g.fade && !g.story && !g.intro;
+  return g.state === 'playing' && !g.player.dead && !g.slide && !g.fade && !g.story && !g.intro && !g.interaction;
 }
 
 export function nearbyDoor(g) {
@@ -693,6 +759,7 @@ function routeIsUnlocked(g, door) {
 
 export function doorPromptLabel(g, door) {
   if (!routeIsUnlocked(g, door)) return door.lockedLabel;
+  if (door.passage && !g.passageOffered) return door.label;
   if (door.requestedItem) {
     if (g.unlockedRoutes.has(door.unlocks)) return 'Passage granted';
     if (g.inventory.has(door.requestedItem)) return 'Give the Holy Grail';
@@ -704,6 +771,7 @@ export function doorPromptLabel(g, door) {
 export function nearbyHoldTarget(g) {
   const door = nearbyDoor(g);
   if (door && ((door.target && routeIsUnlocked(g, door)) ||
+      door.shop || (door.passage && !g.passageOffered) ||
       (door.requestedItem && !g.unlockedRoutes.has(door.unlocks)))) return door;
   const { flag, id } = g.screen;
   const p = g.player;
@@ -838,7 +906,7 @@ function updateFade(g, dt) {
 }
 
 export function update(g, dt, input) {
-  if (g.story) { input.attack = false; return; }
+  if (g.story || g.interaction) { input.attack = false; return; }
   if (g.intro) {
     const event = updateIntro(g.intro, dt, input.moveX, g.reducedMotion);
     input.attack = false;
@@ -917,8 +985,12 @@ export function update(g, dt, input) {
   // --- fell into the gap
   if (p.y > H + 110) {
     loseHearts(g);
-    if (g.lives <= 0) { p.dead = true; return; }
+    if (g.lives <= 0) {
+      killPlayer(g);
+      return;
+    }
     placePlayer(g, g.respawn, INVULN);
+    g.onProgress?.(g);
     prevY = p.y;
   }
 
@@ -1018,10 +1090,15 @@ export function update(g, dt, input) {
   // An enemy hit even on the last tick interrupts the hold.
   if (g.doorHold && g.doorProgress === 1) {
     const { target } = g.doorHold;
-    if (target === g.screen.flag || target.requestedItem) {
+    if (target === g.screen.flag || target.requestedItem || target.shop) {
       if (nearbyHoldTarget(g) === target) {
         if (target === g.screen.flag) saveCheckpoint(g, target);
-        else if (handoffItem(g, target, target.requestedItem)) {
+        else if (target.shop) g.interaction = { kind: 'shop' };
+        else if (target.passage && !g.passageOffered) {
+          g.passageOffered = true;
+          g.interaction = { kind: 'passage', passage: target.passage };
+          g.onProgress?.(g);
+        } else if (handoffItem(g, target, target.requestedItem)) {
           g.toast.text = 'Passage granted. The trireme is ready.';
           g.toast.t = 0;
         } else openStory(g, target.story);

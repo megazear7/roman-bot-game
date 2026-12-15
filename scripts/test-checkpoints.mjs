@@ -38,7 +38,6 @@ function quietFlagScreen(g, level, point) {
 function walkToFlag(g, level) {
   const index = level.screens.length - 1;
   const screen = screenAt(level, index);
-  assert.deepEqual(level.screens.filter((_, i) => screenAt(level, i).flag), [screen.id]);
   assert(canStand(screen, screen.flag));
   const start = edgePoint(screen, 'left');
   quietFlagScreen(g, level, start);
@@ -69,7 +68,8 @@ function assertAt(g, { level, screen, x, y }) {
 test('each final flag requires a full hold and saves its location once', () => {
   const g = createGame();
   startGame(g);
-  for (const [i, level] of Object.values(LEVELS).entries()) {
+  const levelsWithFinalFlags = Object.values(LEVELS).filter(level => screenAt(level, level.screens.length - 1).flag);
+  for (const [i, level] of levelsWithFinalFlags.entries()) {
     const checkpoint = walkToFlag(g, level);
     assert.equal(writes, i);
     hold(g, .9);

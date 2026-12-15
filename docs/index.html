@@ -35,6 +35,22 @@
     </section>
   </div>
 
+  <div id="trade-dialog" class="menu-overlay" role="dialog" aria-modal="true"
+    aria-labelledby="trade-heading" aria-describedby="trade-description" hidden>
+    <section id="trade-panel" class="menu-panel">
+      <div class="menu-crest" aria-hidden="true"><i></i><span>◆</span><i></i></div>
+      <h1 id="trade-heading" tabindex="-1"></h1>
+      <p id="trade-description"></p>
+      <p id="trade-balance" role="status"></p>
+      <div class="trade-actions">
+        <button id="trade-heal" type="button"></button>
+        <button id="trade-repair" type="button"></button>
+        <button id="trade-accept" class="primary" type="button">Accept passage</button>
+        <button id="trade-close" type="button" aria-keyshortcuts="Escape">Leave shop</button>
+      </div>
+    </section>
+  </div>
+
   <div id="story" class="menu-overlay" role="dialog" aria-modal="true"
     aria-labelledby="story-heading" aria-describedby="story-text" hidden>
     <section id="story-panel" class="menu-panel">

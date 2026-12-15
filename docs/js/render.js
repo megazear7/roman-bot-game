@@ -103,24 +103,47 @@ function drawScreen(ctx, g, img, { screen, coins, hearts, enemies }, offset) {
     ctx.fill();
     ctx.drawImage(img[kind], x - w / 2, y - h, w, h);
   }
+  if (img['roman-soldier']) {
+    for (const soldier of screen.soldiers ?? []) drawSoldier(ctx, g, img['roman-soldier'], soldier);
+  }
   if (screen.flag) drawFlag(ctx, screen.flag, g.checkpoint?.screen === screen.id);
   drawCoins(ctx, g, img.coin, coins);
   drawHearts(ctx, g, img.floatingHeart, hearts);
   for (const item of screen.items ?? []) {
-    if (!g.collectedItems.has(item.id)) drawItem(ctx, g, item);
+    if (!g.collectedItems.has(item.id)) drawItem(ctx, g, img, item);
   }
   for (const e of enemies) if (e.alive) drawEnemy(ctx, e, g.time, img, g.reducedMotion);
   ctx.restore();
 }
 
-function drawItem(ctx, g, { id, x, y }) {
+function drawSoldier(ctx, g, sprite, { x, y }) {
+  const { w, h } = M.equipment['roman-soldier'];
+  const scale = 105 / h;
+  const left = x - w * scale / 2, top = y - h * scale;
+  ctx.drawImage(sprite, left, top, w * scale, h * scale);
+  if (g.reducedMotion) return;
+  // The orange face patch contains both eyes and stays below the helmet rim.
+  const phase = Math.floor(g.time / 1.4 + x / 240) % 6;
+  const dx = [0, -2, -2, 0, 2, 2][phase];
+  const dy = [0, 0, 1, 1, 0, -1][phase];
+  ctx.drawImage(sprite, 61 - dx, 75 - dy, 42, 26,
+    left + 61 * scale, top + 75 * scale, 42 * scale, 26 * scale);
+}
+
+function drawItem(ctx, g, img, { id, x, y }) {
   const shimmer = g.reducedMotion ? 0 : Math.sin(g.time * 3);
   const glow = ctx.createRadialGradient(x, y, 6, x, y, 55 + 5 * shimmer);
   glow.addColorStop(0, `rgba(255, 211, 88, ${.58 + .12 * shimmer})`);
   glow.addColorStop(1, 'rgba(255, 170, 44, 0)');
   ctx.fillStyle = glow;
   ctx.fillRect(x - 60, y - 60, 120, 120);
-  ITEMS[id].draw(ctx, x, y, 48);
+  const { draw, sprite } = ITEMS[id];
+  if (draw) draw(ctx, x, y, 48);
+  else if (img[id]) {
+    const h = 58 * sprite.h / Math.max(sprite.w, sprite.h);
+    const w = 58 * sprite.w / Math.max(sprite.w, sprite.h);
+    ctx.drawImage(img[id], x - w / 2, y - h / 2, w, h);
+  }
 }
 
 function drawPalisade(ctx, x, y) {
@@ -772,6 +795,12 @@ function drawHud(ctx, g, img, view) {
       const t = (g.time - g.heartGainAt[i]) / .32;
       const pop = t < 1 ? .26 * Math.sin(Math.PI * t) : 0;
       ctx.drawImage(img.heart, x - hs * pop / 2, y - hh * pop / 2, hs * (1 + pop), hh * (1 + pop));
+      if (i === 0 && g.shield && img.shieldHeart) {
+        const { w, h } = M.equipment['shield-heart-icon'];
+        const shieldH = hh * .83;
+        const shieldW = shieldH * w / h;
+        ctx.drawImage(img.shieldHeart, x + (hs - shieldW) / 2, y + (hh - shieldH) / 2, shieldW, shieldH);
+      }
       continue;
     }
     // A lost heart plays heart-lose once from frame 0, then its slot stays empty.
@@ -782,7 +811,7 @@ function drawHud(ctx, g, img, view) {
     }
   }
 
-  // Coins collected this run, next to the hearts.
+  // Spendable coins, next to the hearts.
   const m = M.coin;
   const coinSize = hs * 0.95;
   const coinX = x0 + MAX_LIVES * (hs + 5) + 8;

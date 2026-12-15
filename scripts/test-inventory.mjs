@@ -4,7 +4,7 @@ import {
   beginIntro, captureProgress, createGame, giveItem, goToLevel, handoffItem, removeItem,
   restoreProgress, skipIntro, startGame, travelDoor, travelEdge, update,
 } from '../docs/js/game.js';
-import { createInventoryDialog } from '../docs/js/inventory.js';
+import { createInventoryDialog, createTradeDialog } from '../docs/js/inventory.js';
 import { createSaveStore } from '../docs/js/saves.js';
 import { LEVELS, SCREENS, screenAt } from '../docs/js/screens.js';
 import { journalEntries } from '../docs/js/story.js';
@@ -243,6 +243,69 @@ test('inventory takes focus and keeps gameplay keys blocked through closing', as
   reducedMotion.matches = true;
   assert(dialog.open());
   elements['inventory-close'].dispatchEvent(new Event('click'));
+  await new Promise(setImmediate);
+  assert(!dialog.isOpen());
+  assert.equal(animations.length, 0);
+});
+
+test('the merchant dialog fades in and out and holds input until it closes', async t => {
+  const animations = [];
+  const ids = ['dialog', 'panel', 'heading', 'description', 'balance', 'heal', 'repair', 'accept', 'close'];
+  const elements = Object.fromEntries(ids.map(id => [`trade-${id}`, Object.assign(new EventTarget(), {
+    hidden: id === 'dialog',
+    focus() { document.activeElement = this; },
+    animate(frames) { return { finished: new Promise(resolve => animations.push({ frames, resolve })) }; },
+  })]));
+  const window = new EventTarget();
+  globalThis.addEventListener = window.addEventListener.bind(window);
+  globalThis.document = { getElementById: id => elements[id] };
+  t.after(() => {
+    delete globalThis.addEventListener;
+    delete globalThis.document;
+  });
+  const signals = [];
+  const reducedMotion = { matches: false };
+  let coins = 10;
+  const dialog = createTradeDialog({
+    pause: () => signals.push('pause'),
+    resume: () => signals.push('resume'),
+    reducedMotion,
+    actions: {
+      coins: () => coins,
+      canHeal: () => coins >= 10,
+      canRepair: () => false,
+      buy: () => { coins -= 10; return true; },
+      dismiss: () => signals.push('dismiss'),
+    },
+  });
+  window.addEventListener('keydown', () => signals.push('gameplay'));
+  const key = name => window.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { key: name }));
+  dialog.show({ kind: 'shop' });
+  assert.deepEqual(animations[0].frames, [{ opacity: 0 }, { opacity: 1 }]);
+  assert.equal(document.activeElement, elements['trade-heading']);
+  key('Tab');
+  assert.equal(document.activeElement, elements['trade-heal']);
+  elements['trade-heal'].dispatchEvent(new Event('click'));
+  assert.equal(elements['trade-balance'].textContent, '0 coins');
+  assert.equal(document.activeElement, elements['trade-close']);
+  key('Escape');
+  animations.splice(0).forEach(({ resolve }) => resolve());
+  await new Promise(setImmediate);
+  assert.deepEqual(animations[0].frames, [{ opacity: 1 }, { opacity: 0 }]);
+  key('ArrowRight');
+  assert.deepEqual(signals, ['pause', 'dismiss']);
+  assert(dialog.isOpen());
+  animations.splice(0).forEach(({ resolve }) => resolve());
+  await new Promise(setImmediate);
+  assert(!dialog.isOpen());
+  key('ArrowRight');
+  assert.deepEqual(signals, ['pause', 'dismiss', 'resume', 'gameplay']);
+
+  reducedMotion.matches = true;
+  dialog.show({ kind: 'passage', passage: { price: 20 } });
+  assert(elements['trade-accept'].disabled);
+  assert(!elements['trade-accept'].hidden);
+  key('Escape');
   await new Promise(setImmediate);
   assert(!dialog.isOpen());
   assert.equal(animations.length, 0);

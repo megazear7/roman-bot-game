@@ -293,7 +293,14 @@ body { position: fixed; inset: 0; }
 .story-actions { margin-top: .8rem; }
 .story-actions button + button { margin-inline-start: .4rem; }
 
-#inventory-panel { text-align: center; }
+#inventory-panel, #trade-panel { text-align: center; }
+#trade-balance { font-weight: bold; }
+.trade-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .5rem;
+}
 #inventory-items {
   margin: .75rem 0;
   padding: 0;
@@ -307,7 +314,8 @@ body { position: fixed; inset: 0; }
   padding: .5rem;
   border-top: 1px solid #9e774480;
 }
-#inventory-items canvas {
+#inventory-items :is(canvas, img) {
+  object-fit: contain;
   flex: none;
   width: 48px;
   height: 48px;

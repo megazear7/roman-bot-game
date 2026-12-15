@@ -50,9 +50,8 @@ test('the Rhine has five registered screens, paired trail signs and a final pali
     [rhine, 0, 'gaul-trail', gaul, 'rhine-trail'],
   ]) {
     const screen = screenAt(from, index);
-    assert.equal(screen.doors.length, 1);
-    const [door] = screen.doors;
-    assert.equal(door.id, id);
+    const door = screen.doors.find(door => door.id === id);
+    assert(door);
     assert.equal(door.kind, 'sign');
     assert.deepEqual(door.target, { level: to.id, entry });
     assert.deepEqual(from.entries[id], { screen: index, ...besideDoor(screen, door, door.x) });

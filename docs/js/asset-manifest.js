@@ -420,9 +420,14 @@ export default {
       "w": 288,
       "h": 269
     },
-    "roman-general": {
-      "src": "./assets/roman-general.webp",
-      "w": 164,
+    "merchant-bot": {
+      "src": "./assets/merchant-bot.webp",
+      "w": 256,
+      "h": 253
+    },
+    "roman-general-v2": {
+      "src": "./assets/roman-general-v2.webp",
+      "w": 144,
       "h": 192
     }
   },
@@ -871,6 +876,23 @@ export default {
     "wall-bot": {
       "src": "./assets/wall-bot.webp",
       "w": 177,
+      "h": 192
+    }
+  },
+  "equipment": {
+    "armor-pickup": {
+      "src": "./assets/armor-pickup.webp",
+      "w": 144,
+      "h": 134
+    },
+    "shield-heart-icon": {
+      "src": "./assets/shield-heart-icon.webp",
+      "w": 94,
+      "h": 96
+    },
+    "roman-soldier": {
+      "src": "./assets/roman-soldier.webp",
+      "w": 159,
       "h": 192
     }
   }

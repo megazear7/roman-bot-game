@@ -25,7 +25,7 @@ regular jump. Land before you can wall jump again.
 
 - **Coins** give 25 points each. Once collected, a coin stays gone when you
   revisit a screen or respawn after losing a heart. Starting a new run restores
-  every coin. The coin counter sits next to the hearts.
+  every coin. The counter next to the hearts shows the spendable balance.
 - **Slimes** pop for +10 points when you hit them with your sword or land on top
   of them. A stomp gives you a small bounce and protects your hearts. Side
   contact costs a heart.
@@ -46,12 +46,14 @@ Floating hearts sit along some routes and take a jump to reach. Touch one with f
 than three lives to restore a life. At three lives it looks dimmer and stays
 available for later.
 
-Collected hearts stay gone when you revisit a screen or load the same save.
-After game over, **Tap to restart** clears those pickups for the next run.
+Collected hearts stay gone through travel, individual hits, and reloading
+while the bot is alive. Losing the last heart makes every heart pickup
+available again when you tap to restart.
 
 ### Victory flags
 
-Stand at the flag on a level's last screen and use the door controls.
+Stand at a checkpoint flag and use the door controls. Alpine Heights has
+one on the starting ledge as well as one on its last screen.
 Hold `E`, `↓` or `S`, or press and hold the flag, its ring or the right half of
 the screen. Hold for about a second until the ring fills and **Checkpoint saved**
 appears. After game over, **Tap to restart** takes you to that slot's last
@@ -81,11 +83,13 @@ Journal** or `Escape` to return to the list. Older slots recover known clues in
 the order recorded in their saved story history.
 
 The game autosaves on arrival after a screen transition, when you claim a flag
-or heart pickup, at game over, when you open the pause menu, and when the page
+or pickup, take damage, make a purchase, or see the general's offer. It also
+saves at game over, when you open the pause menu, and when the page
 goes into the background. Each slot in `localStorage` (`romanBot.saves.v1`)
 holds the level and screen, a safe landing position and facing, respawn point,
-lives, score, coin and heart pickups, the last flag, return route history, unlocked
-routes, and the current screen's enemy roster and respawn timer. Airborne saves load at the
+lives, score, the spendable coin balance, coin and heart pickups, the last flag,
+inventory and shield condition, the one-time offer, return route history,
+unlocked routes, and the current screen's enemy roster and respawn timer. Airborne saves load at the
 screen's respawn point. Enemies on other screens still spawn as you enter.
 Saves belong to the current browser and site. If storage is unavailable,
 changes last for the current session.
@@ -94,12 +98,23 @@ The first launch imports the old checkpoint and collected-heart keys into a
 named slot if either contains progress. The old global best score still applies
 across slots.
 
-### Inventory and the Holy Grail
+### Inventory, bronze armor, and the Holy Grail
 
 Open **Inventory** during play to see the items the current save is carrying.
 The parchment panel pauses the game and releases held movement, attacks, and
 door holds until it has closed. Reduce Motion skips the panel animation and
 keeps the Grail's glow steady.
+
+On the starting ledge of Alpine Heights (`alps-heights-1`), walk east past
+the checkpoint flag to the **Descend to the Armor Cave** stairs at
+`(228, 460)`. Hold the action control to enter. Descend east to the bronze
+armor on the cave floor at the far right of `armor-cave-1`. Jump back up
+the ledges to the far-left **Climb back to Alpine Heights** stairs and
+hold to return beside the entrance.
+
+Bronze armor appears in Inventory and puts a shield icon over the last
+heart. The shield absorbs one point of damage when a hit would take the
+last heart. It returns after a game-over respawn or a repair in Alexandria.
 
 Each slot saves the IDs it owns in `inventory` and its one-time world pickups
 in `collectedItems`. The two lists start empty on older saves and survive
@@ -117,7 +132,7 @@ heart and the checkpoint flag. The Grail's world position is `(912, 156)`.
 The pursuit starts in the Italian countryside (`fields-1`), where a farmer
 points north. A rumor at Ostia (`docks-2`) sends the player to Alexandria,
 where the final screen (`alexandria-6`) turns the trail back toward Gaul.
-The mountain pass (`gaul-pass-1`) points to the coast, and a sailor in
+The first mountain pass screen (`gaul-pass-1`) points to the coast, and a sailor in
 Carthage (`carthage-1`) tells of a ship to Britain and a Roman general
 who can grant passage for a price. He takes the Grail at the Gaul harbour.
 
@@ -186,6 +201,7 @@ plus `docs/js/asset-manifest.js` for the game.
 ./scripts/optimize-assets --dungeon-depths  # Deep Catacombs and Abyss Crypts WebPs
 ./scripts/optimize-assets --alps     # Alpine cave WebPs, stairs and frost bot sheet
 ./scripts/optimize-assets --mountain-trails  # Alpine Heights and Gaul pass WebPs
+./scripts/optimize-assets --gen4     # armor, shield, merchant, general and soldier WebPs
 ./scripts/optimize-assets --egypt    # Egypt backgrounds, ship, entrances and scarab
 ./scripts/optimize-assets --north-africa  # Carthage backgrounds
 ./scripts/optimize-assets --rhine   # Rhine frontier backgrounds
@@ -347,7 +363,8 @@ black with a loading hint until the destination is ready.
 | Deep Catacombs (`dungeon2`) | `dungeon2-1` through `dungeon2-6` | `west`, `stairs-down` | `dungeon.stairs-down` | wall |
 | The Abyss Crypts (`dungeon3`) | `dungeon3-1` through `dungeon3-6` | `west` | `dungeon2.stairs-down` | wall |
 | Alpine Mountain Caves (`alps`) | `alps-cave-1` through `alps-cave-6` | `west`, `stairs-up` | `fields.stairs-up` | wall |
-| Alpine Heights (`alps-heights`) | `alps-heights-1` through `alps-heights-6` | `west`, `east` | `alps.stairs-up` | `gaul-pass.west` |
+| Alpine Heights (`alps-heights`) | `alps-heights-1` through `alps-heights-6` | `west`, `east`, `armor-cave` | `alps.stairs-up` | `gaul-pass.west` |
+| Alpine Armor Cave (`armor-cave`) | `armor-cave-1` | `stairs` | wall | wall |
 | Mountain Pass to Gaul (`gaul-pass`) | `gaul-pass-1` through `gaul-pass-6` | `west`, `coast-road`, `rhine-trail` | `alps-heights.east` | palisade |
 | Rhine Frontier (`rhine`) | `rhine-1` through `rhine-5` | `gaul-trail` | wall | palisade |
 | Coast of Gaul (`gaul-coast`) | `gaul-coast-1` through `gaul-coast-5` | `mountain-road`, `britain-ship` | wall | wall |
@@ -382,9 +399,11 @@ An arrival inside an edge zone must leave it and come back to cross again.
 | `fields-2` | `ostia-path` | Path to the Port of Ostia | `docks.west` |
 | `fields-5` | `stairs-up` | Alpine Mountain Caves | `alps.west` |
 | `alps-cave-6` | `stairs-up` | Alpine Heights | `alps-heights.west` |
+| `alps-heights-1` | `armor-cave` | Descend to the Armor Cave | `armor-cave.stairs` |
+| `armor-cave-1` | `stairs-up` | Climb back to Alpine Heights | `alps-heights.armor-cave` |
 | `gaul-pass-6` | `rhine-trail` | Trail to the Rhine Frontier | `rhine.gaul-trail` |
 | `rhine-1` | `gaul-trail` | Trail to the Mountain Pass to Gaul | `gaul-pass.rhine-trail` |
-| `gaul-pass-1` | `coast-road` | Road to the Coast of Gaul | `gaul-coast.mountain-road` |
+| `gaul-pass-6` | `coast-road` | Road to the Coast of Gaul | `gaul-coast.mountain-road` |
 | `gaul-coast-1` | `mountain-road` | Road to the Mountain Pass to Gaul | `gaul-pass.coast-road` |
 | `gaul-coast-5` | `britain-ship` | Sail to Britain | `britain-coast.gaul-ship` after the Grail handoff |
 | `britain-coast-1` | `gaul-ship` | Sail back to the Coast of Gaul | `gaul-coast.britain-ship` |
@@ -437,6 +456,7 @@ five support the bot across the ravines and streams. Falls cost one heart
 and return the bot to safe footing on its arrival side of the current screen.
 Pickups, score and saved checkpoints carry through. The final screens of
 both levels have flags, and Gaul's heart floats over the forest path on screen six.
+The Heights entrance flag is on the left ledge of screen one at `(125, 460)`.
 
 | Trail | Patrol slots on screens 1–6 |
 | --- | --- |
@@ -476,15 +496,23 @@ the **Porta** to enter the Italian Countryside. Go right to `fields-5` and
 hold at the snowy **Alpine Mountain Caves** stairs on the first terrace.
 Cross the caves to `alps-cave-6`, then hold at **Alpine Heights**. Cross
 the Heights and walk right from `alps-heights-6` onto `gaul-pass-1`.
-Hold at **Road to the Coast of Gaul** on the far-right low ledge of that first
-Gaul screen. The sign on the west end of `gaul-coast-1` returns you to it.
+Cross `gaul-pass-1` through `gaul-pass-6` heading east. Hold at
+**Road to the Coast of Gaul** at `(900, 471)` on the last screen, just past
+the checkpoint flag by the palisade. The sign on the west end of
+`gaul-coast-1` returns you beside that road sign. Walk west through the
+pass to get back to Alpine Heights.
 
 Jump the sea ravine on Gaul coast screen 2 and continue to the harbour on
-screen 5. **The General's Price** opens on arrival. Stand next to the general
-in front of the dock and hold the action control with the Holy Grail in your
-inventory. He takes it and opens **Sail to Britain** farther right. The Grail
-pickup and the unlocked passage persist in that save slot. The gangplank on
-Britain's landing beach takes you back to the same harbour.
+screen 5, where three Roman soldiers stand guard. **The General's Price**
+opens on arrival. The first time you hold to talk to the general, he offers
+passage to the Port of Ostia for 20 coins. Accepting deducts the fare and
+takes you to the barge landing on `docks-1`. Decline or press `Escape` to
+stay. The offer is recorded as soon as it opens and appears once per slot.
+
+Hold at the general with the Holy Grail in your inventory to hand it over.
+He opens **Sail to Britain** farther right. The Grail pickup and the unlocked
+passage persist in that save slot. The gangplank on Britain's landing beach
+takes you back to the same harbour.
 
 **Toward the Great Wall** opens on Britain screen 1. Walk right off screen 5
 to enter Hadrian's Wall. Walk left off Wall screen 1 to return to Britain.
@@ -494,7 +522,7 @@ on its screen or from the pause menu's **Journal**.
 
 | Region | Enemies on screens 1–5 | Coins on screens 1–5 | Heart | Flag |
 | --- | --- | --- | --- | --- |
-| Coast of Gaul | Slime · Gaul bot and slime · Gaul bot and 2 slimes · 2 Gaul bots and slime · 2 Gaul bots and slime | 3, 3, 4, 4, 4 | Screen 4, above the camp road | Screen 5, east of the gangplank |
+| Coast of Gaul | Slime · Gaul bot and slime · Gaul bot and 2 slimes · 2 Gaul bots and slime · none | 3, 3, 4, 4, 4 | Screen 4, above the camp road | Screen 5, east of the gangplank |
 | Coast of Britain | Slime · Britain bot and slime · 2 Britain bots and slime · 2 Britain bots and 2 slimes · 3 Britain bots and slime | 3, 3, 4, 4, 5 | Screen 2, above the lookout path | Screen 5, at the east road |
 | Hadrian's Wall | 2, 3, 4, 4, 4 Pict raiders | 3, 4, 4, 5, 5 | Screen 3, below the watchtower | Screen 5, east of the open gate |
 
@@ -502,6 +530,12 @@ on its screen or from the pause menu's **Journal**.
 
 Hold at the gangplank on Port of Ostia screen 2, `docks-2`, beside the moored
 ship. The matching gangplank on Alexandria screen 1 sails back to the same quay.
+In `alexandria-2`, stand at the orange merchant's stall near the middle of
+the street at `(505, 477)` and hold the action control to open the shop.
+Restore one missing heart for 10 coins, or repair a spent shield for 5 coins
+if you own bronze armor. The shop pauses play and saves the updated balance
+and health with each purchase. Choose **Leave shop** or press `Escape` to close.
+
 Walk east through Alexandria's gate to the Desert and across the Giza plateau to
 the Great Pyramid. Both surface boundaries work in either direction.
 
@@ -714,7 +748,7 @@ for each release).
 ## Tests
 
 The Node checks need no installed packages. The travel test drives the
-engine through all 112 screens in both directions and checks enemy spawn
+engine through every screen in both directions and checks enemy spawn
 clearance at arrivals and after heart loss. It covers held doors, the
 Rome–countryside–Ostia loop, the dungeon and Alpine round trips, the hold at
 cave six, both deeper dungeon stairs, every edge link and nested returns
@@ -732,7 +766,9 @@ the palisade, and ground and door clearance for every patrol.
 The coast tests cover the input-driven route from Rome to the Gaul sign, the
 return sign, the saved Grail handoff and ship round trip, the Britain–Wall
 crossing and closed north road, all fifteen screen crossings and patrol
-rosters, and the three new Journal clues.
+rosters, the Journal clues, and the one-time paid passage. They also cover the
+Alpine Heights entrance flag, the armor cave round trip, armor ownership and
+shield recovery, and the Alexandria merchant's per-slot purchases.
 The deeper dungeon tests cover walking into pits, respawning on the arrival bank,
 preserving checkpoints and pickups, game over, and ground and stair clearance
 for both skeleton rosters. The level checker verifies the westbound wall-jump
