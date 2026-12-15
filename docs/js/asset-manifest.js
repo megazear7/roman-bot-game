@@ -491,5 +491,88 @@ export default {
     "anchorY": 198.05,
     "bodyH": 191.05,
     "facing": 1
+  },
+  "enemyDamage": {
+    "skeleton-2hp": [
+      {
+        "src": "./assets/skeleton-2hp-dmg1.webp",
+        "w": 205,
+        "h": 188,
+        "cellW": 209,
+        "cellH": 192,
+        "pad": 2,
+        "cols": 6,
+        "count": 6,
+        "fps": 8,
+        "anchorX": 125.27,
+        "anchorY": 158.44,
+        "bodyH": 143.92,
+        "facing": -1
+      }
+    ],
+    "skeleton-3hp": [
+      {
+        "src": "./assets/skeleton-3hp-dmg1.webp",
+        "w": 213,
+        "h": 233,
+        "cellW": 217,
+        "cellH": 237,
+        "pad": 2,
+        "cols": 6,
+        "count": 6,
+        "fps": 8,
+        "anchorX": 124.81,
+        "anchorY": 203.25,
+        "bodyH": 143.92,
+        "facing": -1
+      },
+      {
+        "src": "./assets/skeleton-3hp-dmg2.webp",
+        "w": 213,
+        "h": 233,
+        "cellW": 217,
+        "cellH": 237,
+        "pad": 2,
+        "cols": 6,
+        "count": 6,
+        "fps": 8,
+        "anchorX": 124.81,
+        "anchorY": 203.25,
+        "bodyH": 143.92,
+        "facing": -1
+      }
+    ],
+    "frost-bot": [
+      {
+        "src": "./assets/frost-bot-dmg1.webp",
+        "w": 198,
+        "h": 219,
+        "cellW": 202,
+        "cellH": 223,
+        "pad": 2,
+        "cols": 6,
+        "count": 6,
+        "fps": 8,
+        "anchorX": 76.66,
+        "anchorY": 200.05,
+        "bodyH": 191.05,
+        "facing": 1
+      },
+      {
+        "src": "./assets/frost-bot-dmg2.webp",
+        "w": 198,
+        "h": 219,
+        "cellW": 202,
+        "cellH": 223,
+        "pad": 2,
+        "cols": 6,
+        "count": 6,
+        "fps": 8,
+        "anchorX": 76.66,
+        "anchorY": 200.05,
+        "bodyH": 191.05,
+        "facing": 1
+      }
+    ]
   }
 };

@@ -150,12 +150,15 @@ function loadBackground(screen) {
   if (video) media.poster = poster;
   media.src = video || image;
   const images = video ? [backdrop] : [backdrop, media];
-  const enemySheets = new Set(screen.enemies.lanes.map(entry => ENEMY_TIERS[enemySpawn(entry).tier].sprite.src));
-  enemySheets.delete(undefined);
+  const enemyTiers = new Set(screen.enemies.lanes.map(entry => ENEMY_TIERS[enemySpawn(entry).tier]));
+  const enemySheets = [...enemyTiers].map(tier => tier.sprite.src).filter(Boolean);
+  const damageSheets = [...enemyTiers].flatMap(tier => tier.damageSprites ?? [])
+    .filter(Boolean).map(sprite => sprite.src);
   const job = Promise.all([
     ...images.map(el => el.decode()),
     ...screen.doors.map(({ kind }) => loadScreenSprite(kind, M.doors[kind].src)),
-    ...[...enemySheets].map(src => loadScreenSprite(src, src)),
+    ...enemySheets.map(src => loadScreenSprite(src, src)),
+    ...damageSheets.map(src => loadScreenSprite(src, src).catch(() => { /* draw the crack overlay */ })),
   ]).then(() => {
     decoded.add(screen);
   }).catch(err => {

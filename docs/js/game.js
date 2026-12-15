@@ -25,6 +25,9 @@ const ENEMY_CONTACT_PADDING = 24 - 6;
 const ENEMY_SPAWN_RADIUS = 230;
 const DEEP_RESPAWN_CLEARANCE = 100;
 const STOMP_BOUNCE_V = 360;
+export const WOUNDED_DURATION = 0.32;
+const WOUND_KNOCKBACK_TIME = 0.10;
+const WOUND_KNOCKBACK_DIST = 16;
 const BEST_KEY = 'romanBot.best';
 const HEARTS_KEY = 'romanBot.collectedHearts';
 const CHECKPOINT_KEY = 'romanBot.checkpoint';
@@ -283,7 +286,7 @@ function spawnEnemy(g, respawnClearance) {
       : occupants.length >= (lane.x1 - lane.x0 > 150 ? 2 : 1);
     if (nearRoute || nearPlayer || nearRespawn || occupied) continue;
     Object.assign(e, {
-      alive: true, tier: tier.id, hp: tier.hp, swordHit: null, flashUntil: 0,
+      alive: true, tier: tier.id, hp: tier.hp, swordHit: null, flashUntil: 0, woundedUntil: 0,
       x, y: lane.top, lane, min, max,
       dir: Math.random() < 0.5 ? -1 : 1,
       speed: rand(...tier.speed) * speedScale,
@@ -293,7 +296,18 @@ function spawnEnemy(g, respawnClearance) {
   }
 }
 
-function moveEnemy(e, tier, p, dt) {
+const knockbackProgress = elapsed => 1 - (1 - Math.min(1, Math.max(0, elapsed / WOUND_KNOCKBACK_TIME))) ** 2;
+
+function moveEnemy(e, tier, p, dt, time) {
+  const staggerEnds = e.woundedUntil - WOUNDED_DURATION + WOUND_KNOCKBACK_TIME;
+  if (time - dt < staggerEnds) {
+    const elapsed = time - staggerEnds + WOUND_KNOCKBACK_TIME;
+    const dx = WOUND_KNOCKBACK_DIST * (knockbackProgress(elapsed) - knockbackProgress(elapsed - dt));
+    // The patrol bounds include the enemy's half-width, keeping it on the ledge and out of walls.
+    e.x = Math.max(e.min, Math.min(e.max, e.x + e.knockbackDir * dx));
+    dt = time - staggerEnds;
+    if (dt <= 0) return;
+  }
   if (tier.chaseRange > 0 && Math.hypot(p.x - e.x, p.y - e.y) <= tier.chaseRange) {
     const target = Math.max(e.min, Math.min(e.max, p.x));
     const dx = target - e.x;
@@ -306,7 +320,7 @@ function moveEnemy(e, tier, p, dt) {
   if (e.x > e.max) { e.x = e.max; e.dir = -1; }
 }
 
-function burst(g, x, y, color, n, speed) {
+function burst(g, x, y, color, n, speed, shape = null) {
   for (const pt of g.particles) {
     if (n <= 0) break;
     if (pt.life > 0) continue;
@@ -314,9 +328,10 @@ function burst(g, x, y, color, n, speed) {
     const v = speed * (0.35 + Math.random() * 0.65);
     pt.x = x; pt.y = y;
     pt.vx = Math.cos(a) * v; pt.vy = Math.sin(a) * v - speed * 0.3;
-    pt.max = pt.life = rand(0.35, 0.7);
-    pt.size = rand(3, 7);
+    pt.max = pt.life = shape ? rand(0.18, WOUNDED_DURATION) : rand(0.35, 0.7);
+    pt.size = shape ? rand(2, 5) : rand(3, 7);
     pt.color = color;
+    pt.shape = shape;
     n--;
   }
 }
@@ -330,6 +345,11 @@ function hitEnemy(g, e, tier) {
   e.hp = (e.hp ?? tier.hp) - 1;
   if (e.hp > 0) {
     e.flashUntil = g.time + tier.hitFlash.duration;
+    e.woundedUntil = g.time + WOUNDED_DURATION;
+    e.knockbackDir = Math.sign(e.x - g.player.x) || g.player.dir;
+    const { color, shape } = tier.woundChip ?? { color: tier.hitFlash.color, shape: 'chip' };
+    const bodyHeight = tier.sprite.kind === 'sheet' ? PLAYER_H * (tier.spriteScale ?? 1) : tier.height;
+    burst(g, e.x, e.y - bodyHeight / 2, color, 6, 150, shape);
     return;
   }
   e.alive = false;
@@ -623,7 +643,7 @@ export function update(g, dt, input) {
     const prevEnemyX = e.x;
     e.spawnT += dt;
     const tier = ENEMY_TIERS[e.tier ?? DEFAULT_ENEMY_TIER];
-    moveEnemy(e, tier, p, dt);
+    moveEnemy(e, tier, p, dt, g.time);
 
     const top = e.y - tier.height;
     if (fall <= 0 || prevY > top || p.y < top) continue;
@@ -642,6 +662,8 @@ export function update(g, dt, input) {
     p.vy = -STOMP_BOUNCE_V;
     p.onGround = false;
     p.coyote = 0;
+    // A stomp during windup or the hit window uses this swing's hit on this enemy.
+    if (p.attackT <= ATTACK.hitTo) stomped.swordHit = p.attackId;
     hitEnemy(g, stomped, tier);
   }
 
@@ -651,16 +673,16 @@ export function update(g, dt, input) {
   let alive = 0;
   for (const e of g.enemies) {
     if (!e.alive) continue;
+    alive++;
+    if (e === stomped) continue;
     const tier = ENEMY_TIERS[e.tier ?? DEFAULT_ENEMY_TIER];
     const ex0 = e.x - tier.width / 2, ex1 = e.x + tier.width / 2, ey0 = e.y - tier.height;
     if (hitting && e.swordHit !== p.attackId && ex1 > ax0 && ex0 < ax1 && e.y > p.y - 120 && ey0 < p.y + 10) {
       e.swordHit = p.attackId;
-      // A simultaneous stomp takes priority and consumes this swing's hit.
-      if (e !== stomped) hitEnemy(g, e, tier);
-      if (e.alive) alive++;
+      hitEnemy(g, e, tier);
+      if (!e.alive) alive--;
       continue;
     }
-    alive++;
     // Harmless for half a second after spawning so a fresh enemy can't ambush.
     if (p.invuln <= 0 && e.spawnT > 0.5 &&
         Math.abs(p.x - e.x) < tier.width / 2 + ENEMY_CONTACT_PADDING && ey0 + 6 < p.y && e.y > p.y - 88) {
