@@ -39,7 +39,7 @@ const FADE_HALF = 0.4;
 const DOOR_WALK = 0.3;
 const HOLD_DURATION = 1;
 const HISTORY_LIMIT = 16;
-export const EDGE_HOLD = 0.5;
+export const EDGE_HOLD = 0.25;
 export const EDGE_DIST = 20;
 export const SLIDE_DUR = 1.0;
 export const easeSlide = (q) => q * q * (3 - 2 * q); // smoothstep
@@ -151,6 +151,7 @@ export function createGame({ legacy = true } = {}) {
     screenIndex: entry.screen,
     screen: screenAt(level, entry.screen),
     travelStack: [],
+    returnEdge: null,
     fade: null,
     slide: null,
     story: null,
@@ -171,7 +172,7 @@ export function createGame({ legacy = true } = {}) {
     player: {
       x: entry.x, y: entry.y, w: PLAYER_W, h: 95, vx: 0, vy: 0, onGround: true, dir: entry.facing === 'left' ? -1 : 1,
       wallJumpUsed: false,
-      invuln: 0, stun: 0, coyote: 0, attackT: 9, attackId: 0, cooldown: 0, attackBuffer: 0, dead: false, deadT: 0,
+      invuln: 0, damageBlink: false, stun: 0, coyote: 0, attackT: 9, attackId: 0, cooldown: 0, attackBuffer: 0, dead: false, deadT: 0,
     },
     playerIdle: { ready: false, delay: null, elapsed: null, last: -1, frame: -1 },
     enemies: [],
@@ -242,6 +243,7 @@ export function captureProgress(g) {
     unlockedRoutes: [...g.unlockedRoutes],
     introDone: g.introDone,
     travelStack: !g.fade?.entered && g.fade?.originStack ? g.fade.originStack : g.travelStack.slice(),
+    returnEdge: passage ? null : g.returnEdge,
     enemies: passage ? undefined : g.enemies.map(e => {
       if (!e.alive) return null;
       const { tier, hp, x, y, min, max, dir, speed, phase, spawnT } = e;
@@ -503,6 +505,11 @@ function enterScreen(g, level, entry, progress) {
   g.level = level;
   g.screenIndex = entry.screen;
   g.screen = screenAt(level, entry.screen);
+  g.returnEdge = null;
+  if (progress?.returnEdge && g.travelStack.length && Object.values(level.entries).some(arrival =>
+    arrival.screen === entry.screen && arrival.returnEdge === progress.returnEdge)) {
+    g.returnEdge = progress.returnEdge;
+  }
   g.edgeT = 0;
   const bounds = g.screen.bounds;
   g.edgeArmed = Math.min(entry.x - bounds.left, bounds.right - entry.x) > PLAYER_W / 2 + EDGE_DIST;
@@ -535,13 +542,14 @@ function enterScreen(g, level, entry, progress) {
   for (const t of g.texts) t.life = 0;
 }
 
-function placePlayer(g, point, invuln) {
+function placePlayer(g, point, invuln, damageBlink = false) {
   cancelPlayerIdle(g);
   const p = g.player;
   p.x = point.x; p.y = point.y; p.vx = 0; p.vy = 0;
   p.dir = point.facing === 'left' ? -1 : 1;
   p.onGround = true; p.coyote = 0; p.wallJumpUsed = false;
   p.invuln = invuln; p.stun = 0; p.attackT = 9; p.cooldown = 0; p.attackBuffer = 0;
+  p.damageBlink = damageBlink;
   p.dead = false; p.deadT = 0;
 }
 
@@ -714,6 +722,7 @@ function hurtPlayer(g, fromX, damage) {
     return;
   }
   p.invuln = INVULN;
+  p.damageBlink = true;
   p.stun = 0.28;
   const kd = p.x < fromX ? -1 : 1;
   p.vx = 380 * kd;
@@ -815,6 +824,9 @@ export function travelDoor(g, id) {
 
 export function travelEdge(g, side) {
   if (!canTravel(g) || (side !== 'left' && side !== 'right')) return false;
+  const origin = g.travelStack.at(-1);
+  // Some arrivals provide a way back through an otherwise interior edge.
+  if (side === g.returnEdge && origin) return goToLevel(g, origin.level, origin.entry, { via: 'return' });
   const dir = side === 'left' ? -1 : 1;
   const next = g.screenIndex + dir;
   if (g.level.screens[next]) {
@@ -825,7 +837,6 @@ export function travelEdge(g, side) {
   const link = g.level.edges[side];
   if (link === 'wall') return false;
   if (link) return goToLevel(g, link.level, link.entry, { via: edgePoint(g.screen, side) });
-  const origin = g.travelStack.at(-1);
   return !!origin && goToLevel(g, origin.level, origin.entry, { via: 'return' });
 }
 
@@ -841,14 +852,15 @@ function updateEdgeHold(g, dt, input) {
   const side = atLeft ? 'left' : 'right';
   const next = g.screenIndex + (atLeft ? -1 : 1);
   const link = g.level.edges[side];
-  const open = g.level.screens[next] || (link !== 'wall' && (link || g.travelStack.length));
+  const open = g.level.screens[next] || (link !== 'wall' && (link || g.travelStack.length)) ||
+    (side === g.returnEdge && g.travelStack.length);
   if (!g.edgeArmed || g.doorHold || !open || (!atLeft && !atRight) || !p.onGround || p.stun > 0) {
     g.edgeT = 0;
     return;
   }
   g.edgeT += dt;
   // While the incoming image decodes, keep the hold cancellable.
-  if (g.edgeT >= EDGE_HOLD && travelEdge(g, side)) g.edgeT = 0;
+  if (g.edgeT >= EDGE_HOLD - 1e-9 && travelEdge(g, side)) g.edgeT = 0;
 }
 
 // Keep the outgoing objects frozen. The strip and player share one eased
@@ -898,6 +910,7 @@ function updateFade(g, dt) {
       return;
     }
     enterScreen(g, f.level, f.entry);
+    g.returnEdge = f.entry.returnEdge ?? null;
     f.entered = true;
     f.wait = 0;
     g.onProgress?.(g);
@@ -989,7 +1002,7 @@ export function update(g, dt, input) {
       killPlayer(g);
       return;
     }
-    placePlayer(g, g.respawn, INVULN);
+    placePlayer(g, g.respawn, INVULN, true);
     g.onProgress?.(g);
     prevY = p.y;
   }

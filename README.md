@@ -339,7 +339,7 @@ The stone-ledge top edge (y≈224–227) continues across the join with no verti
 ## How levels, screens, doors and edge links work
 
 Your first run starts at `rome.start` in **Ruins of Rome**. To change screens, stand
-within 20 px of either edge and push outward for half a second. Releasing,
+within 20 px of either edge and push outward for a quarter of a second. Releasing,
 jumping, moving away or getting hit cancels the hold. The scenery, coins and
 slimes slide together for one second while the HUD stays fixed. The player
 walks 70 px into the incoming screen, landing at x=70 or x=954. Only visible
@@ -388,6 +388,8 @@ When the ring fills, a chime plays and the bot fades into the door over
 0.3 seconds. The destination name appears during the level fade. Edge links
 use the same fade. Each arrival faces the direction set by the entry.
 An arrival inside an edge zone must leave it and come back to cross again.
+After leaving Ostia westbound, walk east across `fields-2` to return to `docks-1`.
+When you enter `fields-2` along the countryside trail, its east edge leads to `fields-3`.
 
 | Screen | Door ID | Label | Destination |
 | --- | --- | --- | --- |
@@ -596,7 +598,8 @@ level. Both doors and static edge links point to a named entry with
 
 1. An interior edge slides to its neighbour, or cuts directly with Reduce
    Motion enabled. At either end of the level, a
-   static edge link takes priority.
+   static edge link takes priority. A named arrival can reserve an edge for
+   returning to the recorded origin until you leave that screen.
 2. Using a door or static link saves the origin on a stack of up to 16 visits.
    A level change fades to black for 0.4 s and back for 0.4 s with the
    destination name. Multiple routes and loops each record their own visits.

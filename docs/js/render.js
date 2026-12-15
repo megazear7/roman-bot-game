@@ -677,7 +677,7 @@ function drawHearts(ctx, g, sheet, hearts) {
 function drawPlayer(ctx, g, img) {
   const p = g.player;
   if (p.dead) return;
-  if (!g.intro && !g.slide && !g.fade && p.invuln > 0 && Math.floor(p.invuln * 12) % 2 === 1) return;
+  if (p.damageBlink && !g.intro && !g.slide && !g.fade && p.invuln > 0 && Math.floor(p.invuln * 12) % 2 === 1) return;
   const attacking = p.attackT < ATTACK.dur;
   const { last, frame } = g.playerIdle;
   const clip = M.idleAnimations[last];

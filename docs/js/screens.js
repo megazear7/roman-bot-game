@@ -1111,7 +1111,7 @@ export const LEVELS = {
     screens: [FIELDS_1.id, FIELDS_2.id, FIELDS_3.id, FIELDS_4.id, FIELDS_5.id],
     entries: {
       west: { screen: 0, x: 80, y: 333, facing: 'right' },
-      'ostia-path': { screen: 1, x: 334, y: 448, facing: 'left' },
+      'ostia-path': { screen: 1, x: 334, y: 448, facing: 'left', returnEdge: 'right' },
       'stairs-up': { screen: 4, x: 72, y: STAIRS_UP.y, facing: 'left' },
     },
     edges: { left: { level: 'rome', entry: 'gate' }, right: 'wall' },
