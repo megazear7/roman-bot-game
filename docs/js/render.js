@@ -80,6 +80,7 @@ function drawScreen(ctx, g, img, { screen, coins, hearts, enemies }, offset) {
   for (const solid of screen.solids) {
     if (solid.stoneBase != null) drawStone(ctx, solid);
   }
+  if (screen.palisade) drawPalisade(ctx, screen.bounds.right, screen.solids.at(-1).top);
   for (const { kind, x, y, w, h } of screen.doors) {
     if (!img[kind]) continue; // a debug teleport can precede decoding
     ctx.fillStyle = 'rgba(54, 29, 15, .32)';
@@ -93,6 +94,29 @@ function drawScreen(ctx, g, img, { screen, coins, hearts, enemies }, offset) {
   drawHearts(ctx, g, img.floatingHeart, hearts);
   for (const e of enemies) if (e.alive) drawEnemy(ctx, e, g.time, img);
   ctx.restore();
+}
+
+function drawPalisade(ctx, x, y) {
+  for (let i = 0; x + i * 18 < W; i++) {
+    const left = x + i * 18;
+    const tip = y - 153 - (i % 3) * 8;
+    ctx.fillStyle = ['#76502e', '#674427', '#825b37'][i % 3];
+    ctx.beginPath();
+    ctx.moveTo(left, y + 4);
+    ctx.lineTo(left, tip + 13);
+    ctx.lineTo(left + 9, tip);
+    ctx.lineTo(left + 18, tip + 13);
+    ctx.lineTo(left + 18, y + 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ad8654';
+    ctx.fillRect(left + 3, tip + 16, 2, y - tip - 14);
+    ctx.fillStyle = '#52351f';
+    ctx.fillRect(left + 15, tip + 15, 3, y - tip - 11);
+  }
+  ctx.fillStyle = '#51351f';
+  ctx.fillRect(x, y - 85, W - x, 9);
+  ctx.fillRect(x, y - 35, W - x, 9);
 }
 
 function drawFlag(ctx, { x, y }, saved) {

@@ -152,7 +152,7 @@ for (const [i, id] of alps.screens.entries()) {
   assert.equal(sc.background.image, `./assets/${id}.webp`);
   assert(sc.coins.length > 0 && sc.enemies.lanes.length > 0, id);
   assert(sc.enemies.lanes.every(entry => enemySpawn(entry).tier === 'frost-bot'), id);
-  assert.equal(sc.doors.length, 0, id);
+  assert.equal(sc.doors.length, i === 5 ? 1 : 0, id);
   assert.equal(!!sc.flag, i === 5, id);
 }
 for (const src of [M.doors['stairs-up'].src, M.frostBot.src, ...alps.screens.map(id => M.backgrounds[id].image)]) {
@@ -160,6 +160,46 @@ for (const src of [M.doors['stairs-up'].src, M.frostBot.src, ...alps.screens.map
   accessSync(new URL(src, new URL('../docs/', import.meta.url)));
 }
 console.log('PASS Alpine art, frost bot lanes, final flag, stairs return and east wall');
+
+const heights = LEVELS['alps-heights'];
+const gaul = LEVELS['gaul-pass'];
+const caveExit = alps.entries['stairs-up'];
+assert.equal(caveExit.screen, 5);
+const caveExitScreen = screenAt(alps, caveExit.screen);
+const [heightsStairs] = caveExitScreen.doors;
+assert.equal(heightsStairs.kind, 'stairs-up');
+assert.deepEqual(heightsStairs.target, { level: heights.id, entry: 'west' });
+assert.deepEqual(caveExit, { screen: 5, ...besideDoor(caveExitScreen, heightsStairs, heightsStairs.x) });
+assert.deepEqual(heights.edges, {
+  left: { level: alps.id, entry: 'stairs-up' }, right: { level: gaul.id, entry: 'west' },
+});
+assert.deepEqual(gaul.edges, { left: { level: heights.id, entry: 'east' }, right: 'wall' });
+assert.equal(heights.entries.east.screen, 5);
+assert.equal(gaul.entries.west.screen, 0);
+assert.equal(heights.entries.east.y, gaul.entries.west.y);
+const palisade = screenAt(gaul, 5);
+assert(palisade.palisade && palisade.bounds.right < W);
+for (const [level, counts, bridges] of [
+  [heights, [1, 2, 2, 2, 2, 2], [2, 3, 5]],
+  [gaul, [2, 2, 3, 3, 2, 2], [2, 4, 5]],
+]) {
+  assert.deepEqual(level.screens, counts.map((_, i) => `${level.id}-${i + 1}`));
+  for (const [i, id] of level.screens.entries()) {
+    const sc = screenAt(level, i);
+    assert.equal(sc.background.image, `./assets/${id}.webp`);
+    accessSync(new URL(`../docs/assets/${id}.webp`, import.meta.url));
+    assert.equal(sc.solids.filter(s => s.bottom != null).length, Number(bridges.includes(i + 1)), id);
+    assert(sc.coins.length && sc.enemies.fixedRoster, id);
+    assert.equal(sc.enemies.max, counts[i], id);
+    assert.equal(sc.enemies.lanes.length, counts[i], id);
+    const tier = level === heights || i === 0 ? 'frost-bot' : 'slime';
+    assert(sc.enemies.lanes.every(entry => enemySpawn(entry).tier === tier), id);
+  }
+}
+const chasm = screenAt(heights, 3);
+assert(chasm.solids.some((s, i) => s.x1 < chasm.solids[i + 1]?.x0));
+assert.equal(chasm.hearts.length, 1);
+console.log('PASS mountain trail art, links, summit chasm, bridges, rosters and palisade');
 
 const heartIds = new Set();
 for (const sc of SCREENS) {

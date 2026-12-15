@@ -461,6 +461,10 @@ const ALPS_5 = screen('alps-cave-5', [
   { x: 643, y: 352 }, { x: 887, y: 413 },
 ], frostLanes(2), [], [{ id: 'ice-shelf', x: 116, y: 167 }]);
 
+const HEIGHTS_STAIRS = {
+  id: 'stairs-up', kind: 'stairs-up', x: 704, y: ALPS_FLOOR, w: 144, h: 143.5,
+  label: 'Alpine Heights', target: { level: 'alps-heights', entry: 'west' },
+};
 const ALPS_6 = screen('alps-cave-6', [
   { x0: 0, x1: 804, top: ALPS_FLOOR },
   { x0: 804, x1: 887, top: 377 },
@@ -468,8 +472,162 @@ const ALPS_6 = screen('alps-cave-6', [
 ], [
   { x: 146, y: 414 }, { x: 358, y: 348 }, { x: 625, y: 414 },
   { x: 840, y: 331 }, { x: 932, y: 288 },
-], frostLanes(0, 2));
+], { max: 2, lanes: [
+  { lane: 0, tier: 'frost-bot', patrol: [0, 570] },
+  { lane: 2, tier: 'frost-bot' },
+] }, [HEIGHTS_STAIRS]);
 ALPS_6.flag = { x: 970, y: 334 };
+
+function trailEnemies(tier, ...patrols) {
+  const lanes = patrols.map(([lane, left, right]) => ({ lane, tier, patrol: [left, right] }));
+  return { max: lanes.length, fixedRoster: true, lanes };
+}
+
+const frostPatrols = (...patrols) => trailEnemies('frost-bot', ...patrols);
+const slimePatrols = (...patrols) => trailEnemies('slime', ...patrols);
+
+// Match the stair landings and plank decks in the processed 960 x 540 art.
+const HEIGHTS_1 = screen('alps-heights-1', [
+  { x0: 0, x1: 294, top: 460 },
+  { x0: 294, x1: 372, top: 404 },
+  { x0: 372, x1: 464, top: 354 },
+  { x0: 464, x1: 680, top: 330 },
+  { x0: 680, x1: 761, top: 290 },
+  { x0: 761, x1: 849, top: 257 },
+  { x0: 849, x1: W, top: 186 },
+], [
+  { x: 220, y: 416 }, { x: 420, y: 305 }, { x: 598, y: 282 }, { x: 800, y: 211 },
+], frostPatrols([3, 492, 649]));
+
+const HEIGHTS_2 = screen('alps-heights-2', [
+  { x0: 0, x1: 274, top: 186 },
+  { x0: 274, x1: 370, top: 225 },
+  { x0: 370, x1: 518, top: 309 },
+  { x0: 518, x1: 794, top: 315, bottom: 340 }, // rope bridge
+  { x0: 794, x1: 862, top: 305 },
+  { x0: 862, x1: 922, top: 251 },
+  { x0: 922, x1: W, top: 164 },
+], [
+  { x: 194, y: 143 }, { x: 436, y: 261 }, { x: 665, y: 267 }, { x: 889, y: 206 },
+], frostPatrols([0, 158, 270], [2, 377, 508]));
+
+const HEIGHTS_3 = screen('alps-heights-3', [
+  { x0: 0, x1: 147, top: 164 },
+  { x0: 147, x1: 266, top: 205 },
+  { x0: 266, x1: 383, top: 261 },
+  { x0: 383, x1: 524, top: 293 },
+  { x0: 524, x1: 836, top: 304, bottom: 327 }, // plank bridge
+  { x0: 836, x1: W, top: 316 },
+], [
+  { x: 196, y: 161 }, { x: 437, y: 248 }, { x: 610, y: 260 }, { x: 746, y: 259 },
+], frostPatrols([2, 273, 376], [3, 393, 514]));
+
+const HEIGHTS_4 = screen('alps-heights-4', [
+  { x0: 0, x1: 174, top: 316 },
+  { x0: 174, x1: 326, top: 398 },
+  { x0: 326, x1: 568, top: 349 },
+  { x0: 722, x1: W, top: 349 },
+], [
+  { x: 238, y: 354 }, { x: 469, y: 304 }, { x: 640, y: 244 }, { x: 865, y: 302 },
+], frostPatrols([2, 346, 493], [3, 764, 908]), [], [
+  { id: 'summit-chasm', x: 640, y: 145 },
+]);
+
+const HEIGHTS_5 = screen('alps-heights-5', [
+  { x0: 0, x1: 451, top: 348 },
+  { x0: 451, x1: 752, top: 350, bottom: 376 }, // rope bridge
+  { x0: 752, x1: W, top: 350 },
+], [
+  { x: 195, y: 303 }, { x: 391, y: 302 }, { x: 608, y: 304 }, { x: 837, y: 306 },
+], frostPatrols([0, 310, 439], [2, 763, 893]));
+
+const HEIGHTS_6 = screen('alps-heights-6', [
+  { x0: 0, x1: 757, top: 350 },
+  { x0: 757, x1: 873, top: 393 },
+  { x0: 873, x1: W, top: 458 },
+], [
+  { x: 269, y: 306 }, { x: 560, y: 304 }, { x: 800, y: 348 }, { x: 964, y: 413 },
+], frostPatrols([0, 326, 492], [0, 532, 715]));
+HEIGHTS_6.flag = { x: 820, y: 393 };
+
+const GAUL_1 = screen('gaul-pass-1', [
+  { x0: 0, x1: 171, top: 458 },
+  { x0: 171, x1: 275, top: 408 },
+  { x0: 275, x1: 421, top: 331 },
+  { x0: 421, x1: 581, top: 388 },
+  { x0: 581, x1: 684, top: 427 },
+  { x0: 684, x1: 863, top: 467 },
+  { x0: 863, x1: W, top: 475 },
+], [
+  { x: 218, y: 364 }, { x: 351, y: 286 }, { x: 544, y: 342 }, { x: 733, y: 422 },
+], frostPatrols([2, 284, 414], [3, 432, 568]));
+
+const GAUL_2 = screen('gaul-pass-2', [
+  { x0: 0, x1: 147, top: 475 },
+  { x0: 147, x1: 258, top: 421 },
+  { x0: 258, x1: 392, top: 378 },
+  { x0: 392, x1: 717, top: 378, bottom: 400 }, // meadow rope bridge
+  { x0: 717, x1: 883, top: 375 },
+  { x0: 883, x1: W, top: 460 },
+], [
+  { x: 217, y: 377 }, { x: 335, y: 333 }, { x: 548, y: 332 }, { x: 942, y: 414 },
+], slimePatrols([2, 267, 376], [4, 731, 847]));
+
+const GAUL_3 = screen('gaul-pass-3', [
+  { x0: 0, x1: 156, top: 460 },
+  { x0: 156, x1: 238, top: 403 },
+  { x0: 238, x1: 379, top: 331 }, // ruined watch post
+  { x0: 379, x1: 463, top: 360 },
+  { x0: 463, x1: 626, top: 391 },
+  { x0: 626, x1: 730, top: 433 },
+  { x0: 730, x1: W, top: 474 },
+], [
+  { x: 196, y: 360 }, { x: 310, y: 287 }, { x: 520, y: 345 }, { x: 820, y: 430 },
+], slimePatrols([2, 259, 371], [4, 482, 614], [6, 752, 879]));
+
+const GAUL_4 = screen('gaul-pass-4', [
+  { x0: 0, x1: 222, top: 474 },
+  { x0: 222, x1: 333, top: 422 },
+  { x0: 333, x1: 453, top: 373 },
+  { x0: 453, x1: 775, top: 373, bottom: 396 }, // stream bridge
+  { x0: 775, x1: 857, top: 357 },
+  { x0: 857, x1: 920, top: 316 },
+  { x0: 920, x1: W, top: 256 },
+], [
+  { x: 162, y: 428 }, { x: 375, y: 327 }, { x: 615, y: 328 }, { x: 894, y: 270 },
+], slimePatrols([0, 110, 215], [2, 344, 443], [4, 780, 851]));
+
+const GAUL_5 = screen('gaul-pass-5', [
+  { x0: 0, x1: 144, top: 256 },
+  { x0: 144, x1: 224, top: 317 },
+  { x0: 224, x1: 329, top: 383 },
+  { x0: 329, x1: 445, top: 358 },
+  { x0: 445, x1: 542, top: 331 },
+  { x0: 542, x1: 858, top: 336, bottom: 359 }, // stream bridge
+  { x0: 858, x1: 922, top: 306 },
+  { x0: 922, x1: W, top: 215 },
+], [
+  { x: 186, y: 271 }, { x: 386, y: 313 }, { x: 706, y: 291 }, { x: 898, y: 261 },
+], slimePatrols([3, 337, 435], [4, 450, 535]));
+
+const GAUL_6 = screen('gaul-pass-6', [
+  { x0: 0, x1: 130, top: 215 },
+  { x0: 130, x1: 196, top: 292 },
+  { x0: 196, x1: 267, top: 354 },
+  { x0: 267, x1: 341, top: 416 },
+  { x0: 341, x1: 933, top: 471 },
+], [
+  { x: 236, y: 308 }, { x: 425, y: 425 }, { x: 743, y: 425 },
+], slimePatrols([4, 360, 520], [4, 557, 702]), [], [
+  { id: 'gaul-forest', x: 530, y: 255 },
+]);
+GAUL_6.bounds.right = 933;
+GAUL_6.respawn.right.x = 843;
+GAUL_6.flag = { x: 848, y: 471 };
+GAUL_6.palisade = true;
+
+const HEIGHTS = [HEIGHTS_1, HEIGHTS_2, HEIGHTS_3, HEIGHTS_4, HEIGHTS_5, HEIGHTS_6];
+const GAUL = [GAUL_1, GAUL_2, GAUL_3, GAUL_4, GAUL_5, GAUL_6];
 
 export const SCREENS = [
   SCREEN_1, SCREEN_2, ROME_3, ROME_4, ROME_5,
@@ -478,6 +636,7 @@ export const SCREENS = [
   DUNGEON_1, DUNGEON_2, DUNGEON_3, DUNGEON_4, DUNGEON_5, DUNGEON_6,
   ...CATACOMBS, ...ABYSS_CRYPTS,
   ALPS_1, ALPS_2, ALPS_3, ALPS_4, ALPS_5, ALPS_6,
+  ...HEIGHTS, ...GAUL,
 ];
 
 export const LEVELS = {
@@ -543,8 +702,26 @@ export const LEVELS = {
   alps: {
     id: 'alps', name: 'Alpine Mountain Caves',
     screens: [ALPS_1.id, ALPS_2.id, ALPS_3.id, ALPS_4.id, ALPS_5.id, ALPS_6.id],
-    entries: { west: { screen: 0, ...ALPS_1.respawn.left } },
+    entries: {
+      west: { screen: 0, ...ALPS_1.respawn.left },
+      'stairs-up': { screen: 5, x: 598, y: HEIGHTS_STAIRS.y, facing: 'left' },
+    },
     edges: { left: { level: 'fields', entry: 'stairs-up' }, right: 'wall' },
+  },
+  'alps-heights': {
+    id: 'alps-heights', name: 'Alpine Heights',
+    screens: HEIGHTS.map(sc => sc.id),
+    entries: {
+      west: { screen: 0, ...HEIGHTS_1.respawn.left },
+      east: { screen: 5, ...HEIGHTS_6.respawn.right },
+    },
+    edges: { left: { level: 'alps', entry: 'stairs-up' }, right: { level: 'gaul-pass', entry: 'west' } },
+  },
+  'gaul-pass': {
+    id: 'gaul-pass', name: 'Mountain Pass to Gaul',
+    screens: GAUL.map(sc => sc.id),
+    entries: { west: { screen: 0, ...GAUL_1.respawn.left } },
+    edges: { left: { level: 'alps-heights', entry: 'east' }, right: 'wall' },
   },
 };
 
