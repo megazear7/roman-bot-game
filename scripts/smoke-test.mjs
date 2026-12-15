@@ -101,6 +101,7 @@ try {
   };
 
   await newGame.tap();
+  await page.getByRole('button', { name: 'Skip Intro', exact: true }).tap();
   await page.waitForSelector('#menu-toggle', { state: 'visible' });
   check('start screen -> playing', (await game(() => romanBot.game.state)) === 'playing');
   check('starts on screen 1', (await game(() => romanBot.game.screenIndex)) === 0);
@@ -466,6 +467,7 @@ try {
   await fixture.route('**/fields-2.webp', async route => { await next; await route.continue(); });
   await fixture.goto(`http://localhost:${PORT}/roman-bot-game/`);
   await fixture.getByRole('button', { name: 'New Game', exact: true }).click();
+  await fixture.getByRole('button', { name: 'Skip Intro', exact: true }).click();
   await fixture.waitForSelector('#menu-toggle', { state: 'visible' });
   check('poster loaded at Pages prefix', await fixture.evaluate(() => {
     const video = document.getElementById('bg0'), poster = document.getElementById('backdrop0');

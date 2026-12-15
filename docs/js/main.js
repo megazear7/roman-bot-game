@@ -1,11 +1,13 @@
 import M from './asset-manifest.js';
 import { createInput } from './input.js';
-import { cancelGameplayInput, cancelPlayerIdle, captureProgress, createGame, progressScreen,
-  readLegacyProgress, restoreProgress, startGame, update, goToLevel, travelDoor, travelEdge, W, H } from './game.js';
+import { beginIntro, cancelGameplayInput, cancelPlayerIdle, captureProgress, createGame, dismissStory, progressScreen,
+  readLegacyProgress, restoreProgress, skipIntro, startGame, update, goToLevel, travelDoor, travelEdge, W, H } from './game.js';
+import { INTRO_BACKGROUND_SCREEN, introAllowsMovement, introSceneVisible } from './intro.js';
 import { render } from './render.js';
 import { unlockAudio, resumeAudio, setAudioPaused, setMuted } from './audio.js';
 import { createSaveStore } from './saves.js';
 import { createMenu } from './menu.js';
+import { createStoryDialog } from './story.js';
 import { STEP } from './world.js';
 import { LEVELS, SCREENS, screenAt } from './screens.js';
 import { ENEMY_TIERS, enemySpawn } from './enemy-tiers.js';
@@ -16,6 +18,7 @@ const ctx = canvas.getContext('2d');
 const overEl = $('gameover');
 const menuEl = $('menu');
 const menuToggle = $('menu-toggle');
+const introSkip = $('intro-skip');
 const game = createGame({ legacy: false });
 const startScreen = game.screen;
 let storage;
@@ -32,6 +35,7 @@ const view = { dpr: 1, scale: 1, ox: 0, oy: 0, vw: 0, vh: 0, safe: { top: 0, rig
 const input = createInput(canvas, game, view);
 const img = {};
 const portrait = matchMedia('(orientation: portrait)');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let ready = false;
 let overShownAt = 0;
 
@@ -70,6 +74,18 @@ let visibleScreen;
 let contextLost = false;
 const paused = () => portrait.matches || document.hidden || contextLost;
 const menuOpen = () => !menuEl.hidden;
+const storyDialog = createStoryDialog({
+  ready: () => !paused(),
+  reducedMotion,
+  pause() { syncControls(); pauseMedia(); },
+  dismiss: skip => skip ? skipIntro(game) : dismissStory(game),
+  resume() {
+    syncControls();
+    canvas.focus({ preventScroll: true });
+    restoreMedia();
+  },
+});
+const storyOpen = storyDialog.isOpen;
 
 // Measure the OS safe-area insets (camera cutout / rounded corners) via a
 // hidden probe element; env() resolves to 0 where there is no safe area.
@@ -217,7 +233,7 @@ async function preload() {
 }
 
 async function playVideo(v) {
-  if (!(v instanceof HTMLVideoElement) || v.error || !v.paused || paused() || menuOpen()) return;
+  if (!(v instanceof HTMLVideoElement) || v.error || !v.paused || paused() || menuOpen() || storyOpen()) return;
   try { await v.play(); } catch { /* leave the poster visible */ }
 }
 
@@ -230,8 +246,13 @@ game.onSlideStart = ({ screen, slide }) => {
   }
 };
 
+function backgroundScreen() {
+  if (mainBackdrop) return startScreen;
+  return introSceneVisible(game.intro) ? INTRO_BACKGROUND_SCREEN : game.screen;
+}
+
 function syncBackgrounds() {
-  visibleScreen = mainBackdrop ? startScreen : game.screen;
+  visibleScreen = backgroundScreen();
   const slide = mainBackdrop ? null : game.slide;
   const q = slide?.progress ?? 1;
   for (let i = 0; i < bgs.length; i++) {
@@ -282,15 +303,15 @@ function onGesture() {
   if (!document.fullscreenElement && !document.webkitFullscreenElement) tryFullscreen();
 }
 document.addEventListener('pointerdown', (e) => {
-  if (e.pointerType === 'mouse' && !menuOpen()) onGesture();
+  if (e.pointerType === 'mouse' && !menuOpen() && !storyOpen() && e.target !== introSkip) onGesture();
   else if (ready) unlockAudio();
 }, true);
 document.addEventListener('pointerup', (e) => {
-  if (e.pointerType !== 'mouse' && !menuOpen()) onGesture();
+  if (e.pointerType !== 'mouse' && !menuOpen() && !storyOpen() && e.target !== introSkip) onGesture();
 }, true);
 document.addEventListener('click', (e) => {
-  // Let a menu button receive its click before a fullscreen resize can move it.
-  if (menuOpen() && e.target.closest?.('#menu button')) onGesture();
+  // Let an overlay button receive its click before a fullscreen resize can move it.
+  if (e.target.closest?.('#menu button, #story button, #intro-skip')) onGesture();
 }, true);
 document.addEventListener('keydown', (e) => {
   if (ready && !e.repeat) unlockAudio();
@@ -316,6 +337,23 @@ function autosave() {
 }
 game.onProgress = autosave;
 
+function syncControls() {
+  const blocked = menuOpen() || storyOpen() || !!game.story;
+  const enabled = !blocked && game.state === 'playing' &&
+    (!game.intro || introAllowsMovement(game.intro));
+  if (input.state.enabled !== enabled) input.reset();
+  input.state.enabled = enabled;
+  canvas.inert = overEl.inert = blocked;
+  menuToggle.hidden = blocked;
+  introSkip.hidden = blocked || !game.intro;
+}
+
+introSkip.addEventListener('click', () => {
+  if (paused() || menuOpen() || !skipIntro(game)) return;
+  syncControls();
+  canvas.focus({ preventScroll: true });
+});
+
 function pauseForMenu() {
   autosave();
   input.state.enabled = false;
@@ -325,12 +363,11 @@ function pauseForMenu() {
   for (const v of bgs) v.pause?.();
   canvas.inert = overEl.inert = true;
   menuToggle.hidden = true;
+  introSkip.hidden = true;
 }
 
 function resumeFromMenu() {
-  canvas.inert = overEl.inert = false;
-  input.state.enabled = game.state === 'playing';
-  menuToggle.hidden = false;
+  syncControls();
   canvas.focus({ preventScroll: true });
   restoreMedia();
 }
@@ -342,9 +379,10 @@ function returnToMain() {
   syncBackgrounds();
 }
 
-function activateSlot(slot) {
+function activateSlot(slot, fresh = false) {
   activeId = slot.id;
   restoreProgress(game, slot.progress);
+  if (fresh) beginIntro(game);
   autosave();
   mainBackdrop = false;
   canvas.hidden = false;
@@ -355,7 +393,7 @@ function activateSlot(slot) {
 }
 
 const menu = createMenu({ saves, actions: {
-  ready: () => ready && !paused(),
+  ready: () => ready && !paused() && !storyOpen(),
   activeId: () => activeId,
   pause: pauseForMenu,
   resume: resumeFromMenu,
@@ -366,10 +404,12 @@ const menu = createMenu({ saves, actions: {
     setMuted(value);
     try { storage?.setItem('romanBot.muted', String(value)); } catch { /* applies for this session */ }
   },
-  newGame() {
-    const id = saves.create({});
+  async newGame() {
+    await loadBackground(INTRO_BACKGROUND_SCREEN);
+    if (!decoded.has(INTRO_BACKGROUND_SCREEN)) return 'Could not load the opening scene. Please try again.';
+    const id = saves.create({ introDone: false });
     if (id === null) return 'All save names are in use. Delete a save to start another.';
-    activateSlot(saves.load(id));
+    activateSlot(saves.load(id), true);
   },
   async load(id) {
     const slot = saves.load(id);
@@ -415,7 +455,7 @@ for (const ev of ['contextmenu', 'selectstart', 'dblclick', 'gesturestart']) {
   document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
 }
 document.addEventListener('touchmove', (e) => {
-  if (!e.target.closest?.('#menu-panel')) e.preventDefault();
+  if (!e.target.closest?.('.menu-panel')) e.preventDefault();
 }, { passive: false });
 
 let last = performance.now();
@@ -428,7 +468,7 @@ function pauseMedia() {
   for (const v of bgs) v.pause?.();
 }
 function restoreMedia() {
-  if (paused() || menuOpen()) return;
+  if (paused() || menuOpen() || storyOpen()) return;
   last = performance.now();
   acc = 0;
   input.reset();
@@ -461,15 +501,19 @@ function frame(now) {
   if (paused()) { acc = 0; return; }
   if (menuOpen()) acc = 0;
   else {
+    game.reducedMotion = reducedMotion.matches;
     acc += dt;
     while (acc >= STEP) {
       input.poll();
+      const introPhase = game.intro?.phase;
       update(game, STEP, input.state);
+      if (game.story && !storyOpen()) storyDialog.show(game.story, !!game.intro);
+      else if (introPhase !== game.intro?.phase) syncControls();
       acc -= STEP;
     }
   }
   if (ready && !mainBackdrop) {
-    if (backgroundsDirty || game.slide || visibleScreen !== game.screen) syncBackgrounds();
+    if (backgroundsDirty || game.slide || visibleScreen !== backgroundScreen()) syncBackgrounds();
     render(ctx, game, img, view, input.state);
   } else if (ready && backgroundsDirty) {
     syncBackgrounds();

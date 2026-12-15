@@ -1,6 +1,7 @@
 import M from './asset-manifest.js';
 import { DEFAULT_ENEMY_TIER, ENEMY_TIERS, enemyDamageState } from './enemy-tiers.js';
 import { RUN_SPEED } from './world.js';
+import { INTRO_FADE, INTRO_GEAR_X, INTRO_IMPACT_X, introAllowsMovement, introSceneVisible } from './intro.js';
 import { W, H, PLAYER_H, MAX_LIVES, floatingHeartY, ATTACK, WOUNDED_DURATION, EDGE_HOLD, FLAG_HEIGHT, nearbyDoor, nearbyHoldTarget, ringY, easeSlide, playerIsStill } from './game.js';
 
 const COIN_SIZE = 50; // world px
@@ -26,7 +27,10 @@ export function render(ctx, g, img, view, input) {
   ctx.beginPath();
   ctx.rect(0, 0, W, H);
   ctx.clip();
-  if (g.slide) {
+  const prologue = introSceneVisible(g.intro);
+  if (prologue) {
+    drawIntro(ctx, g.intro, img, g.reducedMotion, scale);
+  } else if (g.slide) {
     const { dir, progress, out } = g.slide;
     const shift = dir * W * progress;
     drawScreen(ctx, g, img, out, -shift);
@@ -35,8 +39,10 @@ export function render(ctx, g, img, view, input) {
     drawScreen(ctx, g, img, g, 0);
   }
   // updateSlide already moves the player across the viewport.
-  drawPlayer(ctx, g, img);
-  drawParticles(ctx, g);
+  if (!prologue) {
+    drawPlayer(ctx, g, img);
+    drawParticles(ctx, g);
+  }
   const target = nearbyHoldTarget(g);
   const prompt = target || nearbyDoor(g);
   if (prompt) drawHoldPrompt(ctx, prompt, !!target, g.doorProgress, input.showKeys);
@@ -54,8 +60,13 @@ export function render(ctx, g, img, view, input) {
     outlinedText(ctx, g.fade.level.name, view.vw / 2, view.vh / 2, '#ffd56a');
     ctx.restore();
   }
-  drawHud(ctx, g, img, view);
-  if (g.state === 'playing' && !g.fade) drawJoystick(ctx, input.joy);
+  if (!g.intro || g.intro.phase === 'arrival') drawHud(ctx, g, img, view);
+  if (g.state === 'playing' && !g.fade && (!g.intro || introAllowsMovement(g.intro))) drawJoystick(ctx, input.joy);
+  if (!g.reducedMotion && (g.intro?.phase === 'depart' || g.intro?.phase === 'arrival')) {
+    const q = Math.min(1, g.intro.elapsed / INTRO_FADE);
+    ctx.fillStyle = `rgba(22, 16, 11, ${g.intro.phase === 'depart' ? q : 1 - q})`;
+    ctx.fillRect(0, 0, view.vw, view.vh);
+  }
   if (g.fade?.wait > .35 || g.edgeT > EDGE_HOLD + .35) {
     ctx.save();
     ctx.font = 'bold 16px monospace';
@@ -341,6 +352,247 @@ function drawSlime(ctx, e, tier, age, grow, fill) {
   ctx.stroke();
 }
 
+const RAID_SLIME = { ...ENEMY_TIERS.slime, fill: '#9850bb', stroke: '#492653' };
+const CAPTURE_PROGRESS = .32;
+const REDUCED_CAPTURE_PROGRESS = .5;
+const FAMILY = [
+  { x: W / 2 - 68, size: 2 / 3, hair: 'blonde',
+    speech: { text: 'No, stop!', phase: 'approach', time: [.06, .98], reducedTime: [0, 1] } },
+  { x: W / 2, size: 1 / 2, hair: 'blonde',
+    speech: { text: 'Daddy!', phase: 'abduction', time: [0, CAPTURE_PROGRESS], reducedTime: [0, REDUCED_CAPTURE_PROGRESS] } },
+  { x: W / 2 + 68, size: 1 / 2, hair: 'black',
+    speech: { text: 'Help me!', phase: 'abduction', time: [.34, .65], reducedTime: [REDUCED_CAPTURE_PROGRESS, 1] } },
+];
+const mix = (a, b, q) => a + (b - a) * q;
+
+function drawIntroSpeech(ctx, speech, x, y, intro, reducedMotion, scale) {
+  if (intro.phase !== speech.phase) return;
+  const [start, end] = reducedMotion ? speech.reducedTime : speech.time;
+  if (intro.progress < start || intro.progress >= end) return;
+  const progress = (intro.progress - start) / (end - start);
+  const opacity = reducedMotion ? 1 : easeSlide(Math.min(1, progress / .12, (1 - progress) / .12));
+
+  ctx.save();
+  ctx.globalAlpha = opacity;
+  const fontSize = Math.max(38, 16 / scale);
+  ctx.font = `bold ${fontSize}px system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const width = ctx.measureText(speech.text).width + 34;
+  const height = fontSize + 20;
+  const center = Math.max(16 + width / 2, Math.min(x, W - 16 - width / 2));
+  const bottom = y - 18 + (1 - opacity) * 12;
+  const tail = Math.max(center - width / 2 + 23, Math.min(x, center + width / 2 - 23));
+
+  ctx.fillStyle = '#fff2d0';
+  ctx.strokeStyle = '#422619';
+  ctx.lineWidth = 3;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(tail - 9, bottom - 4);
+  ctx.lineTo(x, bottom + 13);
+  ctx.lineTo(tail + 9, bottom - 4);
+  ctx.stroke();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.roundRect(center - width / 2, bottom - height, width, height, 12);
+  ctx.stroke();
+  ctx.fill();
+  ctx.fillStyle = '#27160d';
+  ctx.fillText(speech.text, center, bottom - height / 2);
+  ctx.restore();
+}
+
+function drawIntro(ctx, intro, img, reducedMotion, scale) {
+  const { phase, progress, elapsed, x, y, dir } = intro;
+  const q = reducedMotion ? 1 : easeSlide(progress);
+  const moving = introAllowsMovement(intro);
+  const equipped = phase === 'exit' || phase === 'depart';
+  const bob = (intro.walking || phase === 'approach') && !reducedMotion ? Math.abs(Math.sin(x * .085)) * 3 : 0;
+  let fallen = 0;
+  let gaze = 0;
+  let fear = 0;
+  if (phase === 'approach') gaze = -q;
+  if (phase === 'fall' || phase === 'abduction' || phase === 'rise') {
+    fallen = phase === 'fall' ? q : phase === 'rise' ? 1 - q : 1;
+    gaze = phase === 'fall' ? -1 + 2 * q : 1;
+    fear = phase === 'fall' ? q : 1;
+  }
+  if (phase === 'story') { gaze = 1; fear = .55; }
+
+  if (phase === 'family' || phase === 'approach' || phase === 'fall' || phase === 'abduction') {
+    let retreat = 0;
+    let reach = 0;
+    if (phase === 'abduction') {
+      retreat = reducedMotion ? (progress < REDUCED_CAPTURE_PROGRESS ? 0 : .4) :
+        Math.max(0, (progress - CAPTURE_PROGRESS) / (1 - CAPTURE_PROGRESS));
+      reach = reducedMotion ? 1 : easeSlide(Math.min(1, progress / CAPTURE_PROGRESS));
+    }
+    FAMILY.forEach(({ x: home, size, hair, speech }, i) => {
+      const carried = retreat > 0;
+      const captiveX = home + retreat * (W + 70 - FAMILY[0].x);
+      const lifted = carried ? 4 + (reducedMotion ? 0 : Math.sin(elapsed * 17 + i) * 3) : 0;
+      drawBareBot(ctx, img.idle, captiveX, y - lifted, size, hair,
+        phase === 'family' ? 0 : -1 + 2 * reach, phase === 'abduction' ? .8 : 0, carried ? .16 : 0);
+      if (phase === 'family') return;
+      const atImpact = INTRO_IMPACT_X - 52 - i * 55;
+      const slimeX = phase === 'approach' ? mix(-42 - i * 55, atImpact, q) :
+        phase === 'fall' ? atImpact + q * 24 : mix(atImpact + 24, home + 27, reach) + captiveX - home;
+      const lunge = phase === 'fall' && i === 0 && !reducedMotion ? Math.sin(progress * Math.PI) * 16 : 0;
+      ctx.save();
+      ctx.translate(slimeX, y - lunge);
+      drawSlime(ctx, { phase: i * .4, dir: 1 }, RAID_SLIME,
+        reducedMotion ? 0 : slimeX / 27, 1, RAID_SLIME.fill);
+      ctx.restore();
+      drawIntroSpeech(ctx, speech, captiveX, y - lifted - size * 80, intro, reducedMotion, scale);
+    });
+  }
+
+  if (phase === 'gear') {
+    ctx.save();
+    ctx.translate(INTRO_GEAR_X, y);
+    ctx.fillStyle = '#2a18155c';
+    ellipse(ctx, 0, -1, 33, 5);
+    drawGroundHelmet(ctx, img.idle);
+    drawShield(ctx, 18, -14, .69);
+    ctx.restore();
+  }
+  if (phase === 'exit' && elapsed < .55 && !reducedMotion) {
+    const glow = ctx.createRadialGradient(x, y - 50, 8, x, y - 50, 72);
+    glow.addColorStop(0, `rgba(255, 222, 130, ${.55 * (1 - elapsed / .55)})`);
+    glow.addColorStop(1, '#ffde8200');
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - 72, y - 122, 144, 144);
+  }
+
+  if (equipped) {
+    const m = M.idle;
+    const k = PLAYER_H / m.bodyH;
+    ctx.save();
+    ctx.translate(x, y - bob);
+    ctx.scale(dir, 1);
+    drawShield(ctx, -47, -32);
+    ctx.drawImage(img.idle, m.pad, m.pad, m.w, m.h, -m.anchorX * k, -m.anchorY * k, m.w * k, m.h * k);
+    ctx.restore();
+  } else {
+    drawBareBot(ctx, img.idle, x + 17 * fallen, y - bob, 1, null, moving ? dir : gaze, fear, -.99 * fallen);
+  }
+
+  if (moving) {
+    ctx.save();
+    ctx.font = 'bold 23px Georgia, serif';
+    ctx.textAlign = equipped ? 'right' : 'center';
+    const labelY = y - 109;
+    if (equipped) {
+      const tipX = W - 16;
+      const tailX = tipX - 64;
+      const headX = tipX - 26;
+      const arrowY = labelY - 8;
+      outlinedText(ctx, 'Find your family', tailX - 12, labelY, '#ffe6a6');
+      ctx.beginPath();
+      ctx.moveTo(tailX, arrowY - 6);
+      ctx.lineTo(headX, arrowY - 6);
+      ctx.lineTo(headX, arrowY - 19);
+      ctx.lineTo(tipX, arrowY);
+      ctx.lineTo(headX, arrowY + 19);
+      ctx.lineTo(headX, arrowY + 6);
+      ctx.lineTo(tailX, arrowY + 6);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.fill();
+    } else {
+      outlinedText(ctx, 'Take your gear', INTRO_GEAR_X, labelY, '#ffe6a6');
+    }
+    ctx.restore();
+  }
+}
+
+function ellipse(ctx, x, y, rx, ry, rotation = 0) {
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, rotation, 0, TAU);
+  ctx.fill();
+}
+
+function drawBareBot(ctx, sheet, x, y, size, hair, gaze, fear, tilt) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(size, size);
+  ctx.fillStyle = '#27171560';
+  ellipse(ctx, 0, -1, 35, 6);
+  ctx.translate(0, -39 + Math.abs(tilt) * 5);
+  ctx.rotate(tilt);
+  // The neutral frame has a clean patch of orange below its eyes. Keep
+  // that texture inside a round outline and paint the exposed crown.
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 39, 38, 0, 0, TAU);
+  ctx.fillStyle = '#ff620e';
+  ctx.fill();
+  ctx.strokeStyle = '#793010';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  ctx.save();
+  ctx.clip();
+  ctx.drawImage(sheet, M.idle.pad + 49, M.idle.pad + 104, 43, 24, -40, -39, 80, 78);
+  const shade = ctx.createRadialGradient(-16, -21, 2, -4, -9, 48);
+  shade.addColorStop(0, '#ffd591a0');
+  shade.addColorStop(.55, '#ff8c3700');
+  shade.addColorStop(1, '#7d270973');
+  ctx.fillStyle = shade;
+  ctx.fillRect(-40, -39, 80, 78);
+  ctx.restore();
+  if (hair) {
+    const blonde = hair === 'blonde';
+    ctx.fillStyle = blonde ? '#9f5617' : '#221920';
+    if (blonde) ellipse(ctx, -31, -8, 12, 25, .17);
+    ellipse(ctx, -4, -29, 35, blonde ? 16 : 13, -.12);
+    ctx.fillStyle = blonde ? '#ffcb60' : '#463139';
+    ellipse(ctx, -13, -34, 22, 6, -.19);
+    ellipse(ctx, 10, -24, 22, 8, .28);
+    if (blonde) ellipse(ctx, -30, -14, 7, 20, .17);
+  }
+  for (const eye of [-10, 11]) {
+    ctx.fillStyle = '#251820';
+    ellipse(ctx, eye + gaze * 7, -3, 4.5 + fear * 2.3, 9 + fear * 3.4, -.28);
+    if (fear > .5) {
+      ctx.fillStyle = '#fff4cf';
+      ellipse(ctx, eye + gaze * 8 - 1, -7, 1.9, 2.8);
+    }
+  }
+  ctx.restore();
+}
+
+function drawGroundHelmet(ctx, sheet) {
+  // Clip the helmet from the first idle frame above the face and sword.
+  const { pad, w, h } = M.idle;
+  ctx.save();
+  ctx.translate(-49, -35);
+  ctx.scale(.45, .45);
+  ctx.beginPath();
+  ctx.moveTo(2, 97);
+  ctx.bezierCurveTo(0, -18, 143, -24, 143, 91);
+  ctx.bezierCurveTo(126, 60, 60, 57, 2, 97);
+  ctx.clip();
+  ctx.drawImage(sheet, pad, pad, w, h, 0, 0, w, h);
+  ctx.restore();
+}
+
+function drawShield(ctx, x, y, size = 1) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(size, size);
+  ctx.rotate(.16);
+  ctx.fillStyle = '#8b3e32';
+  ellipse(ctx, 0, 0, 15, 24);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#e9af5b';
+  ctx.stroke();
+  ctx.fillStyle = '#bc7845';
+  ellipse(ctx, 0, 0, 6, 7);
+  ctx.fillStyle = '#f8ce85';
+  ellipse(ctx, -1, -1, 3, 4);
+  ctx.restore();
+}
+
 function drawCoins(ctx, g, sheet, coins) {
   const m = M.coin;
   const dw = COIN_SIZE, dh = COIN_SIZE * m.h / m.w;
@@ -384,7 +636,7 @@ function drawHearts(ctx, g, sheet, hearts) {
 function drawPlayer(ctx, g, img) {
   const p = g.player;
   if (p.dead) return;
-  if (!g.slide && !g.fade && p.invuln > 0 && Math.floor(p.invuln * 12) % 2 === 1) return;
+  if (!g.intro && !g.slide && !g.fade && p.invuln > 0 && Math.floor(p.invuln * 12) % 2 === 1) return;
   const attacking = p.attackT < ATTACK.dur;
   const { last, frame } = g.playerIdle;
   const clip = M.idleAnimations[last];
@@ -409,6 +661,7 @@ function drawPlayer(ctx, g, img) {
   ctx.translate(entering ? p.x + (g.fade.door.x - p.x) * q : p.x, p.y - 12 * q);
   ctx.scale(p.dir * size, size);
   ctx.rotate(Math.min(1, Math.abs(p.vx) / RUN_SPEED) * 0.07);
+  if (g.introDone || g.intro?.phase === 'arrival') drawShield(ctx, -47, -32);
   ctx.drawImage(sheet, fr.x, fr.y, m.w, m.h, -m.anchorX * k, -m.anchorY * k, m.w * k, m.h * k);
   ctx.restore();
   if (attacking) drawSlash(ctx, p);

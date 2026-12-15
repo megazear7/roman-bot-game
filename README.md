@@ -84,6 +84,40 @@ The first launch imports the old checkpoint and collected-heart keys into a
 named slot if either contains progress. The old global best score still applies
 across slots.
 
+### The Sack of Rome
+
+**New Game** opens on a flat street with the backdrop from Rome's third screen.
+The bot's wife and two kids stand in the middle of the street. Purple slimes
+enter from the left, and his wife calls “No, stop!” as he moves to intercept them.
+His daughter cries “Daddy!” when he's knocked down, and his son yells “Help me!”
+as the slimes drag the family away to the right. When the bot stands, a parchment
+explains what happened. Tap **Continue** or press `Enter` or `Space`, then walk
+right to collect the helmet and shield. Follow **Find your family →** and walk off the right edge to begin
+normal play at the usual Rome starting point. The prologue has no active
+enemies or pits. The shield is cosmetic. **Skip Intro** starts normal play
+with the same equipment.
+
+The slot stores `introDone: false` during the prologue and switches it to
+`true` once you finish or skip. **Continue** and **Load Game** resume an
+unfinished prologue at the normal start with equipment and mark it complete.
+Saves from before the prologue keep their saved location and appearance.
+Reduce Motion shortens the scripted beats, shows the family dialogue in still
+poses, and removes the parchment and exit animations.
+
+### Adding story pop-ups
+
+Add a `stories` array to a screen in [docs/js/screens.js](docs/js/screens.js).
+Each record needs a globally unique `id`, a `title`, and `text`. A story
+with no `at` opens on entry after the screen transition. Use
+`at: { x: 190, y: 420, radius: 26 }` to open it when the player's feet
+enter a circle in world coordinates. The prologue uses the starting screen's
+`introStory` record at the end of its scripted sequence.
+
+The parchment pauses the game, clears held controls, and keeps input locked
+through dismissal. The game autosaves its ID in that slot's `storiesSeen`
+array when the parchment opens, so revisits, reloads and restarts after game
+over preserve the record.
+
 ## Run locally
 
 ```sh
@@ -617,6 +651,8 @@ The sword sound tests cover random selection without repeats and playback after 
 The wall jump tests cover keyboard and joystick controls, solid faces, and the landing reset.
 The save tests cover unique names, slot isolation, deletion, legacy migration,
 fresh starts, enemy snapshots, autosaving at transitions, and input reset.
+The story tests cover entry and proximity triggers, modal pause, once-per-slot
+persistence, the prologue phases, skip, reduced motion and mid-prologue reload.
 
 ```sh
 npm run test:node

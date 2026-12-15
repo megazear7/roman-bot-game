@@ -4,6 +4,7 @@ import { accessSync } from 'node:fs';
 import M from '../docs/js/asset-manifest.js';
 import { ENEMY_TIERS, enemySpawn } from '../docs/js/enemy-tiers.js';
 import { HEART_BOB, touchesHeart } from '../docs/js/game.js';
+import { INTRO_BACKGROUND_SCREEN, INTRO_GEAR_X, INTRO_IMPACT_X, createIntro } from '../docs/js/intro.js';
 import { LEVELS, SCREENS, START, W, H, screenAt } from '../docs/js/screens.js';
 import {
   STEP, GRAVITY, JUMP_V, RUN_SPEED, PLAYER_W, steer, moveBody, canStand, edgePoint, besideDoor,
@@ -49,6 +50,34 @@ assert.equal(new Set(SCREENS.map(sc => sc.id)).size, SCREENS.length, 'duplicate 
 const assigned = Object.values(LEVELS).flatMap(level => level.screens);
 assert.deepEqual(assigned.sort(), SCREENS.map(sc => sc.id).sort(), 'every screen must belong to exactly one level');
 checkLink(START, 'start');
+const start = LEVELS[START.level].entries[START.entry];
+const firstScreen = screenAt(LEVELS[START.level], start.screen);
+assert(firstScreen.introStory, 'the start screen needs an intro story');
+assert.equal(INTRO_BACKGROUND_SCREEN, screenAt(LEVELS.rome, 2), 'prologue backdrop must use the third Rome screen');
+const intro = createIntro(firstScreen.introStory);
+assert(intro.x >= PLAYER_W / 2 && intro.x <= W - PLAYER_W / 2,
+  'prologue spawn must fit on the street');
+assert(INTRO_IMPACT_X >= PLAYER_W / 2 && INTRO_IMPACT_X < INTRO_GEAR_X && INTRO_GEAR_X < W - PLAYER_W / 2,
+  'prologue knockdown and gear must fit on the street in walking order');
+assert.equal(intro.y, INTRO_BACKGROUND_SCREEN.respawn.right.y, 'intro feet must align with the painted street');
+const storyIds = new Set();
+for (const sc of SCREENS) {
+  if (sc.introStory) assert.equal(sc, firstScreen, 'intro story belongs on the start screen');
+  const stories = [...(sc.stories ?? [])];
+  if (sc.introStory) stories.push(sc.introStory);
+  for (const { id, title, text, at } of stories) {
+    assert([id, title, text].every(value => typeof value === 'string' && value.trim()),
+      `${sc.id}: story needs an id, title and text`);
+    assert(!storyIds.has(id), `${sc.id}: duplicate story id ${id}`);
+    storyIds.add(id);
+    if (at) {
+      const { x, y, radius } = at;
+      assert([x, y, radius].every(Number.isFinite) && x >= sc.bounds.left && x <= sc.bounds.right &&
+        y >= 0 && y <= H && radius > 0, `${sc.id}: invalid story trigger ${id}`);
+    }
+  }
+}
+console.log('PASS story data, prologue backdrop and street footing');
 const levelsWithoutHearts = new Set(['alexandria', 'pyramids', 'pyramid-d1', 'pyramid-d3']);
 for (const [id, level] of Object.entries(LEVELS)) {
   assert.equal(level.id, id);

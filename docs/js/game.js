@@ -3,6 +3,7 @@ import { DEFAULT_ENEMY_TIER, ENEMY_TIERS, enemySpawn } from './enemy-tiers.js';
 import { W, H, LEVELS, START, screenAt } from './screens.js';
 import { PLAYER_W, moveBody, steer, tryJump, edgePoint, besideDoor, canStand } from './world.js';
 import { sfx } from './audio.js';
+import { createIntro, updateIntro } from './intro.js';
 
 export const PLAYER_H = 105; // on-screen body height (helmet top to bottom) in world px
 export const MAX_LIVES = 3;
@@ -149,6 +150,10 @@ export function createGame({ legacy = true } = {}) {
     travelStack: [],
     fade: null,
     slide: null,
+    story: null,
+    storiesSeen: new Set(),
+    intro: null,
+    introDone: undefined, // older slots have no intro or cosmetic shield
     edgeT: 0,
     edgeArmed: false,
     doorHold: null, // shared by door and checkpoint holds
@@ -219,6 +224,8 @@ export function captureProgress(g) {
     collectedCoins: [...g.collectedCoins],
     collectedHearts: [...g.collectedHearts],
     checkpoint: g.checkpoint,
+    storiesSeen: [...g.storiesSeen],
+    introDone: g.introDone,
     travelStack: !g.fade?.entered && g.fade?.originStack ? g.fade.originStack : g.travelStack.slice(),
     enemies: g.enemies.map(e => {
       if (!e.alive) return null;
@@ -244,6 +251,10 @@ export function progressScreen(progress) {
 
 export function restoreProgress(g, progress) {
   resetRun(g, progress);
+  g.story = g.intro = null;
+  g.storiesSeen = pickupKeys(progress?.storiesSeen);
+  // Loading an unfinished prologue resumes at the normal, equipped start.
+  g.introDone = typeof progress?.introDone === 'boolean' ? true : undefined;
   g.checkpoint = validCheckpoint(progress?.checkpoint);
   g.collectedHearts = pickupKeys(progress?.collectedHearts);
   const { level, entry } = progressEntry(progress, g.checkpoint);
@@ -281,10 +292,52 @@ export function cancelGameplayInput(g) {
   g.doorBlocked = false;
 }
 
+export function beginIntro(g) {
+  const { level, entry } = startingPoint(null);
+  const story = screenAt(level, entry.screen).introStory;
+  if (!story || g.state !== 'playing' || g.story || g.intro ||
+      g.level !== level || g.screenIndex !== entry.screen || g.slide || g.fade) return false;
+  g.intro = createIntro(story);
+  g.introDone = false;
+  cancelGameplayInput(g);
+  cancelPlayerIdle(g);
+  return true;
+}
+
+function finishIntro(g) {
+  g.intro = g.story = null;
+  g.introDone = true;
+  cancelGameplayInput(g);
+  g.onProgress?.(g);
+}
+
+export function skipIntro(g) {
+  if (!g.intro) return false;
+  finishIntro(g);
+  return true;
+}
+
+function openStory(g, story) {
+  g.story = story;
+  // Record at opening so reloading an open parchment does not repeat it.
+  g.storiesSeen.add(story.id);
+  cancelGameplayInput(g);
+  cancelPlayerIdle(g);
+  g.onProgress?.(g);
+}
+
+export function dismissStory(g) {
+  if (!g.story) return false;
+  g.story = null;
+  if (g.intro?.phase === 'story') g.intro.phase = 'gear';
+  return true;
+}
+
 // Named entries and recorded return positions use the same placement path.
 // No via means a fresh start or debug teleport. A real crossing switches
 // screens under black, and records exactly one origin (or consumes one).
 export function goToLevel(g, levelId, entryId, { via, door } = {}) {
+  if (g.story || g.intro) return false;
   const level = LEVELS[levelId];
   const entry = typeof entryId === 'string' ? level?.entries?.[entryId] : entryId;
   const screen = entry && level && screenAt(level, entry.screen);
@@ -544,7 +597,7 @@ function gameOver(g) {
 }
 
 function canTravel(g) {
-  return g.state === 'playing' && !g.player.dead && !g.slide && !g.fade;
+  return g.state === 'playing' && !g.player.dead && !g.slide && !g.fade && !g.story && !g.intro;
 }
 
 export function nearbyDoor(g) {
@@ -685,6 +738,16 @@ function updateFade(g, dt) {
 }
 
 export function update(g, dt, input) {
+  if (g.story) { input.attack = false; return; }
+  if (g.intro) {
+    const event = updateIntro(g.intro, dt, input.moveX, g.reducedMotion);
+    input.attack = false;
+    if (event === 'story') {
+      if (g.storiesSeen.has(g.intro.story.id)) g.intro.phase = 'gear';
+      else openStory(g, g.intro.story);
+    } else if (event === 'done') finishIntro(g);
+    return;
+  }
   g.time += dt;
   updateEffects(g, dt);
   if (g.state !== 'playing') { input.attack = false; return; }
@@ -701,6 +764,15 @@ export function update(g, dt, input) {
   if (p.dead) {
     p.deadT += dt;
     if (p.deadT > 0.9) gameOver(g);
+    return;
+  }
+
+  // Screen entries trigger anywhere. A spot measures distance from the feet.
+  const story = g.screen.stories?.find(({ id, at }) => !g.storiesSeen.has(id) &&
+    (!at || Math.hypot(p.x - at.x, p.y - at.y) <= at.radius));
+  if (story) {
+    input.attack = false;
+    openStory(g, story);
     return;
   }
 
