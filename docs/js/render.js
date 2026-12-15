@@ -1,7 +1,7 @@
 import M from './asset-manifest.js';
 import { DEFAULT_ENEMY_TIER, ENEMY_TIERS, enemyDamageState } from './enemy-tiers.js';
 import { RUN_SPEED } from './world.js';
-import { INTRO_FADE, INTRO_GEAR_X, introAllowsMovement, introSceneVisible } from './intro.js';
+import { INTRO_FADE, INTRO_GEAR_X, INTRO_IMPACT_X, introAllowsMovement, introSceneVisible } from './intro.js';
 import { W, H, PLAYER_H, MAX_LIVES, floatingHeartY, ATTACK, WOUNDED_DURATION, EDGE_HOLD, FLAG_HEIGHT, nearbyDoor, nearbyHoldTarget, ringY, easeSlide, playerIsStill } from './game.js';
 
 const COIN_SIZE = 50; // world px
@@ -29,7 +29,7 @@ export function render(ctx, g, img, view, input) {
   ctx.clip();
   const prologue = introSceneVisible(g.intro);
   if (prologue) {
-    drawIntro(ctx, g.intro, img, g.reducedMotion);
+    drawIntro(ctx, g.intro, img, g.reducedMotion, scale);
   } else if (g.slide) {
     const { dir, progress, out } = g.slide;
     const shift = dir * W * progress;
@@ -353,19 +353,62 @@ function drawSlime(ctx, e, tier, age, grow, fill) {
 }
 
 const RAID_SLIME = { ...ENEMY_TIERS.slime, fill: '#9850bb', stroke: '#492653' };
+const CAPTURE_PROGRESS = .32;
+const REDUCED_CAPTURE_PROGRESS = .5;
 const FAMILY = [
-  { x: 175, size: 2 / 3, hair: 'blonde' },
-  { x: 232, size: 1 / 2, hair: 'blonde' },
-  { x: 283, size: 1 / 2, hair: 'black' },
+  { x: W / 2 - 68, size: 2 / 3, hair: 'blonde',
+    speech: { text: 'No, stop!', phase: 'approach', time: [.06, .98], reducedTime: [0, 1] } },
+  { x: W / 2, size: 1 / 2, hair: 'blonde',
+    speech: { text: 'Daddy!', phase: 'abduction', time: [0, CAPTURE_PROGRESS], reducedTime: [0, REDUCED_CAPTURE_PROGRESS] } },
+  { x: W / 2 + 68, size: 1 / 2, hair: 'black',
+    speech: { text: 'Help me!', phase: 'abduction', time: [.34, .65], reducedTime: [REDUCED_CAPTURE_PROGRESS, 1] } },
 ];
 const mix = (a, b, q) => a + (b - a) * q;
 
-function drawIntro(ctx, intro, img, reducedMotion) {
+function drawIntroSpeech(ctx, speech, x, y, intro, reducedMotion, scale) {
+  if (intro.phase !== speech.phase) return;
+  const [start, end] = reducedMotion ? speech.reducedTime : speech.time;
+  if (intro.progress < start || intro.progress >= end) return;
+  const progress = (intro.progress - start) / (end - start);
+  const opacity = reducedMotion ? 1 : easeSlide(Math.min(1, progress / .12, (1 - progress) / .12));
+
+  ctx.save();
+  ctx.globalAlpha = opacity;
+  const fontSize = Math.max(38, 16 / scale);
+  ctx.font = `bold ${fontSize}px system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const width = ctx.measureText(speech.text).width + 34;
+  const height = fontSize + 20;
+  const center = Math.max(16 + width / 2, Math.min(x, W - 16 - width / 2));
+  const bottom = y - 18 + (1 - opacity) * 12;
+  const tail = Math.max(center - width / 2 + 23, Math.min(x, center + width / 2 - 23));
+
+  ctx.fillStyle = '#fff2d0';
+  ctx.strokeStyle = '#422619';
+  ctx.lineWidth = 3;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(tail - 9, bottom - 4);
+  ctx.lineTo(x, bottom + 13);
+  ctx.lineTo(tail + 9, bottom - 4);
+  ctx.stroke();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.roundRect(center - width / 2, bottom - height, width, height, 12);
+  ctx.stroke();
+  ctx.fill();
+  ctx.fillStyle = '#27160d';
+  ctx.fillText(speech.text, center, bottom - height / 2);
+  ctx.restore();
+}
+
+function drawIntro(ctx, intro, img, reducedMotion, scale) {
   const { phase, progress, elapsed, x, y, dir } = intro;
   const q = reducedMotion ? 1 : easeSlide(progress);
   const moving = introAllowsMovement(intro);
   const equipped = phase === 'exit' || phase === 'depart';
-  const bob = intro.walking && !reducedMotion ? Math.abs(Math.sin(x * .085)) * 3 : 0;
+  const bob = (intro.walking || phase === 'approach') && !reducedMotion ? Math.abs(Math.sin(x * .085)) * 3 : 0;
   let fallen = 0;
   let gaze = 0;
   let fear = 0;
@@ -378,24 +421,30 @@ function drawIntro(ctx, intro, img, reducedMotion) {
   if (phase === 'story') { gaze = 1; fear = .55; }
 
   if (phase === 'family' || phase === 'approach' || phase === 'fall' || phase === 'abduction') {
-    const retreat = phase === 'abduction' ? (reducedMotion ? .55 : Math.max(0, (progress - .36) / .64)) : 0;
-    const reach = phase === 'abduction' ? (reducedMotion ? 1 : easeSlide(Math.min(1, progress / .36))) : 0;
-    FAMILY.forEach(({ x: home, size, hair }, i) => {
+    let retreat = 0;
+    let reach = 0;
+    if (phase === 'abduction') {
+      retreat = reducedMotion ? (progress < REDUCED_CAPTURE_PROGRESS ? 0 : .4) :
+        Math.max(0, (progress - CAPTURE_PROGRESS) / (1 - CAPTURE_PROGRESS));
+      reach = reducedMotion ? 1 : easeSlide(Math.min(1, progress / CAPTURE_PROGRESS));
+    }
+    FAMILY.forEach(({ x: home, size, hair, speech }, i) => {
       const carried = retreat > 0;
       const captiveX = home + retreat * (W + 70 - FAMILY[0].x);
       const lifted = carried ? 4 + (reducedMotion ? 0 : Math.sin(elapsed * 17 + i) * 3) : 0;
       drawBareBot(ctx, img.idle, captiveX, y - lifted, size, hair,
         phase === 'family' ? 0 : -1 + 2 * reach, phase === 'abduction' ? .8 : 0, carried ? .16 : 0);
       if (phase === 'family') return;
-      const atImpact = 49 - i * 55;
+      const atImpact = INTRO_IMPACT_X - 52 - i * 55;
       const slimeX = phase === 'approach' ? mix(-42 - i * 55, atImpact, q) :
-        phase === 'fall' ? atImpact + q * 14 : mix(atImpact + 14, home + 27, reach) + captiveX - home;
+        phase === 'fall' ? atImpact + q * 24 : mix(atImpact + 24, home + 27, reach) + captiveX - home;
       const lunge = phase === 'fall' && i === 0 && !reducedMotion ? Math.sin(progress * Math.PI) * 16 : 0;
       ctx.save();
       ctx.translate(slimeX, y - lunge);
       drawSlime(ctx, { phase: i * .4, dir: 1 }, RAID_SLIME,
-        reducedMotion ? 0 : elapsed, 1, RAID_SLIME.fill);
+        reducedMotion ? 0 : slimeX / 27, 1, RAID_SLIME.fill);
       ctx.restore();
+      drawIntroSpeech(ctx, speech, captiveX, y - lifted - size * 80, intro, reducedMotion, scale);
     });
   }
 
@@ -431,7 +480,8 @@ function drawIntro(ctx, intro, img, reducedMotion) {
 
   if (moving) {
     ctx.save();
-    ctx.font = 'bold 23px Georgia, serif';
+    const fontSize = equipped ? Math.max(44, 18 / scale) : 23;
+    ctx.font = `bold ${fontSize}px Georgia, serif`;
     ctx.textAlign = equipped ? 'right' : 'center';
     outlinedText(ctx, equipped ? 'Find your family →' : 'Take your gear', equipped ? W - 32 : INTRO_GEAR_X, y - 109, '#ffe6a6');
     ctx.restore();

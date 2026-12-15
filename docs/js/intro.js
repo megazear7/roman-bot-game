@@ -2,22 +2,24 @@ import { LEVELS, W, screenAt } from './screens.js';
 
 export const INTRO_GEAR_X = 279;
 export const INTRO_BACKGROUND_SCREEN = screenAt(LEVELS.rome, 2);
+export const INTRO_IMPACT_X = 190;
 
 // The street at the foot of the painted steps runs across the whole scene.
 const GROUND_Y = INTRO_BACKGROUND_SCREEN.solids.at(-1).top;
 const WALK_SPEED = 185;
+const HERO_START_X = W / 2 - 136;
 
 const SCENE = [
   { phase: 'family', seconds: 1.15, reduced: 0.9 },
-  { phase: 'approach', seconds: 1.05, reduced: 0.65 },
+  { phase: 'approach', seconds: 1.55, reduced: 1.2 },
   { phase: 'fall', seconds: 0.48, reduced: 0.45 },
-  { phase: 'abduction', seconds: 2.5, reduced: 1 },
+  { phase: 'abduction', seconds: 4.75, reduced: 2.4 },
   { phase: 'rise', seconds: 0.72, reduced: 0.55 },
 ];
 export const INTRO_FADE = 0.45;
 
-export function createIntro({ x }, story) {
-  return { x, y: GROUND_Y, dir: 1, phase: SCENE[0].phase, elapsed: 0, progress: 0, story };
+export function createIntro(story) {
+  return { x: HERO_START_X, y: GROUND_Y, dir: 1, phase: SCENE[0].phase, elapsed: 0, progress: 0, story };
 }
 
 export function introSceneVisible(intro) {
@@ -34,6 +36,10 @@ export function updateIntro(intro, dt, moveX, reducedMotion) {
   if (scene >= 0) {
     const duration = reducedMotion ? SCENE[scene].reduced : SCENE[scene].seconds;
     intro.progress = Math.min(1, intro.progress + dt / duration);
+    if (intro.phase === 'approach') {
+      const travel = reducedMotion ? 1 : intro.progress;
+      intro.x = HERO_START_X + (INTRO_IMPACT_X - HERO_START_X) * travel;
+    }
     if (intro.progress === 1) {
       intro.phase = SCENE[scene + 1]?.phase ?? 'story';
       intro.elapsed = intro.progress = 0;

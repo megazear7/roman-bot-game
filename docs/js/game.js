@@ -297,7 +297,7 @@ export function beginIntro(g) {
   const story = screenAt(level, entry.screen).introStory;
   if (!story || g.state !== 'playing' || g.story || g.intro ||
       g.level !== level || g.screenIndex !== entry.screen || g.slide || g.fade) return false;
-  g.intro = createIntro(entry, story);
+  g.intro = createIntro(story);
   g.introDone = false;
   cancelGameplayInput(g);
   cancelPlayerIdle(g);

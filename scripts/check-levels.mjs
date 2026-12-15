@@ -4,7 +4,7 @@ import { accessSync } from 'node:fs';
 import M from '../docs/js/asset-manifest.js';
 import { ENEMY_TIERS, enemySpawn } from '../docs/js/enemy-tiers.js';
 import { HEART_BOB, touchesHeart } from '../docs/js/game.js';
-import { INTRO_BACKGROUND_SCREEN, INTRO_GEAR_X, createIntro } from '../docs/js/intro.js';
+import { INTRO_BACKGROUND_SCREEN, INTRO_GEAR_X, INTRO_IMPACT_X, createIntro } from '../docs/js/intro.js';
 import { LEVELS, SCREENS, START, W, H, screenAt } from '../docs/js/screens.js';
 import {
   STEP, GRAVITY, JUMP_V, RUN_SPEED, PLAYER_W, steer, moveBody, canStand, edgePoint, besideDoor,
@@ -54,9 +54,11 @@ const start = LEVELS[START.level].entries[START.entry];
 const firstScreen = screenAt(LEVELS[START.level], start.screen);
 assert(firstScreen.introStory, 'the start screen needs an intro story');
 assert.equal(INTRO_BACKGROUND_SCREEN, screenAt(LEVELS.rome, 2), 'prologue backdrop must use the third Rome screen');
-const intro = createIntro(start, firstScreen.introStory);
-assert(intro.x >= PLAYER_W / 2 && intro.x < INTRO_GEAR_X && INTRO_GEAR_X < W - PLAYER_W / 2,
-  'prologue spawn and gear must fit on the street before the right edge');
+const intro = createIntro(firstScreen.introStory);
+assert(intro.x >= PLAYER_W / 2 && intro.x <= W - PLAYER_W / 2,
+  'prologue spawn must fit on the street');
+assert(INTRO_IMPACT_X >= PLAYER_W / 2 && INTRO_IMPACT_X < INTRO_GEAR_X && INTRO_GEAR_X < W - PLAYER_W / 2,
+  'prologue knockdown and gear must fit on the street in walking order');
 assert.equal(intro.y, INTRO_BACKGROUND_SCREEN.respawn.right.y, 'intro feet must align with the painted street');
 const storyIds = new Set();
 for (const sc of SCREENS) {

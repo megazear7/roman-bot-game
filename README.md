@@ -87,10 +87,12 @@ across slots.
 ### The Sack of Rome
 
 **New Game** opens on a flat street with the backdrop from Rome's third screen.
-Purple slimes knock down the unhelmeted bot and drag his wife and two kids off
-to the right. When the bot stands, a parchment explains what happened. Tap
-**Continue** or press `Enter` or `Space`, then walk right to collect the helmet
-and shield. Follow **Find your family →** and walk off the right edge to begin
+The bot's wife and two kids stand in the middle of the street. Purple slimes
+enter from the left, and his wife calls “No, stop!” as he moves to intercept them.
+His daughter cries “Daddy!” when he's knocked down, and his son yells “Help me!”
+as the slimes drag the family away to the right. When the bot stands, a parchment
+explains what happened. Tap **Continue** or press `Enter` or `Space`, then walk
+right to collect the helmet and shield. Follow **Find your family →** and walk off the right edge to begin
 normal play at the usual Rome starting point. The prologue has no active
 enemies or pits. The shield is cosmetic. **Skip Intro** starts normal play
 with the same equipment.
@@ -99,8 +101,8 @@ The slot stores `introDone: false` during the prologue and switches it to
 `true` once you finish or skip. **Continue** and **Load Game** resume an
 unfinished prologue at the normal start with equipment and mark it complete.
 Saves from before the prologue keep their saved location and appearance.
-Reduce Motion shortens the scripted beats and removes the parchment and
-exit animations.
+Reduce Motion shortens the scripted beats, shows the family dialogue in still
+poses, and removes the parchment and exit animations.
 
 ### Adding story pop-ups
 

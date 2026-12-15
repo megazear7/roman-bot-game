@@ -22,8 +22,10 @@ function gameWithProgress(progress) {
 }
 
 function tickUntil(game, reached, input = idle()) {
-  for (let i = 0; i < 15 / STEP && !reached(); i++) update(game, STEP, input);
+  let steps = 0;
+  for (; steps < 15 / STEP && !reached(); steps++) update(game, STEP, input);
   assert(reached(), 'did not reach the expected phase within 15 seconds');
+  return steps * STEP;
 }
 
 function store() {
@@ -34,15 +36,17 @@ function store() {
   });
 }
 
-function drawIntroFrame(game) {
-  const frame = { bots: [], slimes: [], eyes: [], labels: [] };
+function drawIntroFrame(game, scale = 1) {
+  const frame = { bots: [], slimes: [], eyes: [], labels: [], rotations: [] };
   const origins = [];
   let x = 0;
   const ctx = new Proxy({
     canvas: { width: W, height: H },
-    save() { origins.push(x); },
-    restore() { x = origins.pop(); },
+    globalAlpha: 1,
+    save() { origins.push({ x, alpha: this.globalAlpha }); },
+    restore() { ({ x, alpha: this.globalAlpha } = origins.pop()); },
     translate(dx) { x += dx; },
+    rotate(angle) { frame.rotations.push(angle); },
     fill() {
       if (this.fillStyle === '#ff620e') frame.bots.push(x);
       if (this.fillStyle === '#9850bb') frame.slimes.push(x);
@@ -50,10 +54,13 @@ function drawIntroFrame(game) {
     ellipse(eyeX, _y, radiusX, radiusY) {
       if (this.fillStyle === '#251820') frame.eyes.push({ x: eyeX, radiusX, radiusY });
     },
-    fillText(label, x) { frame.labels.push({ label, x }); },
+    measureText(label) { return { width: label.length * Number.parseFloat(this.font.slice(5)) * .55 }; },
+    fillText(label, x, y) {
+      frame.labels.push({ label, x, y, alpha: this.globalAlpha, fontSize: Number.parseFloat(this.font.slice(5)) });
+    },
     createRadialGradient() { return { addColorStop() {} }; },
   }, { get: (target, name) => target[name] ?? (() => {}) });
-  const view = { scale: 1, dpr: 1, ox: 0, oy: 0, vw: W, vh: H };
+  const view = { scale, dpr: 1, ox: 0, oy: 0, vw: W * scale, vh: H * scale };
   render(ctx, game, { idle: {} }, view, { joy: { cx: 0, cy: 0, r: 1, dx: 0, dy: 0, knobR: 1 } });
   return frame;
 }
@@ -173,7 +180,6 @@ test('the prologue uses Rome’s third background and walking across the flat st
   const input = { moveX: 1, jumpHeld: true, attack: true, doorHeld: true };
   for (const phase of ['family', 'approach', 'fall', 'abduction', 'rise', 'story']) {
     tickUntil(game, () => game.intro.phase === phase, input);
-    assert.equal(game.intro.x, start.x);
     assert.equal(game.intro.y, streetY);
     assert.equal(game.lives, 3);
     assert.equal(game.time, 0);
@@ -187,6 +193,7 @@ test('the prologue uses Rome’s third background and walking across the flat st
   assert.equal(game.intro.phase, 'story');
   assert(dismissStory(game));
   assert.equal(game.intro.phase, 'gear');
+  const [gear] = drawIntroFrame(game).labels;
   const walkUntil = (reached, input) => tickUntil(game, () => {
     assert.equal(game.intro.y, streetY);
     return reached();
@@ -199,6 +206,9 @@ test('the prologue uses Rome’s third background and walking across the flat st
   const [exit] = drawIntroFrame(game).labels;
   assert.equal(exit.label, 'Find your family →');
   assert(exit.x > W - 100 && exit.x < W);
+  assert(exit.fontSize >= 1.8 * gear.fontSize);
+  const [phoneExit] = drawIntroFrame(game, .32).labels;
+  assert(phoneExit.fontSize * .32 >= 18);
   assert.equal(nearbyHoldTarget(game), undefined);
   walkUntil(() => game.intro.x >= W - 4, { moveX: 1 });
   assert(game.intro.x < W);
@@ -217,18 +227,47 @@ test('the prologue uses Rome’s third background and walking across the flat st
   assert(game.player.x > start.x);
 });
 
-test('the slimes pull the whole family past the right edge while the hero looks right with widened eyes', () => {
+test('the hero moves left from his centered family to meet the approaching slimes and gets knocked down', () => {
+  const game = gameWithProgress({ introDone: false });
+  assert(beginIntro(game));
+  const opening = drawIntroFrame(game);
+  const [wife, daughter, son, hero] = opening.bots;
+  assert(wife < daughter && daughter < son);
+  assert.equal((wife + son) / 2, W / 2);
+  assert(hero < wife);
+  assert.deepEqual(opening.slimes, []);
+
+  const input = { moveX: 1 };
+  tickUntil(game, () => game.intro.phase === 'approach', input);
+  const entry = drawIntroFrame(game);
+  assert.equal(entry.slimes.length, 3);
+  assert(entry.slimes.every(x => x < 0));
+  tickUntil(game, () => game.intro.progress >= .5, input);
+  const approaching = drawIntroFrame(game);
+  assert(approaching.bots[3] < hero);
+  assert(approaching.slimes[0] > 0 && approaching.slimes[0] < approaching.bots[3]);
+  assert(approaching.eyes.at(-1).x < opening.eyes.at(-1).x);
+  assert(Math.abs(approaching.rotations.at(-1)) < .01);
+
+  tickUntil(game, () => game.intro.phase === 'fall', input);
+  assert(game.intro.x < approaching.bots[3]);
+  tickUntil(game, () => game.intro.phase === 'abduction', input);
+  assert(drawIntroFrame(game).rotations.at(-1) < -.9);
+});
+
+test('the slimes take over three seconds to pull the whole family offscreen while the hero watches with widened eyes', () => {
   const game = gameWithProgress({ introDone: false });
   assert(beginIntro(game));
   const family = drawIntroFrame(game);
-  tickUntil(game, () => game.intro.phase === 'abduction' && game.intro.progress >= .36);
+  tickUntil(game, () => game.intro.phase === 'abduction' && game.intro.progress >= .33);
   const caught = drawIntroFrame(game);
-  tickUntil(game, () => game.intro.progress >= .99);
+  const exitTime = tickUntil(game, () => game.intro.progress >= .99);
+  assert(exitTime > 3);
   const fleeing = drawIntroFrame(game);
   assert.equal(fleeing.bots.length, 4);
   assert.equal(fleeing.slimes.length, 3);
   for (let i = 0; i < 3; i++) {
-    assert(fleeing.bots[i] > W && fleeing.bots[i] > caught.bots[i]);
+    assert(fleeing.bots[i] > W + 40 && fleeing.bots[i] > caught.bots[i]);
     assert(fleeing.slimes[i] > fleeing.bots[i] && fleeing.slimes[i] > caught.slimes[i]);
   }
   const calmEyes = family.eyes.slice(-2);
@@ -239,6 +278,35 @@ test('the slimes pull the whole family past the right edge while the hero looks 
     assert(eye.radiusX > calmEyes[i].radiusX);
     assert(eye.radiusY > calmEyes[i].radiusY);
   }
+});
+
+test('the wife, daughter, and son speak in turn in animated bubbles large enough for a phone', () => {
+  const game = gameWithProgress({ introDone: false });
+  assert(beginIntro(game));
+  assert.deepEqual(drawIntroFrame(game).labels, []);
+  const scale = .32;
+  const lineAt = (phase, progress, speaker, text) => {
+    tickUntil(game, () => game.intro.phase === phase && game.intro.progress >= progress);
+    const frame = drawIntroFrame(game, scale);
+    const [line] = frame.labels;
+    assert.equal(frame.labels.length, 1);
+    assert.equal(line.label, text);
+    assert.equal(line.x, frame.bots[speaker]);
+    assert(line.y < game.intro.y - 50);
+    assert(line.fontSize * scale >= 16);
+    return line;
+  };
+  const appearing = lineAt('approach', .1, 0, 'No, stop!');
+  assert(appearing.alpha > 0 && appearing.alpha < 1);
+  assert.equal(lineAt('approach', .45, 0, 'No, stop!').alpha, 1);
+  const disappearing = lineAt('approach', .93, 0, 'No, stop!');
+  assert(disappearing.alpha > 0 && disappearing.alpha < 1);
+  assert.equal(lineAt('abduction', .18, 1, 'Daddy!').alpha, 1);
+  const son = lineAt('abduction', .5, 2, 'Help me!');
+  assert.equal(son.alpha, 1);
+  assert(son.x > W / 2 + 68);
+  tickUntil(game, () => game.intro.phase === 'rise');
+  assert.deepEqual(drawIntroFrame(game).labels, []);
 });
 
 test('loading an unfinished prologue resumes equipped at the original start without showing the pop-up', () => {
@@ -296,7 +364,20 @@ test('reduced motion keeps the same story and gear steps and bypasses the exit f
   const game = gameWithProgress({ introDone: false });
   game.reducedMotion = true;
   assert(beginIntro(game));
-  for (let i = 0; i < 4 / STEP; i++) update(game, STEP, idle());
+  const stillScene = (phase, from, to, label) => {
+    tickUntil(game, () => game.intro.phase === phase && game.intro.progress >= from);
+    const first = drawIntroFrame(game);
+    tickUntil(game, () => game.intro.phase === phase && game.intro.progress >= to);
+    const last = drawIntroFrame(game);
+    assert.equal(first.labels.length, 1);
+    assert.equal(first.labels[0].label, label);
+    assert.equal(first.labels[0].alpha, 1);
+    assert.deepEqual(last, first);
+  };
+  stillScene('approach', .07, .93, 'No, stop!');
+  stillScene('abduction', .05, .45, 'Daddy!');
+  stillScene('abduction', .55, .95, 'Help me!');
+  tickUntil(game, () => game.story);
   assert.equal(game.story, startingScreen.introStory);
   assert(dismissStory(game));
   tickUntil(game, () => game.intro.phase === 'depart', { moveX: 1 });
