@@ -647,6 +647,10 @@ function egyptDoor(id, kind, x, y, w, label, level, entry, painting) {
 
 const ALEXANDRIA_SHIP = egyptDoor('ship', 'ship', 700, 477, 202,
   'Sail to the Port of Ostia', 'docks', 'egypt-ship');
+const ALEXANDRIA_CARTHAGE_SHIP = egyptDoor('carthage-ship', 'ship', 545, 452, 150,
+  'Sail to Carthage', 'carthage', 'ship');
+const CARTHAGE_SHIP = egyptDoor('ship', 'ship', 210, 432, 202,
+  'Sail to Alexandria', 'alexandria', 'carthage-ship');
 const PYRAMID_ENTRANCE = egyptDoor('entrance', 'pyramid-entrance', 746, 442, 146,
   'Enter the Great Pyramid', 'pyramid-d1', 'west', { y: 360, w: 302 });
 const TOMB_STAIRS = egyptDoor('stairs-down', 'stairs-down-sand', 730, 427, 138,
@@ -689,7 +693,33 @@ const ALEXANDRIA = egyptRooms('alexandria', [
     [['slime', 1, 238, 404], ['slime', 2, 734, 876]], [[482, 405], [815, 307]]],
   [[[0, 223, 354], [223, W, 450]],
     [['slime', 1, 356, 567], ['slime', 1, 665, 839]], [[368, 404], [782, 404]]],
-], { doors: { 0: [ALEXANDRIA_SHIP] }, flag: [965, 450] });
+], { doors: { 0: [ALEXANDRIA_SHIP], 4: [ALEXANDRIA_CARTHAGE_SHIP] }, flag: [965, 450] });
+
+const CARTHAGE = egyptRooms('carthage', [
+  // Harbor quay and raised parapet.
+  [[[0, 365, 432], [365, 729, 354], [729, W, 432]],
+    [['slime', 2, 766, 938]], [[482, 308], [839, 386]]],
+  // Market road, crate and stall platform.
+  [[[0, 382, 432], [382, 449, 389], [449, 746, 365], [746, W, 432]],
+    [['slime', 0, 172, 351], ['slime', 3, 768, 946]], [[269, 386], [555, 319], [847, 386]]],
+  // Coastal ruins and mosaic dais.
+  [[[0, 356, 432], [356, 674, 383], [674, W, 432]],
+    [['slime', 0, 175, 330], ['scarab', 2, 708, 919]], [[498, 337], [808, 386]]],
+  // Foreground overlook. The aqueduct and stream sit in the distance.
+  [[[0, 397, 432], [397, 643, 385], [643, W, 432]],
+    [['scarab', 0, 178, 366], ['scarab', 2, 679, 923]], [[314, 386], [521, 338], [789, 386]]],
+  // Desert ruins and the barricade at the end of the road.
+  [[[0, 960, 432]],
+    [['scarab', 0, 172, 378], ['scarab', 0, 492, 725]], [[272, 386], [586, 386], [808, 386]]],
+], {
+  doors: { 0: [CARTHAGE_SHIP] },
+  hearts: { 3: [{ id: 'aqueduct-overlook', x: 521, y: 163 }] },
+  flag: [866, 432],
+});
+const CARTHAGE_END = CARTHAGE.at(-1);
+CARTHAGE_END.bounds.right = 960;
+CARTHAGE_END.respawn.right.x = 870;
+CARTHAGE_END.palisade = true;
 
 const DESERT = egyptRooms('desert', [
   [[[0, 612, 450], [612, 669, 381], [745, 813, 378], [813, W, 460]],
@@ -793,11 +823,14 @@ const PYRAMID_D3 = egyptRooms('pyramid-d3', [
     [[338, 408], [548, 334], [702, 407]]],
 ], { darkness: .55, speedScale: 1.15, flag: [956, 452] });
 
-function egyptLevel(rooms, name, left, right, { arrivalDoor, exitDoor } = {}) {
+function egyptLevel(rooms, name, left, right, { arrivalDoors = {}, exitDoor } = {}) {
   const last = rooms.length - 1;
   const entries = {};
-  if (arrivalDoor) entries.ship = { screen: 0, ...besideDoor(rooms[0], arrivalDoor, arrivalDoor.x) };
-  else entries.west = { screen: 0, ...rooms[0].respawn.left };
+  const arrivals = Object.entries(arrivalDoors);
+  if (!arrivals.length) entries.west = { screen: 0, ...rooms[0].respawn.left };
+  for (const [screen, door] of arrivals) {
+    entries[door.id] = { screen: Number(screen), ...besideDoor(rooms[screen], door, door.x) };
+  }
   if (right !== 'wall') entries.east = { screen: last, ...rooms[last].respawn.right };
   if (exitDoor) entries[exitDoor.id] = { screen: last, ...besideDoor(rooms[last], exitDoor, exitDoor.x) };
   return {
@@ -814,7 +847,7 @@ export const SCREENS = [
   ...CATACOMBS, ...ABYSS_CRYPTS,
   ALPS_1, ALPS_2, ALPS_3, ALPS_4, ALPS_5, ALPS_6,
   ...HEIGHTS, ...GAUL,
-  ...ALEXANDRIA, ...DESERT, ...PYRAMIDS, ...PYRAMID_D1, ...PYRAMID_D2, ...PYRAMID_D3,
+  ...ALEXANDRIA, ...DESERT, ...PYRAMIDS, ...PYRAMID_D1, ...PYRAMID_D2, ...PYRAMID_D3, ...CARTHAGE,
 ];
 
 export const LEVELS = {
@@ -903,7 +936,9 @@ export const LEVELS = {
     edges: { left: { level: 'alps-heights', entry: 'east' }, right: 'wall' },
   },
   alexandria: egyptLevel(ALEXANDRIA, 'Alexandria', 'wall', { level: 'desert', entry: 'west' },
-    { arrivalDoor: ALEXANDRIA_SHIP }),
+    { arrivalDoors: { 0: ALEXANDRIA_SHIP, 4: ALEXANDRIA_CARTHAGE_SHIP } }),
+  carthage: egyptLevel(CARTHAGE, 'North Africa · Carthage', 'wall', 'wall',
+    { arrivalDoors: { 0: CARTHAGE_SHIP } }),
   desert: egyptLevel(DESERT, 'Egyptian Desert', { level: 'alexandria', entry: 'east' },
     { level: 'pyramids', entry: 'west' }),
   pyramids: egyptLevel(PYRAMIDS, 'Pyramids of Giza', { level: 'desert', entry: 'east' }, 'wall',

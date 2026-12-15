@@ -268,6 +268,16 @@ enter('ship', 'docks', 'egypt-ship');
 assert(!nearbyDoor(g));
 console.log('PASS ship holds and round trip between Ostia screen 2 and Alexandria screen 1');
 
+assert(goToLevel(g, 'alexandria', 'carthage-ship'));
+assert.equal(g.screen.id, 'alexandria-5');
+enter('carthage-ship', 'carthage', 'ship');
+assert.equal(g.screen.id, 'carthage-1');
+assert(!nearbyDoor(g));
+enter('ship', 'alexandria', 'carthage-ship');
+assert.equal(g.screen.id, 'alexandria-5');
+assert(!nearbyDoor(g));
+console.log('PASS ship holds and round trip between Alexandria screen 5 and Carthage screen 1');
+
 for (const [upper, door, lower] of [
   ['pyramids', 'entrance', 'pyramid-d1'],
   ['pyramid-d1', 'stairs-down', 'pyramid-d2'],

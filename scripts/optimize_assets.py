@@ -564,6 +564,25 @@ def build_egypt():
     return backgrounds, doors, scarab
 
 
+CARTHAGE_FLOORS = (398, 410, 388, 420, 399)
+
+
+def build_north_africa():
+    paintings = []
+    for i, floor in enumerate(CARTHAGE_FLOORS, 1):
+        name = os.path.join(SRC, "northafrica", f"carthage-{i}-raw.jpg")
+        with Image.open(name) as source:
+            room = source.convert("RGB").resize((960, 540), Image.Resampling.LANCZOS)
+        # Align the foreground walkway at y=405 (world y=432).
+        # Leave the skyline and the base of the foreground wall in place.
+        anchors = [(0, 0), (260, 260), (floor, 405), (500, 500), (540, 540)]
+        mesh = [((0, y, 960, end), (0, a, 0, b, 960, b, 960, a))
+                for (a, y), (b, end) in zip(anchors, anchors[1:])]
+        room = room.transform(room.size, Image.Transform.MESH, mesh, Image.Resampling.BICUBIC)
+        paintings.append(np.array(room, dtype=np.float32))
+    return save_room_backgrounds("carthage", paintings)
+
+
 def human(n):
     return f"{n / 1024:,.0f} KB" if n < 1024 * 1024 else f"{n / 1048576:,.2f} MB"
 
@@ -577,6 +596,7 @@ def main():
     mode.add_argument("--alps", action="store_true", help="only build Alpine caves, stairs and frost bot")
     mode.add_argument("--mountain-trails", action="store_true", help="only build Alpine Heights and Gaul pass art")
     mode.add_argument("--egypt", action="store_true", help="only build Egypt backgrounds and sprites")
+    mode.add_argument("--north-africa", action="store_true", help="only build Carthage backgrounds")
     mode.add_argument("--wounded", action="store_true", help="only build wounded enemy sheets")
     mode.add_argument("--hearts", action="store_true", help="only build collectible heart art and sound")
     mode.add_argument("--coins", action="store_true", help="only draw and optimize the Roman coin sheet")
@@ -623,6 +643,8 @@ def main():
         manifest["backgrounds"].update(backgrounds)
         manifest["doors"].update(doors)
         manifest["scarabBot"] = scarab
+    if full_build or args.north_africa:
+        manifest["backgrounds"].update(build_north_africa())
     if full_build or args.wounded:
         manifest["enemyDamage"] = build_wounded()
     if full_build or args.sounds:
@@ -661,6 +683,9 @@ def main():
                   for prefix in (*EGYPT_SURFACE, *EGYPT_DEPTHS) for i in range(1, 7)]
         pairs += [(f"egypt/{name}-raw.png", [f"door-{kind}.webp"]) for kind, name in EGYPT_DOORS.items()]
         pairs.append(("egypt/scarab-bot-raw.png", ["scarab-bot.webp"]))
+    if full_build or args.north_africa:
+        pairs += [(f"northafrica/carthage-{i}-raw.jpg", [f"carthage-{i}.webp"])
+                  for i in range(1, len(CARTHAGE_FLOORS) + 1)]
     if full_build or args.wounded:
         pairs += [(f"wounded/{base}-dmg{hit}-raw.png", [f"{base}-dmg{hit}.webp"])
                   for base, (_, count) in WOUNDED_FRAMES.items() for hit in range(1, count + 1)]

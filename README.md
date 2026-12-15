@@ -81,6 +81,7 @@ plus `docs/js/asset-manifest.js` for the game.
 ./scripts/optimize-assets --alps     # Alpine cave WebPs, stairs and frost bot sheet
 ./scripts/optimize-assets --mountain-trails  # Alpine Heights and Gaul pass WebPs
 ./scripts/optimize-assets --egypt    # Egypt backgrounds, ship, entrances and scarab
+./scripts/optimize-assets --north-africa  # Carthage backgrounds
 ./scripts/optimize-assets --wounded  # wounded enemy sheets and manifest
 ./scripts/optimize-assets --hearts   # collectible heart sprite sheet, sound and manifest
 ./scripts/optimize-assets --coins    # draw and optimize the Roman coin sheet
@@ -114,6 +115,10 @@ The Egypt rebuild reads six PNGs for each of `alexandria`, `desert`, `pyramids`,
 `pyramid-entrance-raw.png`, `stairs-down-sand-raw.png` and `scarab-bot-raw.png`.
 The build writes 36 seam-matched 960×540 WebPs, trims the four transparent
 sprites, and registers them in the manifest. The full build includes Egypt.
+The North Africa rebuild reads `carthage-1-raw.jpg` through `carthage-5-raw.jpg`
+from `source-assets/northafrica/`. It aligns the foreground walkway and blends
+the four seams, then writes and registers five 960×540 WebPs. Both quays reuse
+Egypt's transparent gangplank sprite. The full build includes Carthage.
 The wounded rebuild reads five `*-dmgN-raw.png` files from `source-assets/wounded/`
 and writes transparent WebP sheets with the corresponding intact sprite's scale,
 anchor and six-frame bob. This target can run with just the wounded sources and
@@ -227,7 +232,8 @@ black with a loading hint until the destination is ready.
 | Alpine Mountain Caves (`alps`) | `alps-cave-1` through `alps-cave-6` | `west`, `stairs-up` | `fields.stairs-up` | wall |
 | Alpine Heights (`alps-heights`) | `alps-heights-1` through `alps-heights-6` | `west`, `east` | `alps.stairs-up` | `gaul-pass.west` |
 | Mountain Pass to Gaul (`gaul-pass`) | `gaul-pass-1` through `gaul-pass-6` | `west` | `alps-heights.east` | palisade |
-| Alexandria (`alexandria`) | `alexandria-1` through `alexandria-6` | `ship`, `east` | wall | `desert.west` |
+| Alexandria (`alexandria`) | `alexandria-1` through `alexandria-6` | `ship`, `carthage-ship`, `east` | wall | `desert.west` |
+| North Africa · Carthage (`carthage`) | `carthage-1` through `carthage-5` | `ship` | wall | palisade |
 | Egyptian Desert (`desert`) | `desert-1` through `desert-6` | `west`, `east` | `alexandria.east` | `pyramids.west` |
 | Pyramids of Giza (`pyramids`) | `pyramids-1` through `pyramids-6` | `west`, `entrance` | `desert.east` | wall |
 | Pyramid D1 · Sandstone Halls (`pyramid-d1`) | `pyramid-d1-1` through `pyramid-d1-6` | `west`, `stairs-down` | `pyramids.entrance` | wall |
@@ -258,6 +264,8 @@ An arrival inside an edge zone must leave it and come back to cross again.
 | `docks-1` | `boat` | Barge up the Tiber to Rome | `rome.tiber` |
 | `docks-2` | `egypt-ship` | Sail to Alexandria | `alexandria.ship` |
 | `alexandria-1` | `ship` | Sail to the Port of Ostia | `docks.egypt-ship` |
+| `alexandria-5` | `carthage-ship` | Sail to Carthage | `carthage.ship` |
+| `carthage-1` | `ship` | Sail to Alexandria | `alexandria.carthage-ship` |
 | `pyramids-6` | `entrance` | Enter the Great Pyramid | `pyramid-d1.west` |
 | `pyramid-d1-6` | `stairs-down` | Descend to the Tomb Chambers | `pyramid-d2.west` |
 | `pyramid-d2-6` | `stairs-down` | Descend to the Burial Depths | `pyramid-d3.west` |
@@ -341,6 +349,29 @@ to collect it.
 The D2 and D3 patrols move 5% and 15% faster. The skeleton tiers are temporary
 pyramid enemies. The role mapping in `docs/js/screens.js` sets their tiers for
 all Egypt room rosters.
+
+### North Africa · Carthage
+
+From the original Ostia arrival on Alexandria screen 1, go east to screen 5.
+The **Sail to Carthage** gangplank is on the low quay just before the harbor
+bridge. Hold until the gold ring fills. The return gangplank is by the left
+mooring posts on Carthage screen 1 and sails back to that same quay on
+Alexandria screen 5.
+
+Head east past the harbor parapet, through the market and coastal ruins, and
+past the aqueduct overlook to the desert ruins. Every screen can be crossed in
+either direction. The east end is closed by a palisade. Hold at the checkpoint
+flag just before it on screen 5. On screen 4, jump onto the carved stone
+platform in the foreground, then jump again for the floating heart when you
+are missing a life.
+
+| Screen | Patrol slots | Roman coins |
+| --- | --- | --- |
+| 1 · Harbor | 1 slime | 2, on the parapet and the east quay |
+| 2 · Market | 2 slimes | 3, on the west road, raised stall platform, and east road |
+| 3 · Coastal ruins | 1 slime, 1 scarab bot | 2, on the mosaic dais and east road |
+| 4 · Aqueduct overlook | 2 scarab bots | 3, on the west path, carved stone platform, and east path |
+| 5 · Desert ruins | 2 scarab bots | 3, along the road before the checkpoint flag |
 
 ### Travel rules
 
@@ -497,7 +528,7 @@ for each release).
 ## Tests
 
 The Node checks need no installed packages. The travel test drives the
-engine through all 87 screens in both directions and checks enemy spawn
+engine through all 92 screens in both directions and checks enemy spawn
 clearance at arrivals and after heart loss. It covers held doors, the
 Rome–countryside–Ostia loop, the dungeon and Alpine round trips, the hold at
 cave six, both deeper dungeon stairs, every edge link and nested returns
@@ -505,6 +536,10 @@ with temporary map data. It also checks that coins stay
 collected until a new run begins. Egypt coverage includes the Ostia ship round
 trip, pyramid entrance and stair round trips, pit respawns, both heart jumps,
 the sealed burial chamber, and enemy patrols and scarab damage.
+Carthage coverage includes the held ship round trip from Alexandria screen 5,
+the five two-way crossings, the east barricade, each patrol slot, the jump
+from the aqueduct overlook to the heart, and collection, scoring, and
+persistence on re-entry for all 13 Roman coins.
 The deeper dungeon tests cover walking into pits, respawning on the arrival bank,
 preserving checkpoints and pickups, game over, and ground and stair clearance
 for both skeleton rosters. The level checker verifies the westbound wall-jump
