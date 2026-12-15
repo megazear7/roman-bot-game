@@ -1,6 +1,7 @@
 import M from './asset-manifest.js';
 import { createInput } from './input.js';
-import { beginIntro, cancelGameplayInput, cancelPlayerIdle, captureProgress, createGame, dismissStory, progressScreen,
+import { acceptPassage, beginIntro, buyService, canBuyHealing, canBuyRepair, cancelGameplayInput,
+  cancelPlayerIdle, captureProgress, closeInteraction, createGame, dismissStory, progressScreen,
   readLegacyProgress, reopenStory, replayableStory, restoreProgress, skipIntro, startGame, update,
   goToLevel, travelDoor, travelEdge, W, H } from './game.js';
 import { INTRO_BACKGROUND_SCREEN, introAllowsMovement, introSceneVisible } from './intro.js';
@@ -9,7 +10,8 @@ import { unlockAudio, resumeAudio, setAudioPaused, setMuted } from './audio.js';
 import { createSaveStore } from './saves.js';
 import { createMenu } from './menu.js';
 import { createStoryDialog, journalEntries } from './story.js';
-import { createInventoryDialog } from './inventory.js';
+import { createInventoryDialog, createTradeDialog } from './inventory.js';
+import { ITEMS } from './items.js';
 import { STEP } from './world.js';
 import { LEVELS, SCREENS, screenAt } from './screens.js';
 import { ENEMY_TIERS, enemySpawn } from './enemy-tiers.js';
@@ -86,7 +88,7 @@ const storyDialog = createStoryDialog({
   resume: resumePlay,
 });
 const storyOpen = storyDialog.isOpen;
-const canOpenInventory = () => ready && !paused() && !menuOpen() && !storyOpen() &&
+const canOpenInventory = () => ready && !paused() && !overlayOpen() &&
   game.state === 'playing' && !game.intro && !game.story;
 const inventory = createInventoryDialog({
   canOpen: canOpenInventory,
@@ -96,7 +98,20 @@ const inventory = createInventoryDialog({
   resume: resumePlay,
 });
 const inventoryOpen = inventory.isOpen;
-const overlayOpen = () => menuOpen() || storyOpen() || inventoryOpen();
+const trade = createTradeDialog({
+  reducedMotion,
+  pause() { syncControls(); pauseMedia(); },
+  resume: resumePlay,
+  actions: {
+    coins: () => game.coinCount,
+    canHeal: () => canBuyHealing(game),
+    canRepair: () => canBuyRepair(game),
+    buy: service => buyService(game, service),
+    accept: () => acceptPassage(game),
+    dismiss: () => closeInteraction(game),
+  },
+});
+const overlayOpen = () => menuOpen() || storyOpen() || inventoryOpen() || trade.isOpen();
 
 // Measure the OS safe-area insets (camera cutout / rounded corners) via a
 // hidden probe element; env() resolves to 0 where there is no safe area.
@@ -200,6 +215,9 @@ function loadBackground(screen) {
   const job = Promise.all([
     ...images.map(el => el.decode()),
     ...screen.doors.map(({ kind }) => loadScreenSprite(kind, M.doors[kind].src)),
+    ...(screen.items ?? []).filter(({ id }) => ITEMS[id].sprite)
+      .map(({ id }) => loadScreenSprite(id, ITEMS[id].sprite.src)),
+    ...(screen.soldiers ? [loadScreenSprite('roman-soldier', M.equipment['roman-soldier'].src)] : []),
     ...enemySheets.map(src => loadScreenSprite(src, src)),
     ...damageSheets.map(src => loadScreenSprite(src, src).catch(() => { /* draw the crack overlay */ })),
   ]).then(() => {
@@ -224,6 +242,7 @@ async function preload() {
   const jobs = [
     ['idle', M.idle.src], ['attack', M.attack.src], ['coin', M.coin.src],
     ['heart', M.heart.src], ['heartLose', M.heartLose.src], ['floatingHeart', M.floatingHeart.src],
+    ['shieldHeart', M.equipment['shield-heart-icon'].src],
   ];
   let done = 0;
   const total = jobs.length + 1;
@@ -314,7 +333,7 @@ function onGesture() {
   if (!document.fullscreenElement && !document.webkitFullscreenElement) tryFullscreen();
 }
 const fullscreenOnClick = target => target.closest?.(
-  '#menu button, #story button, #inventory button, #intro-skip, #inventory-toggle, #story-reopen',
+  '#menu button, #story button, #inventory button, #trade-dialog button, #intro-skip, #inventory-toggle, #story-reopen',
 );
 document.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'mouse' && !overlayOpen() && !fullscreenOnClick(e.target)) onGesture();
@@ -411,7 +430,7 @@ function activateSlot(slot, fresh = false) {
 }
 
 const menu = createMenu({ saves, actions: {
-  ready: () => ready && !paused() && !storyOpen() && !inventoryOpen(),
+  ready: () => ready && !paused() && !storyOpen() && !inventoryOpen() && !trade.isOpen(),
   activeId: () => activeId,
   stats: () => ({ score: game.score, coins: game.coinCount }),
   journal: () => journalEntries(game.storiesSeen),
@@ -535,6 +554,7 @@ function frame(now) {
       const introPhase = game.intro?.phase;
       update(game, STEP, input.state);
       if (game.story && !storyOpen()) storyDialog.show(game.story, !!game.intro);
+      else if (game.interaction) trade.show(game.interaction);
       else if (introPhase !== game.intro?.phase) syncControls();
       acc -= STEP;
     }

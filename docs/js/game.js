@@ -8,6 +8,8 @@ import { ITEMS } from './items.js';
 
 export const PLAYER_H = 105; // on-screen body height (helmet top to bottom) in world px
 export const MAX_LIVES = 3;
+export const HEAL_PRICE = 10;
+export const REPAIR_PRICE = 5;
 export const HEART_BOB = 5;
 export const floatingHeartY = (heart, time) => heart.y + Math.sin(time * 2.6) * HEART_BOB;
 export const touchesHeart = (p, x, y) => Math.hypot(p.x - x, p.y - PLAYER_H / 2 - y) < 34;
@@ -37,7 +39,7 @@ const FADE_HALF = 0.4;
 const DOOR_WALK = 0.3;
 const HOLD_DURATION = 1;
 const HISTORY_LIMIT = 16;
-export const EDGE_HOLD = 0.5;
+export const EDGE_HOLD = 0.25;
 export const EDGE_DIST = 20;
 export const SLIDE_DUR = 1.0;
 export const easeSlide = (q) => q * q * (3 - 2 * q); // smoothstep
@@ -149,12 +151,17 @@ export function createGame({ legacy = true } = {}) {
     screenIndex: entry.screen,
     screen: screenAt(level, entry.screen),
     travelStack: [],
+    returnEdge: null,
     fade: null,
     slide: null,
     story: null,
+    interaction: null,
+    passageOffered: false,
     storiesSeen: new Set(),
     inventory: new Set(),
+    shield: false,
     collectedItems: new Set(),
+    unlockedRoutes: new Set(),
     intro: null,
     introDone: undefined, // older slots have no intro or cosmetic shield
     edgeT: 0,
@@ -165,7 +172,7 @@ export function createGame({ legacy = true } = {}) {
     player: {
       x: entry.x, y: entry.y, w: PLAYER_W, h: 95, vx: 0, vy: 0, onGround: true, dir: entry.facing === 'left' ? -1 : 1,
       wallJumpUsed: false,
-      invuln: 0, stun: 0, coyote: 0, attackT: 9, attackId: 0, cooldown: 0, attackBuffer: 0, dead: false, deadT: 0,
+      invuln: 0, damageBlink: false, stun: 0, coyote: 0, attackT: 9, attackId: 0, cooldown: 0, attackBuffer: 0, dead: false, deadT: 0,
     },
     playerIdle: { ready: false, delay: null, elapsed: null, last: -1, frame: -1 },
     enemies: [],
@@ -185,13 +192,8 @@ export function createGame({ legacy = true } = {}) {
 }
 
 export function startGame(g) {
-  if (g.state === 'over') {
-    g.collectedHearts.clear();
-    if (g.legacy) {
-      try { localStorage.removeItem(HEARTS_KEY); } catch { /* storage unavailable */ }
-    }
-  }
   resetRun(g);
+  g.shield = g.inventory.has('armor');
   const { level, entry } = startingPoint(g.checkpoint);
   goToLevel(g, level.id, entry);
 }
@@ -205,34 +207,44 @@ function resetRun(g, progress) {
   g.time = 0;
   g.score = count(progress?.score);
   g.collectedCoins = pickupKeys(progress?.collectedCoins);
-  g.coinCount = g.collectedCoins.size;
+  g.coinCount = progress?.coinCount == null ? g.collectedCoins.size : count(progress.coinCount);
   g.lives = Number.isInteger(progress?.lives) ? Math.max(0, Math.min(MAX_LIVES, progress.lives)) : MAX_LIVES;
   g.heartFx.fill(9);
   g.heartGainAt.fill(-Infinity);
   g.toast.text = '';
   g.toast.t = 9;
+  g.interaction = null;
   g.player.attackId = 0;
   g.playerIdle.last = -1;
 }
 
 export function captureProgress(g) {
   const p = g.player;
-  const point = g.slide?.target ?? (!p.dead && canStand(g.screen, p) ? p : g.respawn);
+  // Commit the fare and its destination together, even during the fade.
+  const passage = g.fade?.paidPassage && !g.fade.entered ? g.fade : null;
+  const level = passage?.level ?? g.level;
+  const screen = passage ? screenAt(level, passage.entry.screen) : g.screen;
+  const point = passage?.entry ?? g.slide?.target ?? (!p.dead && canStand(g.screen, p) ? p : g.respawn);
   return {
-    location: { level: g.level.id, screen: g.screen.id, x: point.x, y: point.y,
+    location: { level: level.id, screen: screen.id, x: point.x, y: point.y,
       facing: point.facing ?? (p.dir < 0 ? 'left' : 'right') },
-    respawn: g.respawn,
+    respawn: passage ? undefined : g.respawn,
     lives: g.lives,
     score: g.score,
+    coinCount: g.coinCount,
     collectedCoins: [...g.collectedCoins],
     collectedHearts: [...g.collectedHearts],
     checkpoint: g.checkpoint,
     storiesSeen: [...g.storiesSeen],
     inventory: [...g.inventory],
+    shield: g.shield,
+    passageOffered: g.passageOffered,
     collectedItems: [...g.collectedItems],
+    unlockedRoutes: [...g.unlockedRoutes],
     introDone: g.introDone,
     travelStack: !g.fade?.entered && g.fade?.originStack ? g.fade.originStack : g.travelStack.slice(),
-    enemies: g.enemies.map(e => {
+    returnEdge: passage ? null : g.returnEdge,
+    enemies: passage ? undefined : g.enemies.map(e => {
       if (!e.alive) return null;
       const { tier, hp, x, y, min, max, dir, speed, phase, spawnT } = e;
       return { tier, hp, x, y, min, max, dir, speed, phase, spawnT, lane: g.screen.solids.indexOf(e.lane) };
@@ -259,11 +271,14 @@ export function restoreProgress(g, progress) {
   g.story = g.intro = null;
   g.storiesSeen = pickupKeys(progress?.storiesSeen);
   g.inventory = pickupKeys(progress?.inventory);
+  g.shield = g.lives > 0 && g.inventory.has('armor') && progress?.shield !== false;
+  g.passageOffered = progress?.passageOffered === true;
   g.collectedItems = pickupKeys(progress?.collectedItems);
+  g.unlockedRoutes = pickupKeys(progress?.unlockedRoutes);
   // Loading an unfinished prologue resumes at the normal, equipped start.
   g.introDone = typeof progress?.introDone === 'boolean' ? true : undefined;
   g.checkpoint = validCheckpoint(progress?.checkpoint);
-  g.collectedHearts = pickupKeys(progress?.collectedHearts);
+  g.collectedHearts = pickupKeys(g.lives > 0 ? progress?.collectedHearts : undefined);
   const { level, entry } = progressEntry(progress, g.checkpoint);
   if (g.lives === 0) g.state = 'over';
   g.slide = g.fade = null;
@@ -281,14 +296,18 @@ export function restoreProgress(g, progress) {
 
 function restoreEnemies(screen, saved) {
   if (!Array.isArray(saved) || saved.length !== screen.enemies.max) return null;
-  const enemies = saved.map(e => {
+  const enemies = saved.map((e, index) => {
     if (e === null) return { alive: false };
     const lane = screen.solids[e?.lane];
-    if (!lane || !Object.hasOwn(ENEMY_TIERS, e.tier) || e.y !== lane.top ||
+    if (!lane || !Object.hasOwn(ENEMY_TIERS, e.tier)) return null;
+    const configured = screen.enemies.fixedRoster && ENEMY_TIERS[enemySpawn(screen.enemies.lanes[index]).tier];
+    // Preserve the wounds, patrol and defeated slots when replacing old enemies.
+    const tier = configured?.replacesTier === e.tier ? configured.id : e.tier;
+    if (e.y !== lane.top ||
         ![e.min, e.max, e.x, e.speed, e.phase, e.spawnT].every(Number.isFinite) ||
         !(lane.x0 <= e.min && e.min <= e.x && e.x <= e.max && e.max <= lane.x1) ||
-        !(e.hp > 0 && e.hp <= ENEMY_TIERS[e.tier].hp) || ![-1, 1].includes(e.dir)) return null;
-    return { ...e, lane, alive: true, swordHit: null, flashUntil: 0, woundedUntil: 0, spawnedAt: -e.spawnT };
+        !(e.hp > 0 && e.hp <= ENEMY_TIERS[tier].hp) || ![-1, 1].includes(e.dir)) return null;
+    return { ...e, tier, lane, alive: true, swordHit: null, flashUntil: 0, woundedUntil: 0, spawnedAt: -e.spawnT };
   });
   return enemies.every(Boolean) ? enemies : null;
 }
@@ -356,6 +375,7 @@ export function dismissStory(g) {
 function addItem(g, id) {
   if (typeof id !== 'string' || !Object.hasOwn(ITEMS, id) || g.inventory.has(id)) return false;
   g.inventory.add(id);
+  if (id === 'armor') g.shield = true;
   return true;
 }
 
@@ -367,13 +387,52 @@ export function giveItem(g, id) {
 
 export function removeItem(g, id) {
   if (!g.inventory.delete(id)) return false;
+  if (id === 'armor') g.shield = false;
   g.onProgress?.(g);
   return true;
 }
 
-// Future NPC interaction can call this once it has checked dialogue and proximity.
 export function handoffItem(g, npc, id) {
-  return npc?.requestedItem === id && removeItem(g, id);
+  if (!npc || npc.requestedItem !== id || !g.inventory.has(id)) return false;
+  if (npc.unlocks) {
+    if (g.unlockedRoutes.has(npc.unlocks)) return false;
+    g.unlockedRoutes.add(npc.unlocks);
+  }
+  return removeItem(g, id);
+}
+
+export function canBuyHealing(g) {
+  return g.interaction?.kind === 'shop' && g.lives < MAX_LIVES && g.coinCount >= HEAL_PRICE;
+}
+
+export function canBuyRepair(g) {
+  return g.interaction?.kind === 'shop' && g.inventory.has('armor') && !g.shield && g.coinCount >= REPAIR_PRICE;
+}
+
+export function buyService(g, service) {
+  if (service === 'heal' && canBuyHealing(g)) {
+    g.coinCount -= HEAL_PRICE;
+    gainHeart(g);
+  } else if (service === 'repair' && canBuyRepair(g)) {
+    g.coinCount -= REPAIR_PRICE;
+    g.shield = true;
+  } else return false;
+  g.onProgress?.(g);
+  return true;
+}
+
+export function closeInteraction(g) {
+  g.interaction = null;
+}
+
+export function acceptPassage(g) {
+  if (g.interaction?.kind !== 'passage') return false;
+  const { price, level, entry } = g.interaction.passage;
+  if (g.coinCount < price || !goToLevel(g, level, entry, { via: 'paid-passage' })) return false;
+  g.coinCount -= price;
+  closeInteraction(g);
+  g.onProgress?.(g);
+  return true;
 }
 
 export function touchesItem(player, { x, y }) {
@@ -417,16 +476,20 @@ export function goToLevel(g, levelId, entryId, { via, door } = {}) {
     enterScreen(g, level, entry);
     g.onProgress?.(g);
   } else {
-    const originStack = g.travelStack.slice();
+    const paidPassage = via === 'paid-passage';
+    const originStack = paidPassage ? undefined : g.travelStack.slice();
     if (via === 'return') g.travelStack.pop();
+    else if (paidPassage) g.travelStack.length = 0;
     else {
       g.travelStack.push({ level: g.level.id, entry: { screen: g.screenIndex, ...via } });
       if (g.travelStack.length > HISTORY_LIMIT) g.travelStack.shift();
     }
-    g.fade = { t: 0, half: FADE_HALF, level, entry, originStack };
+    g.fade = { t: 0, half: FADE_HALF, level, entry, paidPassage, originStack };
     if (door) {
-      g.fade.door = door;
-      g.fade.walk = 0;
+      if (!g.reducedMotion) {
+        g.fade.door = door;
+        g.fade.walk = 0;
+      }
       if (door.x !== g.player.x) g.player.dir = Math.sign(door.x - g.player.x);
       g.player.attackT = 9;
       sfx.door();
@@ -442,6 +505,11 @@ function enterScreen(g, level, entry, progress) {
   g.level = level;
   g.screenIndex = entry.screen;
   g.screen = screenAt(level, entry.screen);
+  g.returnEdge = null;
+  if (progress?.returnEdge && g.travelStack.length && Object.values(level.entries).some(arrival =>
+    arrival.screen === entry.screen && arrival.returnEdge === progress.returnEdge)) {
+    g.returnEdge = progress.returnEdge;
+  }
   g.edgeT = 0;
   const bounds = g.screen.bounds;
   g.edgeArmed = Math.min(entry.x - bounds.left, bounds.right - entry.x) > PLAYER_W / 2 + EDGE_DIST;
@@ -474,13 +542,14 @@ function enterScreen(g, level, entry, progress) {
   for (const t of g.texts) t.life = 0;
 }
 
-function placePlayer(g, point, invuln) {
+function placePlayer(g, point, invuln, damageBlink = false) {
   cancelPlayerIdle(g);
   const p = g.player;
   p.x = point.x; p.y = point.y; p.vx = 0; p.vy = 0;
   p.dir = point.facing === 'left' ? -1 : 1;
   p.onGround = true; p.coyote = 0; p.wallJumpUsed = false;
   p.invuln = invuln; p.stun = 0; p.attackT = 9; p.cooldown = 0; p.attackBuffer = 0;
+  p.damageBlink = damageBlink;
   p.dead = false; p.deadT = 0;
 }
 
@@ -576,7 +645,8 @@ function hitEnemy(g, e, tier) {
     e.woundedUntil = g.time + WOUNDED_DURATION;
     e.knockbackDir = Math.sign(e.x - g.player.x) || g.player.dir;
     const { color, shape } = tier.woundChip ?? { color: tier.hitFlash.color, shape: 'chip' };
-    const bodyHeight = tier.sprite.kind === 'sheet' ? PLAYER_H * (tier.spriteScale ?? 1) : tier.height;
+    const bodyHeight = tier.spriteScale ? PLAYER_H * tier.spriteScale :
+      tier.sprite.kind === 'sheet' ? PLAYER_H : tier.height;
     burst(g, e.x, e.y - bodyHeight / 2, color, 6, 150, shape);
     return;
   }
@@ -594,11 +664,22 @@ function loseHearts(g, damage = 1) {
     g.doorHold = null;
     g.doorBlocked = true;
   }
+  if (g.shield && damage >= g.lives) {
+    g.shield = false;
+    damage--;
+  }
   const remaining = Math.max(0, g.lives - damage);
   g.heartFx.fill(0, remaining, g.lives);
   g.lives = remaining;
   sfx.hurt();
   if (navigator.vibrate) navigator.vibrate(60);
+}
+
+function gainHeart(g) {
+  g.heartFx[g.lives] = 9;
+  g.heartGainAt[g.lives] = g.time;
+  g.lives++;
+  sfx.gainLife();
 }
 
 function collectHeart(g) {
@@ -611,14 +692,11 @@ function collectHeart(g) {
     heart.collectedAt = g.time;
     heart.pickupY = y;
     g.collectedHearts.add(heart.key);
-    g.heartFx[g.lives] = 9;
-    g.heartGainAt[g.lives] = g.time;
-    g.lives++;
+    gainHeart(g);
     if (g.legacy) {
       try { localStorage.setItem(HEARTS_KEY, JSON.stringify([...g.collectedHearts])); } catch { /* storage unavailable */ }
     }
     g.onProgress?.(g);
-    sfx.gainLife();
     break;
   }
 }
@@ -639,16 +717,27 @@ function hurtPlayer(g, fromX, damage) {
   g.edgeT = 0;
   loseHearts(g, damage);
   if (g.lives <= 0) {
-    p.dead = true;
     burst(g, p.x, p.y - 50, '#ff7a1a', 30, 320);
+    killPlayer(g);
     return;
   }
   p.invuln = INVULN;
+  p.damageBlink = true;
   p.stun = 0.28;
   const kd = p.x < fromX ? -1 : 1;
   p.vx = 380 * kd;
   p.vy = -440;
   p.onGround = false;
+  g.onProgress?.(g);
+}
+
+function killPlayer(g) {
+  g.player.dead = true;
+  g.collectedHearts.clear();
+  if (g.legacy) {
+    try { localStorage.removeItem(HEARTS_KEY); } catch { /* storage unavailable */ }
+  }
+  g.onProgress?.(g);
 }
 
 function gameOver(g) {
@@ -664,7 +753,7 @@ function gameOver(g) {
 }
 
 function canTravel(g) {
-  return g.state === 'playing' && !g.player.dead && !g.slide && !g.fade && !g.story && !g.intro;
+  return g.state === 'playing' && !g.player.dead && !g.slide && !g.fade && !g.story && !g.intro && !g.interaction;
 }
 
 export function nearbyDoor(g) {
@@ -673,10 +762,26 @@ export function nearbyDoor(g) {
   return g.screen.doors.find(d => Math.abs(p.x - d.x) < (p.w + d.w) / 2 && p.y === d.y);
 }
 
+function routeIsUnlocked(g, door) {
+  return !door.requires || g.unlockedRoutes.has(door.requires);
+}
+
+export function doorPromptLabel(g, door) {
+  if (!routeIsUnlocked(g, door)) return door.lockedLabel;
+  if (door.passage && !g.passageOffered) return door.label;
+  if (door.requestedItem) {
+    if (g.unlockedRoutes.has(door.unlocks)) return 'Passage granted';
+    if (g.inventory.has(door.requestedItem)) return 'Give the Holy Grail';
+  }
+  return door.label;
+}
+
 // The same grounded overlap controls the prompt, pointer routing and hold.
 export function nearbyHoldTarget(g) {
   const door = nearbyDoor(g);
-  if (door?.target) return door;
+  if (door && ((door.target && routeIsUnlocked(g, door)) ||
+      door.shop || (door.passage && !g.passageOffered) ||
+      (door.requestedItem && !g.unlockedRoutes.has(door.unlocks)))) return door;
   const { flag, id } = g.screen;
   const p = g.player;
   if (!flag || !canTravel(g) || !p.onGround || p.stun > 0) return;
@@ -712,13 +817,16 @@ function updateHold(g, dt, input) {
 export function travelDoor(g, id) {
   if (!canTravel(g)) return false;
   const door = g.screen.doors.find(d => d.id === id);
-  if (!door?.target) return false;
+  if (!door?.target || !routeIsUnlocked(g, door)) return false;
   const via = besideDoor(g.screen, door, g.player.x);
   return !!via && goToLevel(g, door.target.level, door.target.entry, { via, door });
 }
 
 export function travelEdge(g, side) {
   if (!canTravel(g) || (side !== 'left' && side !== 'right')) return false;
+  const origin = g.travelStack.at(-1);
+  // Some arrivals provide a way back through an otherwise interior edge.
+  if (side === g.returnEdge && origin) return goToLevel(g, origin.level, origin.entry, { via: 'return' });
   const dir = side === 'left' ? -1 : 1;
   const next = g.screenIndex + dir;
   if (g.level.screens[next]) {
@@ -729,7 +837,6 @@ export function travelEdge(g, side) {
   const link = g.level.edges[side];
   if (link === 'wall') return false;
   if (link) return goToLevel(g, link.level, link.entry, { via: edgePoint(g.screen, side) });
-  const origin = g.travelStack.at(-1);
   return !!origin && goToLevel(g, origin.level, origin.entry, { via: 'return' });
 }
 
@@ -745,14 +852,15 @@ function updateEdgeHold(g, dt, input) {
   const side = atLeft ? 'left' : 'right';
   const next = g.screenIndex + (atLeft ? -1 : 1);
   const link = g.level.edges[side];
-  const open = g.level.screens[next] || (link !== 'wall' && (link || g.travelStack.length));
+  const open = g.level.screens[next] || (link !== 'wall' && (link || g.travelStack.length)) ||
+    (side === g.returnEdge && g.travelStack.length);
   if (!g.edgeArmed || g.doorHold || !open || (!atLeft && !atRight) || !p.onGround || p.stun > 0) {
     g.edgeT = 0;
     return;
   }
   g.edgeT += dt;
   // While the incoming image decodes, keep the hold cancellable.
-  if (g.edgeT >= EDGE_HOLD && travelEdge(g, side)) g.edgeT = 0;
+  if (g.edgeT >= EDGE_HOLD - 1e-9 && travelEdge(g, side)) g.edgeT = 0;
 }
 
 // Keep the outgoing objects frozen. The strip and player share one eased
@@ -762,6 +870,11 @@ function startSlide(g, next, dir) {
   const fromX = g.player.x, fromY = g.player.y;
   const target = edgePoint(screenAt(g.level, next), dir > 0 ? 'left' : 'right');
   enterScreen(g, g.level, { screen: next, ...target });
+  if (g.reducedMotion) {
+    g.onProgress?.(g);
+    sfx.slide();
+    return;
+  }
   g.slide = { out, fromX, fromY, target, dir, t: 0, dur: SLIDE_DUR, progress: 0 };
   g.player.x = fromX;
   g.player.y = fromY;
@@ -797,6 +910,7 @@ function updateFade(g, dt) {
       return;
     }
     enterScreen(g, f.level, f.entry);
+    g.returnEdge = f.entry.returnEdge ?? null;
     f.entered = true;
     f.wait = 0;
     g.onProgress?.(g);
@@ -805,7 +919,7 @@ function updateFade(g, dt) {
 }
 
 export function update(g, dt, input) {
-  if (g.story) { input.attack = false; return; }
+  if (g.story || g.interaction) { input.attack = false; return; }
   if (g.intro) {
     const event = updateIntro(g.intro, dt, input.moveX, g.reducedMotion);
     input.attack = false;
@@ -884,8 +998,12 @@ export function update(g, dt, input) {
   // --- fell into the gap
   if (p.y > H + 110) {
     loseHearts(g);
-    if (g.lives <= 0) { p.dead = true; return; }
-    placePlayer(g, g.respawn, INVULN);
+    if (g.lives <= 0) {
+      killPlayer(g);
+      return;
+    }
+    placePlayer(g, g.respawn, INVULN, true);
+    g.onProgress?.(g);
     prevY = p.y;
   }
 
@@ -985,8 +1103,19 @@ export function update(g, dt, input) {
   // An enemy hit even on the last tick interrupts the hold.
   if (g.doorHold && g.doorProgress === 1) {
     const { target } = g.doorHold;
-    if (target === g.screen.flag) {
-      if (nearbyHoldTarget(g) === target) saveCheckpoint(g, target);
+    if (target === g.screen.flag || target.requestedItem || target.shop) {
+      if (nearbyHoldTarget(g) === target) {
+        if (target === g.screen.flag) saveCheckpoint(g, target);
+        else if (target.shop) g.interaction = { kind: 'shop' };
+        else if (target.passage && !g.passageOffered) {
+          g.passageOffered = true;
+          g.interaction = { kind: 'passage', passage: target.passage };
+          g.onProgress?.(g);
+        } else if (handoffItem(g, target, target.requestedItem)) {
+          g.toast.text = 'Passage granted. The trireme is ready.';
+          g.toast.t = 0;
+        } else openStory(g, target.story);
+      }
       g.doorHold = null;
       g.doorProgress = 0;
       g.doorBlocked = true;

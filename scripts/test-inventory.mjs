@@ -4,9 +4,9 @@ import {
   beginIntro, captureProgress, createGame, giveItem, goToLevel, handoffItem, removeItem,
   restoreProgress, skipIntro, startGame, travelDoor, travelEdge, update,
 } from '../docs/js/game.js';
-import { createInventoryDialog } from '../docs/js/inventory.js';
+import { createInventoryDialog, createTradeDialog } from '../docs/js/inventory.js';
 import { createSaveStore } from '../docs/js/saves.js';
-import { SCREENS } from '../docs/js/screens.js';
+import { LEVELS, SCREENS, screenAt } from '../docs/js/screens.js';
 import { journalEntries } from '../docs/js/story.js';
 import { STEP } from '../docs/js/world.js';
 import { planCrossing } from './screen-crossing.mjs';
@@ -137,7 +137,7 @@ test('real inputs reach the Grail from Rome and pickup is permanent after handof
   assert(g.inventory.has(grailId));
 });
 
-test('all five clues open once per save and the Journal keeps each slot’s discovery order', () => {
+test('all map clues open once per save and the Journal keeps each slot’s discovery order', () => {
   const storage = memoryStorage();
   const saves = createSaveStore(storage);
   const first = saves.create({ storiesSeen: ['dungeon-northbound', 'rome-intro'] });
@@ -149,6 +149,12 @@ test('all five clues open once per save and the Journal keeps each slot’s disc
     ['alexandria', 'carthage-ship', travelEdge, 'right', 'alexandria-6', 'alexandria-gaul-trail'],
     ['alps-heights', 'east', travelEdge, 'right', 'gaul-pass-1', 'gaul-captive-trail'],
     ['alexandria', 'carthage-ship', travelDoor, 'carthage-ship', 'carthage-1', 'carthage-britain-passage'],
+    ['gaul-coast', { screen: 3, ...screenAt(LEVELS['gaul-coast'], 3).respawn.right },
+      travelEdge, 'right', 'gaul-coast-5', 'gaul-general-passage'],
+    ['britain-coast', { screen: 1, ...screenAt(LEVELS['britain-coast'], 1).respawn.left },
+      travelEdge, 'left', 'britain-coast-1', 'britain-captives-north'],
+    ['hadrians-wall', { screen: 3, ...screenAt(LEVELS['hadrians-wall'], 3).respawn.right },
+      travelEdge, 'right', 'hadrians-wall-5', 'wall-captives-beyond'],
   ];
   const triggers = SCREENS.flatMap(screen => (screen.stories ?? []).map(story => `${screen.id}:${story.id}`));
   assert.deepEqual(triggers.sort(), routes.map(([, , , , screen, story]) => `${screen}:${story}`).sort());
@@ -237,6 +243,69 @@ test('inventory takes focus and keeps gameplay keys blocked through closing', as
   reducedMotion.matches = true;
   assert(dialog.open());
   elements['inventory-close'].dispatchEvent(new Event('click'));
+  await new Promise(setImmediate);
+  assert(!dialog.isOpen());
+  assert.equal(animations.length, 0);
+});
+
+test('the merchant dialog fades in and out and holds input until it closes', async t => {
+  const animations = [];
+  const ids = ['dialog', 'panel', 'heading', 'description', 'balance', 'heal', 'repair', 'accept', 'close'];
+  const elements = Object.fromEntries(ids.map(id => [`trade-${id}`, Object.assign(new EventTarget(), {
+    hidden: id === 'dialog',
+    focus() { document.activeElement = this; },
+    animate(frames) { return { finished: new Promise(resolve => animations.push({ frames, resolve })) }; },
+  })]));
+  const window = new EventTarget();
+  globalThis.addEventListener = window.addEventListener.bind(window);
+  globalThis.document = { getElementById: id => elements[id] };
+  t.after(() => {
+    delete globalThis.addEventListener;
+    delete globalThis.document;
+  });
+  const signals = [];
+  const reducedMotion = { matches: false };
+  let coins = 10;
+  const dialog = createTradeDialog({
+    pause: () => signals.push('pause'),
+    resume: () => signals.push('resume'),
+    reducedMotion,
+    actions: {
+      coins: () => coins,
+      canHeal: () => coins >= 10,
+      canRepair: () => false,
+      buy: () => { coins -= 10; return true; },
+      dismiss: () => signals.push('dismiss'),
+    },
+  });
+  window.addEventListener('keydown', () => signals.push('gameplay'));
+  const key = name => window.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { key: name }));
+  dialog.show({ kind: 'shop' });
+  assert.deepEqual(animations[0].frames, [{ opacity: 0 }, { opacity: 1 }]);
+  assert.equal(document.activeElement, elements['trade-heading']);
+  key('Tab');
+  assert.equal(document.activeElement, elements['trade-heal']);
+  elements['trade-heal'].dispatchEvent(new Event('click'));
+  assert.equal(elements['trade-balance'].textContent, '0 coins');
+  assert.equal(document.activeElement, elements['trade-close']);
+  key('Escape');
+  animations.splice(0).forEach(({ resolve }) => resolve());
+  await new Promise(setImmediate);
+  assert.deepEqual(animations[0].frames, [{ opacity: 1 }, { opacity: 0 }]);
+  key('ArrowRight');
+  assert.deepEqual(signals, ['pause', 'dismiss']);
+  assert(dialog.isOpen());
+  animations.splice(0).forEach(({ resolve }) => resolve());
+  await new Promise(setImmediate);
+  assert(!dialog.isOpen());
+  key('ArrowRight');
+  assert.deepEqual(signals, ['pause', 'dismiss', 'resume', 'gameplay']);
+
+  reducedMotion.matches = true;
+  dialog.show({ kind: 'passage', passage: { price: 20 } });
+  assert(elements['trade-accept'].disabled);
+  assert(!elements['trade-accept'].hidden);
+  key('Escape');
   await new Promise(setImmediate);
   assert(!dialog.isOpen());
   assert.equal(animations.length, 0);

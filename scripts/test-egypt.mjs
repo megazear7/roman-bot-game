@@ -24,7 +24,7 @@ function peaceful(g) {
   g.spawnTimer = Infinity;
 }
 
-const slime = 'slime', scarab = 'scarab-bot', guard = 'skeleton', elite = 'skeleton-elite';
+const slime = 'slime', scarab = 'scarab-bot', guard = 'mummy-bot', elite = 'mummy-bot-elite';
 const rosters = {
   alexandria: [[slime, slime], [slime, slime], [slime, slime, slime], [slime, slime], [slime, slime], [slime, slime]],
   desert: [[scarab, scarab], [scarab, scarab], [scarab, scarab], [scarab, scarab],

@@ -116,7 +116,7 @@ export function createMenu({ saves, actions }) {
       const rows = saves.list().map(slot => {
         const details = slot.progress.location ?? slot.progress.checkpoint;
         const region = LEVELS[details?.level]?.name ?? 'Rome';
-        const coins = slot.progress.collectedCoins?.length ?? 0;
+        const coins = slot.progress.coinCount ?? slot.progress.collectedCoins?.length ?? 0;
         const play = button(slot.name, () => load(slot), { ariaLabel: `Load ${slot.name}` });
         play.append(text('small', `${region} · ${coins} ${coins === 1 ? 'coin' : 'coins'}`));
         return group('save-row', play,

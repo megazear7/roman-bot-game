@@ -1,4 +1,22 @@
+import { HEAL_PRICE, REPAIR_PRICE } from './game.js';
 import { ITEMS } from './items.js';
+
+function animateDialog(root, panel, reducedMotion, opening) {
+  if (reducedMotion.matches || !panel.animate) return Promise.resolve();
+  const fade = [{ opacity: 0 }, { opacity: 1 }];
+  const lift = [{ transform: 'translateY(14px) scale(.96)' }, { transform: 'none' }];
+  const options = { duration: opening ? 230 : 190, easing: opening ? 'ease-out' : 'ease-in', fill: 'both' };
+  const animations = [
+    root.animate(opening ? fade : fade.reverse(), options),
+    panel.animate(opening ? lift : lift.reverse(), options),
+  ];
+  return Promise.all(animations.map(animation => animation.finished.catch(() => {})))
+    .then(() => animations);
+}
+
+function resetAnimations(animations) {
+  animations?.forEach(animation => animation.cancel?.());
+}
 
 export function createInventoryDialog({ canOpen, items, pause, resume, reducedMotion }) {
   const root = document.getElementById('inventory');
@@ -10,17 +28,6 @@ export function createInventoryDialog({ canOpen, items, pause, resume, reducedMo
   let opening;
   let closing = false;
 
-  function animate(opening) {
-    if (reducedMotion.matches || !panel.animate) return Promise.resolve();
-    const fade = [{ opacity: 0 }, { opacity: 1 }];
-    const lift = [{ transform: 'translateY(14px) scale(.96)' }, { transform: 'none' }];
-    const options = { duration: opening ? 230 : 190, easing: opening ? 'ease-out' : 'ease-in' };
-    return Promise.all([
-      root.animate(opening ? fade : fade.reverse(), options).finished.catch(() => {}),
-      panel.animate(opening ? lift : lift.reverse(), options).finished.catch(() => {}),
-    ]);
-  }
-
   function open() {
     if (!root.hidden || !canOpen()) return false;
     list.replaceChildren();
@@ -28,10 +35,13 @@ export function createInventoryDialog({ canOpen, items, pause, resume, reducedMo
       if (!Object.hasOwn(ITEMS, id)) continue;
       const item = ITEMS[id];
       const row = document.createElement('li');
-      const icon = document.createElement('canvas');
+      const icon = document.createElement(item.sprite ? 'img' : 'canvas');
       icon.width = icon.height = 72;
       icon.setAttribute('aria-hidden', 'true');
-      item.draw(icon.getContext('2d'), 36, 36, 64);
+      if (item.sprite) {
+        icon.alt = '';
+        icon.src = item.sprite.src;
+      } else item.draw(icon.getContext('2d'), 36, 36, 64);
       const details = document.createElement('div');
       const name = document.createElement('strong');
       name.textContent = item.name;
@@ -47,7 +57,7 @@ export function createInventoryDialog({ canOpen, items, pause, resume, reducedMo
     pause();
     panel.scrollTop = 0;
     heading.focus({ preventScroll: true });
-    opening = animate(true);
+    opening = animateDialog(root, panel, reducedMotion, true).then(resetAnimations);
     return true;
   }
 
@@ -55,8 +65,9 @@ export function createInventoryDialog({ canOpen, items, pause, resume, reducedMo
     if (root.hidden || closing) return;
     closing = true;
     await opening;
-    await animate(false);
+    const animations = await animateDialog(root, panel, reducedMotion, false);
     root.hidden = true;
+    resetAnimations(animations);
     closing = false;
     resume();
   }
@@ -81,4 +92,83 @@ export function createInventoryDialog({ canOpen, items, pause, resume, reducedMo
   }, true);
 
   return { open, isOpen: () => !root.hidden };
+}
+
+export function createTradeDialog({ pause, resume, reducedMotion, actions }) {
+  const get = id => document.getElementById(`trade-${id}`);
+  const root = get('dialog'), panel = get('panel'), heading = get('heading');
+  const description = get('description'), balance = get('balance');
+  const heal = get('heal'), repair = get('repair'), accept = get('accept'), done = get('close');
+  heal.textContent = `Restore a heart · ${HEAL_PRICE} coins`;
+  repair.textContent = `Repair shield · ${REPAIR_PRICE} coins`;
+  const buttons = [heal, repair, accept, done];
+  let interaction;
+  let opening;
+  let closing = false;
+
+  function refresh() {
+    const coins = actions.coins();
+    balance.textContent = `${coins} ${coins === 1 ? 'coin' : 'coins'}`;
+    heal.disabled = !actions.canHeal();
+    repair.disabled = !actions.canRepair();
+    accept.disabled = interaction.kind !== 'passage' || coins < interaction.passage.price;
+  }
+
+  function show(next) {
+    if (!root.hidden) return;
+    interaction = next;
+    const shop = next.kind === 'shop';
+    heading.textContent = shop ? 'Alexandria Merchant' : 'Passage to Ostia';
+    description.textContent = shop
+      ? 'Restore one heart or repair the shield on your bronze armor.'
+      : `“I can take you to the Port of Ostia for ${next.passage.price} coins. Do we have a deal?”`;
+    heal.hidden = repair.hidden = !shop;
+    accept.hidden = shop;
+    done.textContent = shop ? 'Leave shop' : 'Decline';
+    refresh();
+    root.hidden = false;
+    pause();
+    panel.scrollTop = 0;
+    heading.focus({ preventScroll: true });
+    opening = animateDialog(root, panel, reducedMotion, true).then(resetAnimations);
+  }
+
+  async function close() {
+    if (root.hidden || closing) return;
+    closing = true;
+    actions.dismiss();
+    await opening;
+    const animations = await animateDialog(root, panel, reducedMotion, false);
+    root.hidden = true;
+    resetAnimations(animations);
+    closing = false;
+    resume();
+  }
+
+  for (const [button, service] of [[heal, 'heal'], [repair, 'repair']]) {
+    button.addEventListener('click', () => {
+      if (closing || !actions.buy(service)) return;
+      refresh();
+      if (button.disabled) done.focus();
+    });
+  }
+  accept.addEventListener('click', () => { if (!closing && actions.accept()) close(); });
+  done.addEventListener('click', close);
+  addEventListener('keydown', event => {
+    if (root.hidden) return;
+    event.stopImmediatePropagation();
+    if (event.key === 'Tab') {
+      event.preventDefault();
+      const available = buttons.filter(button => !button.hidden && !button.disabled);
+      const index = available.indexOf(document.activeElement);
+      const next = index < 0 ? (event.shiftKey ? available.length - 1 : 0) :
+        (index + (event.shiftKey ? -1 : 1) + available.length) % available.length;
+      available[next].focus();
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      close();
+    } else if (closing || event.repeat) event.preventDefault();
+  }, true);
+
+  return { show, isOpen: () => !root.hidden };
 }

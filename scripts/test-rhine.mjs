@@ -50,9 +50,8 @@ test('the Rhine has five registered screens, paired trail signs and a final pali
     [rhine, 0, 'gaul-trail', gaul, 'rhine-trail'],
   ]) {
     const screen = screenAt(from, index);
-    assert.equal(screen.doors.length, 1);
-    const [door] = screen.doors;
-    assert.equal(door.id, id);
+    const door = screen.doors.find(door => door.id === id);
+    assert(door);
     assert.equal(door.kind, 'sign');
     assert.deepEqual(door.target, { level: to.id, entry });
     assert.deepEqual(from.entries[id], { screen: index, ...besideDoor(screen, door, door.x) });
@@ -120,7 +119,7 @@ test('every Rhine patrol can spawn on ground clear of players, respawns and door
   });
   const g = createGame();
   startGame(g);
-  const slime = 'slime', guard = 'skeleton';
+  const slime = 'slime', guard = 'rhine-bot';
   const rosters = [[slime], [slime, slime], [slime, guard], [guard, guard], [slime, guard]];
   for (const [i, roster] of rosters.entries()) {
     const screen = screenAt(rhine, i);

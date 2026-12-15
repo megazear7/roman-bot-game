@@ -94,10 +94,10 @@ for (const sc of SCREENS) {
   }
 }
 console.log('PASS story data, prologue backdrop and street footing');
-const levelsWithoutHearts = new Set(['alexandria', 'pyramids', 'pyramid-d1', 'pyramid-d3']);
+const levelsWithoutHearts = new Set(['armor-cave', 'alexandria', 'pyramids', 'pyramid-d1', 'pyramid-d3']);
 for (const [id, level] of Object.entries(LEVELS)) {
   assert.equal(level.id, id);
-  assert(level.screens.length >= 4 && level.name, id);
+  assert((id === 'armor-cave' ? level.screens.length === 1 : level.screens.length >= 4) && level.name, id);
   let hearts = 0;
   for (const [index, screenId] of level.screens.entries()) {
     const sc = screenAt(level, index);
@@ -111,7 +111,7 @@ for (const [id, level] of Object.entries(LEVELS)) {
   }
   assert.equal(hearts, levelsWithoutHearts.has(id) ? 0 : 1, `${id}: unexpected heart count`);
   const final = screenAt(level, level.screens.length - 1);
-  assert(final.flag && canStand(final, final.flag), `${id}: final flag needs safe footing`);
+  if (id !== 'armor-cave') assert(final.flag && canStand(final, final.flag), `${id}: final flag needs safe footing`);
   for (const [key, entry] of Object.entries(level.entries)) {
     const sc = screenAt(level, entry.screen);
     assert(Number.isInteger(entry.screen) && sc, `${id}.${key}: invalid screen index`);
@@ -225,6 +225,24 @@ assert.equal(gaul.entries.west.screen, 0);
 assert.equal(heights.entries.east.y, gaul.entries.west.y);
 const palisade = screenAt(gaul, 5);
 assert(palisade.palisade && palisade.bounds.right < W);
+const heightsStart = screenAt(heights, 0);
+assert(heightsStart.flag && canStand(heightsStart, heightsStart.flag));
+const armorEntrance = heightsStart.doors.find(d => d.id === 'armor-cave');
+const armorRoom = screenAt(LEVELS['armor-cave'], 0);
+const [armorExit] = armorRoom.doors;
+assert.deepEqual(armorEntrance.target, { level: 'armor-cave', entry: 'stairs' });
+assert.deepEqual(armorExit.target, { level: heights.id, entry: 'armor-cave' });
+assert.equal(armorRoom.background, screenAt(alps, 2).background);
+assert.equal(armorRoom.items[0].id, 'armor');
+const passes = [...heights.screens, ...gaul.screens];
+const coastRoutes = SCREENS.filter(sc => passes.includes(sc.id)).flatMap(sc =>
+  sc.doors.filter(d => d.target?.level === 'gaul-coast').map(() => sc.id));
+assert.deepEqual(coastRoutes, [palisade.id]);
+assert.equal(gaul.entries['coast-road'].screen, 5);
+for (const sprite of [...Object.values(M.equipment), M.doors['merchant-bot'], M.doors['roman-general-v2']]) {
+  assert.match(sprite.src, /^\.\/assets\/[^/]+\.webp$/);
+  accessSync(new URL(sprite.src, new URL('../docs/', import.meta.url)));
+}
 for (const [level, counts, bridges] of [
   [heights, [1, 2, 2, 2, 2, 2], [2, 3, 5]],
   [gaul, [2, 2, 3, 3, 2, 2], [2, 4, 5]],
@@ -285,7 +303,9 @@ for (const sc of SCREENS) {
     assert(d.id && d.kind && d.label && d.w > 0 && d.h > 0 && canStand(sc, d), label);
     checkStanding(sc, besideDoor(sc, d, d.x), label + ' return');
     if (d.target !== null) checkLink(d.target, label);
+    if (d.passage) checkLink(d.passage, label + ' paid destination');
   }
+  for (const soldier of sc.soldiers ?? []) assert(canStand(sc, soldier), `${id}: soldier needs safe footing`);
   for (const heart of sc.hearts ?? []) {
     const { id: heartId, x, y } = heart;
     const label = `${id} heart ${heartId}`;

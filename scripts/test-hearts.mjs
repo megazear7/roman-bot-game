@@ -97,10 +97,12 @@ assert(goToLevel(reloaded, 'fields', 'ostia-path'));
 assert.equal(reloaded.hearts[0].id, 'terrace');
 
 for (let i = 0; i < 3; i++) fall(reloaded);
+assert(reloaded.player.dead);
+assert.equal(reloaded.collectedHearts.size, 0);
 advance(reloaded, 120);
 assert.equal(reloaded.state, 'over');
-assert.equal(reloaded.collectedHearts.size, 2);
-assert(saved.has(KEY));
+assert.equal(reloaded.collectedHearts.size, 0);
+assert(!saved.has(KEY));
 startGame(reloaded); // The same entry point as "Tap to restart".
 assert.equal(reloaded.lives, 3);
 assert.equal(reloaded.screen.id, 'screen-1');

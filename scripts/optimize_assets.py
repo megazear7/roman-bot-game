@@ -605,6 +605,62 @@ def build_rhine():
     return save_room_backgrounds("rhine", paintings)
 
 
+COAST_REGIONS = ("gaul-coast", "britain-coast", "hadrians-wall")
+# Left and right edge corrections in world pixels, measured at the walkable lip.
+COAST_EDGE_SHIFTS = (
+    ((0, -4), (9, 8), (-2, 0), (0, 4), (-3, 0)),
+    ((0, -1), (-1, 1), (-1, 0), (-1, 1), (1, -1)),
+    ((-6, -1), (1, 1), (0, 2), (-1, 0), (1, 0)),
+)
+COAST_SPRITES = ("gaul-coast-bot", "britain-bot", "wall-bot")
+MONSTER_SPRITES = ("mummy-bot", "mummy-bot-dmg1", "mummy-bot-dmg2",
+                   "scarab-bot-dmg1", "rhine-bot")
+GEN4_SPRITES = {
+    "armor-pickup": 144, "shield-heart-icon": 96, "merchant-bot": 256,
+    "roman-general-v2": 192, "roman-soldier": 192,
+}
+
+
+def build_coast_backgrounds():
+    regions = []
+    for prefix, shifts in zip(COAST_REGIONS, COAST_EDGE_SHIFTS):
+        paintings = []
+        for i, (left, right) in enumerate(shifts, 1):
+            with Image.open(os.path.join(SRC, "coasts", f"{prefix}-{i}-raw.jpg")) as source:
+                room = source.convert("RGB").resize((960, 540), Image.Resampling.LANCZOS)
+            paintings.append(align_room_edges(room, left, right))
+        regions.append(paintings)
+    match_room_seams([regions[1][-1], regions[2][0]])
+    backgrounds = {}
+    for prefix, paintings in zip(COAST_REGIONS, regions):
+        backgrounds.update(save_room_backgrounds(prefix, paintings))
+    return backgrounds
+
+
+def coast_sprite(group, name):
+    with Image.open(os.path.join(SRC, group, f"{name}-raw.png")) as source:
+        box = alpha_bbox(source)
+        sprite = source.crop(box)
+    # Tight crops register both scarabs to the same feet, centre and size.
+    if name == "scarab-bot-dmg1":
+        sprite = sprite.resize((143, 160), Image.Resampling.LANCZOS)
+    elif name.startswith("mummy-bot"):
+        # Keep the eyes, helmet and body base at the same scale on all three
+        # poses. The loose bandages on the last pose extend past that anchor.
+        sprite = sprite.resize(tuple(round(n * 160 / 950) for n in sprite.size),
+                               Image.Resampling.LANCZOS)
+    else:
+        size = GEN4_SPRITES.get(name, 192)
+        sprite.thumbnail((size, size), Image.Resampling.LANCZOS)
+    filename = f"{name}.webp"
+    sprite.save(os.path.join(OUT, filename), quality=88, alpha_quality=100, method=6)
+    meta = {"src": f"./assets/{filename}", "w": sprite.width, "h": sprite.height}
+    if name.startswith("mummy-bot"):
+        meta.update(anchorX=round((604 - box[0]) * 160 / 950, 2),
+                    anchorY=round((1107 - box[1]) * 160 / 950, 2), bodyH=160)
+    return meta
+
+
 def human(n):
     return f"{n / 1024:,.0f} KB" if n < 1024 * 1024 else f"{n / 1048576:,.2f} MB"
 
@@ -620,6 +676,8 @@ def main():
     mode.add_argument("--egypt", action="store_true", help="only build Egypt backgrounds and sprites")
     mode.add_argument("--north-africa", action="store_true", help="only build Carthage backgrounds")
     mode.add_argument("--rhine", action="store_true", help="only build Rhine frontier backgrounds")
+    mode.add_argument("--coasts", action="store_true", help="only build coast and Wall art and replacement monsters")
+    mode.add_argument("--gen4", action="store_true", help="only build armor, shield, merchant and Roman NPC art")
     mode.add_argument("--wounded", action="store_true", help="only build wounded enemy sheets")
     mode.add_argument("--hearts", action="store_true", help="only build collectible heart art and sound")
     mode.add_argument("--coins", action="store_true", help="only draw and optimize the Roman coin sheet")
@@ -671,7 +729,22 @@ def main():
     if full_build or args.rhine:
         manifest["backgrounds"].update(build_rhine())
     if full_build or args.wounded:
-        manifest["enemyDamage"] = build_wounded()
+        manifest.setdefault("enemyDamage", {}).update(build_wounded())
+    if full_build or args.coasts:
+        manifest["backgrounds"].update(build_coast_backgrounds())
+        bots = {name: coast_sprite("coasts", name) for name in COAST_SPRITES}
+        bots.update({name: coast_sprite("monsters", name) for name in MONSTER_SPRITES})
+        manifest.setdefault("enemyDamage", {}).update({
+            "mummy-bot": [bots["mummy-bot-dmg1"], bots["mummy-bot-dmg2"]],
+            "scarab-bot": [bots["scarab-bot-dmg1"]],
+        })
+        manifest["bots"] = {name: bots[name] for name in
+                            ("mummy-bot", "rhine-bot", "gaul-coast-bot", "britain-bot", "wall-bot")}
+    if full_build or args.gen4:
+        sprites = {name: coast_sprite("gen4", name) for name in GEN4_SPRITES}
+        manifest["doors"].pop("roman-general", None)
+        manifest["doors"].update({name: sprites.pop(name) for name in ("merchant-bot", "roman-general-v2")})
+        manifest["equipment"] = sprites
     if full_build or args.sounds:
         swipe_names = sword_swipe_sounds()
         manifest["swordSwipes"] = ["./assets/" + name for name in swipe_names]
@@ -681,7 +754,7 @@ def main():
         f.write("// Generated by scripts/optimize-assets. Do not edit by hand.\n")
         f.write("export default " + json.dumps(manifest, indent=2) + ";\n")
 
-    if args.levels:
+    if args.levels or args.gen4:
         return
 
     if full_build or args.coins:
@@ -714,6 +787,12 @@ def main():
     if full_build or args.rhine:
         pairs += [(f"rhine/forest-{i}-raw.jpg", [f"rhine-{i}.webp"])
                   for i in range(1, len(RHINE_JOINS) + 2)]
+    if full_build or args.coasts:
+        pairs += [(f"coasts/{prefix}-{i}-raw.jpg", [f"{prefix}-{i}.webp"])
+                  for prefix in COAST_REGIONS for i in range(1, 6)]
+        pairs += [(f"{group}/{name}-raw.png", [f"{name}.webp"])
+                  for group, names in (("coasts", COAST_SPRITES), ("monsters", MONSTER_SPRITES))
+                  for name in names]
     if full_build or args.wounded:
         pairs += [(f"wounded/{base}-dmg{hit}-raw.png", [f"{base}-dmg{hit}.webp"])
                   for base, (_, count) in WOUNDED_FRAMES.items() for hit in range(1, count + 1)]

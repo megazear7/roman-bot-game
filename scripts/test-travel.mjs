@@ -1,8 +1,10 @@
 // Exercise transitions with real engine ticks and in-memory links only.
 import assert from 'node:assert/strict';
-import { createGame, startGame, update, goToLevel, travelEdge, travelDoor, nearbyDoor } from '../docs/js/game.js';
+import { createGame, startGame, update, goToLevel, travelEdge, travelDoor, nearbyDoor, removeItem,
+  captureProgress, restoreProgress } from '../docs/js/game.js';
 import { createInput } from '../docs/js/input.js';
-import { LEVELS, SCREENS, screenAt, START } from '../docs/js/screens.js';
+import { render } from '../docs/js/render.js';
+import { LEVELS, SCREENS, screenAt, START, W, H } from '../docs/js/screens.js';
 import { STEP, edgePoint } from '../docs/js/world.js';
 import { planCrossing } from './screen-crossing.mjs';
 
@@ -41,18 +43,20 @@ advance(2, -1);
 position(30, 420, -1);
 assert(!g.slide && !g.fade);
 Object.assign(p, { x: 994, y: 245, vx: 0 });
-advance(.3, 1);
-assert(g.edgeT > .25 && !g.slide);
+advance(.125, 1);
+assert(g.edgeT > .1 && !g.slide);
 tick();
 assert.equal(g.edgeT, 0);
-advance(.51, 1);
+advance(.25 - STEP, 1);
+assert(!g.slide);
+tick(1);
 assert.equal(g.slide.dir, 1);
 finishTravel();
 position(70, 243, 1);
 peaceful();
-advance(.5, -1);
-assert(!g.slide && g.edgeT > .25);
 advance(.25, -1);
+assert(!g.slide && g.edgeT > 0);
+advance(.2, -1);
 assert.equal(g.slide.dir, -1);
 const frozen = structuredClone(g.enemies);
 const before = totals();
@@ -67,6 +71,28 @@ advance(.1);
 position(934, 245, -1);
 assert.equal(g.lives, 2);
 console.log('PASS edge holds, slides, frozen enemies, totals and reverse respawn');
+
+function playerSpriteDrawn() {
+  const idle = {};
+  let drawn = false;
+  const ctx = new Proxy({
+    canvas: { width: W, height: H },
+    createLinearGradient() { return { addColorStop() {} }; },
+    createRadialGradient() { return { addColorStop() {} }; },
+    drawImage(image) { if (image === idle) drawn = true; },
+  }, { get: (target, name) => target[name] ?? (() => {}) });
+  render(ctx, g, { idle }, { dpr: 1, scale: 1, ox: 0, oy: 0, vw: W, vh: H,
+    safe: { left: 0, top: 0 } }, { joy: {} });
+  return drawn;
+}
+for (let i = 0; i < 12 && Math.floor(p.invuln * 12) % 2 === 0; i++) tick();
+assert.equal(Math.floor(p.invuln * 12) % 2, 1);
+assert(!playerSpriteDrawn(), 'a fall still blinks');
+assert(travelEdge(g, 'right'));
+finishTravel();
+assert.equal(Math.floor(p.invuln * 12) % 2, 1);
+assert(playerSpriteDrawn(), 'the sprite stays visible after a slide');
+console.log('PASS slide arrivals stay visible and fall recovery still blinks');
 
 // Walk down from the east, jump onto the stone and clear the gap heading west.
 assert(goToLevel(g, 'rome', 'gate'));
@@ -104,6 +130,8 @@ assert(g.fade.wait > .35);
 g.isScreenReady = () => true;
 finishTravel();
 position(80, 333, 1);
+assert.equal(Math.floor(p.invuln * 12) % 2, 1);
+assert(playerSpriteDrawn(), 'the sprite stays visible after a fade');
 peaceful();
 Object.assign(p, { x: 994, y: 448 });
 g.isScreenReady = () => false;
@@ -319,6 +347,18 @@ walkOut(-1, 'docks-2');
 walkOut(-1, 'docks-1');
 walkOut(-1, 'fields-2');
 landed('fields', 'ostia-path');
+const ostiaArrival = captureProgress(g);
+walkOut(1, 'docks-1');
+position(70, 411, 1);
+assert.equal(g.travelStack.length, ostiaArrival.travelStack.length - 1);
+restoreProgress(g, ostiaArrival);
+walkOut(1, 'docks-1');
+walkOut(-1, 'fields-2');
+walkOut(-1, 'fields-1');
+walkOut(1, 'fields-2');
+walkOut(1, 'fields-3');
+walkOut(-1, 'fields-2');
+console.log('PASS Ostia west-edge round trip, saved return and both countryside neighbors');
 walkOut(-1, 'fields-1');
 walkOut(-1, 'rome-3');
 landed('rome', 'gate');
@@ -514,6 +554,7 @@ assert.deepEqual(totals(), saved);
 assert(!travelEdge(g, 'left'));
 assert(travelDoor(g, 'test'));
 startGame(g);
+removeItem(g, 'armor'); // The armor cave crossing above picks it up.
 assert(!g.fade && !g.travelStack.length);
 assert.equal(g.checkpoint, null);
 const entry = LEVELS[START.level].entries[START.entry];

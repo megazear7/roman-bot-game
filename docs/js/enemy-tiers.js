@@ -12,6 +12,26 @@ const skeletonSize = {
   spriteScale: skeletonScale,
   woundChip: { color: '#f5e5ca', shape: 'bone' },
 };
+const guard = {
+  ...skeletonSize,
+  speed: [75, 95], hp: 2, contactDamage: 1, chaseRange: 160, chaseMultiplier: 1.25,
+  score: 20, hitFlash: { duration: 0.12, color: '#f4f5ff' },
+};
+const elite = {
+  ...skeletonSize,
+  speed: [100, 125], hp: 3, contactDamage: 2, chaseRange: 260, chaseMultiplier: 1.5,
+  score: 35, hitFlash: { duration: 0.12, color: '#fff0ca' },
+};
+const imageSprite = (meta, facing = 1) => ({ ...meta, kind: 'image', facing });
+const botSprite = id => {
+  const meta = M.bots[id];
+  return imageSprite({ bodyH: meta.h, ...meta });
+};
+const mummy = {
+  sprite: botSprite('mummy-bot'),
+  damageSprites: M.enemyDamage['mummy-bot'].map(meta => imageSprite(meta)),
+  woundChip: { color: '#dfc99a', shape: 'chip' },
+};
 
 export const ENEMY_TIERS = {
   slime: {
@@ -24,16 +44,12 @@ export const ENEMY_TIERS = {
   skeleton: {
     id: 'skeleton', sprite: { ...M.skeletons['skeleton-2hp'], kind: 'sheet' },
     damageSprites: M.enemyDamage?.['skeleton-2hp'],
-    ...skeletonSize,
-    speed: [75, 95], hp: 2, contactDamage: 1, chaseRange: 160, chaseMultiplier: 1.25,
-    score: 20, hitFlash: { duration: 0.12, color: '#f4f5ff' },
+    ...guard,
   },
   'skeleton-elite': {
     id: 'skeleton-elite', sprite: { ...M.skeletons['skeleton-3hp'], kind: 'sheet' },
     damageSprites: M.enemyDamage?.['skeleton-3hp'],
-    ...skeletonSize,
-    speed: [100, 125], hp: 3, contactDamage: 2, chaseRange: 260, chaseMultiplier: 1.5,
-    score: 35, hitFlash: { duration: 0.12, color: '#fff0ca' },
+    ...elite,
   },
   'frost-bot': {
     id: 'frost-bot', sprite: { ...M.frostBot, kind: 'sheet' },
@@ -45,9 +61,40 @@ export const ENEMY_TIERS = {
   },
   'scarab-bot': {
     id: 'scarab-bot', sprite: { ...M.scarabBot, kind: 'image', facing: 1 },
+    damageSprites: M.enemyDamage['scarab-bot'].map(meta => imageSprite(meta)),
     width: 52, height: 59,
     speed: [126, 158], hp: 2, contactDamage: 1, chaseRange: 0, chaseMultiplier: 1,
     score: 25, hitFlash: { duration: 0.12, color: '#ffda84' },
+  },
+  'mummy-bot': {
+    ...guard, ...mummy, id: 'mummy-bot', replacesTier: 'skeleton',
+    damageSprites: mummy.damageSprites.slice(0, 1),
+  },
+  'mummy-bot-elite': {
+    ...elite, ...mummy, id: 'mummy-bot-elite', replacesTier: 'skeleton-elite',
+  },
+  'rhine-bot': {
+    ...guard, id: 'rhine-bot', replacesTier: 'skeleton',
+    sprite: botSprite('rhine-bot'),
+    woundChip: { color: '#a9b26b', shape: 'chip' },
+  },
+  'gaul-coast-bot': {
+    id: 'gaul-coast-bot', sprite: botSprite('gaul-coast-bot'),
+    width: 55, height: 69,
+    speed: [72, 96], hp: 2, contactDamage: 1, chaseRange: 155, chaseMultiplier: 1.18,
+    score: 25, hitFlash: { duration: 0.12, color: '#f9d693' },
+  },
+  'britain-bot': {
+    id: 'britain-bot', sprite: botSprite('britain-bot'),
+    width: 58, height: 66,
+    speed: [88, 112], hp: 2, contactDamage: 1, chaseRange: 205, chaseMultiplier: 1.32,
+    score: 30, hitFlash: { duration: 0.12, color: '#ffbb74' },
+  },
+  'wall-bot': {
+    id: 'wall-bot', sprite: botSprite('wall-bot'),
+    width: 62, height: 75,
+    speed: [105, 132], hp: 3, contactDamage: 2, chaseRange: 260, chaseMultiplier: 1.45,
+    score: 40, hitFlash: { duration: 0.12, color: '#dcc8f8' },
   },
 };
 
