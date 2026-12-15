@@ -89,7 +89,7 @@ goes into the background. Each slot in `localStorage` (`romanBot.saves.v1`)
 holds the level and screen, a safe landing position and facing, respawn point,
 lives, score, the spendable coin balance, coin and heart pickups, the last flag,
 inventory and shield condition, the one-time offer, return route history,
-unlocked routes, and the current screen's enemy roster and respawn timer. Airborne saves load at the
+unlocked routes, discovered ports, the Northman’s defeat, and the current screen's enemy roster and respawn timer. Airborne saves load at the
 screen's respawn point. Enemies on other screens still spawn as you enter.
 Saves belong to the current browser and site. If storage is unavailable,
 changes last for the current session.
@@ -98,7 +98,7 @@ The first launch imports the old checkpoint and collected-heart keys into a
 named slot if either contains progress. The old global best score still applies
 across slots.
 
-### Inventory, bronze armor, and the Holy Grail
+### Inventory, armor, and the Holy Grail
 
 Open **Inventory** during play to see the items the current save is carrying.
 The parchment panel pauses the game and releases held movement, attacks, and
@@ -114,7 +114,12 @@ hold to return beside the entrance.
 
 Bronze armor appears in Inventory and puts a shield icon over the last
 heart. The shield absorbs one point of damage when a hit would take the
-last heart. It returns after a game-over respawn or a repair in Alexandria.
+last heart. Egyptian Armor adds a shield on the second-to-last heart when you own both
+sets. If you find Egyptian Armor first, it protects the last heart until you collect
+Bronze Armor. A two-point hit uses one point to break the shield and then applies its
+remaining damage. Game-over restarts restore both owned shields. The Alexandria
+merchant repairs one broken shield per purchase for 5 coins, starting with bronze
+if both are broken.
 
 Each slot saves the IDs it owns in `inventory` and its one-time world pickups
 in `collectedItems`. The two lists start empty on older saves and survive
@@ -202,6 +207,7 @@ plus `docs/js/asset-manifest.js` for the game.
 ./scripts/optimize-assets --alps     # Alpine cave WebPs, stairs and frost bot sheet
 ./scripts/optimize-assets --mountain-trails  # Alpine Heights and Gaul pass WebPs
 ./scripts/optimize-assets --gen4     # armor, shield, merchant, general and soldier WebPs
+./scripts/optimize-assets --gen5     # northern backgrounds, enemies, quest art and glowing blade sheets
 ./scripts/optimize-assets --egypt    # Egypt backgrounds, ship, entrances and scarab
 ./scripts/optimize-assets --north-africa  # Carthage backgrounds
 ./scripts/optimize-assets --rhine   # Rhine frontier backgrounds
@@ -252,6 +258,12 @@ aligns the foreground lips, and blends the seams, including the land route
 from Britain to the Wall. It also trims and scales the three regional enemies
 and Roman general from that folder and the mummy, scarab wound and Rhine sprites
 from `source-assets/monsters/`. The full build includes these assets.
+The Gen 5 rebuild reads the 32 background JPEGs and 12 transparent sprite PNGs
+in `source-assets/gen5/`. It aligns the foreground edges, blends adjacent rooms
+and writes 960×540 WebP backgrounds. The sprites are tightly cropped and resized
+for the game. The rebuild also makes glowing blade variants of the existing
+standing, idle and attack sheets. The game requests those variants near the magic
+sword pickup or when loading a slot that already owns it.
 The wounded rebuild reads five `*-dmgN-raw.png` files from `source-assets/wounded/`
 and writes transparent WebP sheets with the corresponding intact sprite's scale,
 anchor and six-frame bob. This target can run with just the wounded sources and
@@ -369,7 +381,15 @@ black with a loading hint until the destination is ready.
 | Rhine Frontier (`rhine`) | `rhine-1` through `rhine-5` | `gaul-trail` | wall | palisade |
 | Coast of Gaul (`gaul-coast`) | `gaul-coast-1` through `gaul-coast-5` | `mountain-road`, `britain-ship` | wall | wall |
 | Coast of Britain (`britain-coast`) | `britain-coast-1` through `britain-coast-5` | `gaul-ship`, `east` | wall | `hadrians-wall.west` |
-| Hadrian's Wall (`hadrians-wall`) | `hadrians-wall-1` through `hadrians-wall-5` | `west` | `britain-coast.east` | road closed |
+| Hadrian's Wall (`hadrians-wall`) | `hadrians-wall-1` through `hadrians-wall-5` | `west`, `north-road` | `britain-coast.east` | Wall, use the north road sign |
+| The Pict Lands (`pict-lands`) | `pict-lands-1` through `pict-lands-5` | `west`, `east`, `mounds-entrance` | `hadrians-wall.north-road` | `highlands.west` |
+| Burial Mounds · Upper Chambers (`burial-mounds-1`) | `burial-mounds-1-1` through `burial-mounds-1-3` | `west`, `stairs-down` | `pict-lands.mounds-entrance` | Wall, use the stairs |
+| Burial Mounds · Lower Mounds (`burial-mounds-2`) | `burial-mounds-2-1` through `burial-mounds-2-3` | `west`, `stairs-down` | `burial-mounds-1.stairs-down` | Wall, use the stairs |
+| Burial Mounds · Deepest Mounds (`burial-mounds-3`) | `burial-mounds-3-1` through `burial-mounds-3-3` | `west` | `burial-mounds-2.stairs-down` | Wall |
+| The Highlands (`highlands`) | `highlands-1` through `highlands-5` | `west`, `east` | `pict-lands.east` | `mountains.west` |
+| The Mountains (`mountains`) | `mountains-1` through `mountains-5` | `west`, `east` | `highlands.east` | `north-coast.west` |
+| The Pict North Coast (`north-coast`) | `north-coast-1` through `north-coast-5` | `west`, `village-road`, `coastal-travel` | `mountains.east` | Wall |
+| The Pict Village (`pict-village`) | `pict-village-1` through `pict-village-3` | `west` | `north-coast.village-road` | Wall |
 | Alexandria (`alexandria`) | `alexandria-1` through `alexandria-6` | `ship`, `carthage-ship`, `east` | wall | `desert.west` |
 | North Africa · Carthage (`carthage`) | `carthage-1` through `carthage-5` | `ship` | wall | palisade |
 | Egyptian Desert (`desert`) | `desert-1` through `desert-6` | `west`, `east` | `alexandria.east` | `pyramids.west` |
@@ -409,6 +429,11 @@ When you enter `fields-2` along the countryside trail, its east edge leads to `f
 | `gaul-coast-1` | `mountain-road` | Road to the Mountain Pass to Gaul | `gaul-pass.coast-road` |
 | `gaul-coast-5` | `britain-ship` | Sail to Britain | `britain-coast.gaul-ship` after the Grail handoff |
 | `britain-coast-1` | `gaul-ship` | Sail back to the Coast of Gaul | `gaul-coast.britain-ship` |
+| `hadrians-wall-5` | `north-road` | Road to the Pict Lands | `pict-lands.west` |
+| `pict-lands-4` | `mounds-entrance` | Descend into the Burial Mounds | `burial-mounds-1.west` |
+| `burial-mounds-1-3` | `stairs-down` | Descend to the lower mounds | `burial-mounds-2.west` |
+| `burial-mounds-2-3` | `stairs-down` | Descend to the deepest mounds | `burial-mounds-3.west` |
+| `north-coast-4` | `village-road` | Road to the Pict Village | `pict-village.west` |
 | `docks-1` | `boat` | Barge up the Tiber to Rome | `rome.tiber` |
 | `docks-2` | `egypt-ship` | Sail to Alexandria | `alexandria.ship` |
 | `alexandria-1` | `ship` | Sail to the Port of Ostia | `docks.egypt-ship` |
@@ -519,7 +544,8 @@ takes you back to the same harbour.
 **Toward the Great Wall** opens on Britain screen 1. Walk right off screen 5
 to enter Hadrian's Wall. Walk left off Wall screen 1 to return to Britain.
 **Beyond the Wall** opens at the north gate on Wall screen 5, where the sign
-marks the current end of the road. Read each parchment again with **Story**
+leads to the Pict Lands. Hold at the sign just east of the checkpoint flag.
+Read each parchment again with **Story**
 on its screen or from the pause menu's **Journal**.
 
 | Region | Enemies on screens 1–5 | Coins on screens 1–5 | Heart | Flag |
@@ -528,6 +554,64 @@ on its screen or from the pause menu's **Journal**.
 | Coast of Britain | Slime · Britain bot and slime · 2 Britain bots and slime · 2 Britain bots and 2 slimes · 3 Britain bots and slime | 3, 3, 4, 4, 5 | Screen 2, above the lookout path | Screen 5, at the east road |
 | Hadrian's Wall | 2, 3, 4, 4, 4 Pict raiders | 3, 4, 4, 5, 5 | Screen 3, below the watchtower | Screen 5, east of the open gate |
 
+### The Pict Lands and the village
+
+Hold at **Road to the Pict Lands** on `hadrians-wall-5` at `(928, 440)`. Walk
+west off `pict-lands-1` to return beside that sign. Heading east, cross the five
+Pict Lands screens, the five Highlands screens, and the five Mountains screens
+to reach the North Coast. The right edges of `pict-lands-5`, `highlands-5` and
+`mountains-5` lead into the next region. Each road has a checkpoint flag,
+coins and a collectible heart. Jump the exposed ravine on `pict-lands-3`.
+
+The Burial Mounds branch off at the **Descend into the Burial Mounds** stairs
+on `pict-lands-4` at `(720, 452)`, toward the right side of the standing-stone
+clearing. Cross three rooms at each depth. The stairs near the east end of
+`burial-mounds-1-3` and `burial-mounds-2-3` each descend another level.
+Walk west out of any first chamber to return beside the entry stairs. Wights
+give way to faster, two-damage guardians in larger groups. Flags mark the last
+room at each depth. In `burial-mounds-3-3`, jump in front of the green
+sarcophagus to touch the glowing **Magic Sword** at `(664, 314)`. It replaces the
+gladius with a glowing blade, deals two damage per swing and appears in Inventory.
+
+On `north-coast-4`, hold at **Road to the Pict Village** at `(825, 451)`. Five
+friendly villagers flank you on arrival. **The Chief’s Price** sends you to the bottom
+of the Great Pyramid for the wild northman who looted the village. Follow the same
+road back through Britain and Gaul to reach Ostia. If the one-time passage from the
+general is available, it can shorten the return. Otherwise, the Mountain Pass and
+Italian Countryside link back to Ostia overland. Use the gangplank in `docks-2` for Egypt.
+
+Once you defeat the Northman, **The Northman Falls** records his defeat. Return to the
+chief for **The Gate Opens**, then walk east to the cage by the chief’s hall
+in `pict-village-3`. Approach the wife for **Beyond the Rhine**. The children
+were taken beyond the Rhine, and the wife can now leave from the jetty. There
+are no enemies in the village. Walk west out of `pict-village-1` to return to
+`north-coast-4`, then continue east to the jetty on `north-coast-5`.
+
+### Coastal travel
+
+The first visit to the jetty unlocks the coastal network per save slot and plays
+the free voyage to Ostia with the wife. She will return home to rebuild while the
+hero continues looking for the children. **Home to Ostia** records that farewell
+in the Journal. Reduce Motion shows a stationary ship during the short departure.
+The game resumes on the raised walkway of `docks-2`.
+
+Visit a port’s screen to discover it. Older slots also recover port discoveries
+from the coastal clues already in their Journal. After the first voyage, stand at its
+**Book coastal passage** sign and hold the normal action control until the ring
+fills. The marble-and-gold menu lists the other ports you’ve discovered in that
+save. Choose a destination to pay 50 coins and arrive beside its sign. **Close**
+or `Escape` leaves the current port with your coins. The existing gangplanks
+still run their normal routes.
+
+| Port | Screen | Booking sign |
+| --- | --- | --- |
+| Port of Ostia | `docks-2` | Raised walkway at `(651, 338)` |
+| Alexandria | `alexandria-1` | Quay west of the Ostia gangplank at `(481, 477)` |
+| Carthage | `carthage-1` | Raised harbor parapet at `(550, 354)` |
+| Coast of Gaul | `gaul-coast-5` | Between the general and Britain’s gangplank at `(748, 441)` |
+| Coast of Britain | `britain-coast-1` | West of the Gaul gangplank at `(68, 452)` |
+| Pict North Coast | `north-coast-5` | Below the jetty at `(787, 451)` |
+
 ### Egypt
 
 Hold at the gangplank on Port of Ostia screen 2, `docks-2`, beside the moored
@@ -535,7 +619,7 @@ ship. The matching gangplank on Alexandria screen 1 sails back to the same quay.
 In `alexandria-2`, stand at the orange merchant's stall near the middle of
 the street at `(505, 477)` and hold the action control to open the shop.
 Restore one missing heart for 10 coins, or repair a spent shield for 5 coins
-if you own bronze armor. The shop pauses play and saves the updated balance
+if you own either set of armor. Each repair restores one shield. The shop pauses play and saves the updated balance
 and health with each purchase. Choose **Leave shop** or press `Escape` to close.
 
 Walk east through Alexandria's gate to the Desert and across the Giza plateau to
@@ -547,11 +631,15 @@ and Burial Depths, respectively. Walk west out of screen 1 of any depth to
 return beside its entrance or stairs. Each depth gets darker and the gaps
 widen between ledges. A fall costs a heart and returns the bot to that room's
 arrival bank, preserving collected items, score and the saved checkpoint.
-The burial chamber on D3 screen 6 ends at a sealed wall.
+The burial chamber on D3 screen 6 (`pyramid-d3-6`) ends at a sealed wall.
+The wild Northman patrols its right-hand floor at x=748–960, before the
+checkpoint flag. He has 12 HP, deals two damage and stays defeated across
+deaths, revisits and reloads in that slot.
 
 The Desert heart hangs high above the oasis gap on screen 3. The D2 heart is
-above the highest central shelf on screen 5. Reach that shelf and jump again
-to collect it.
+above the highest central shelf on screen 5. The **Egyptian Armor** floats above
+that same shelf at `(518, 271)` in `pyramid-d2-5`. Reach the shelf and touch
+the armor, then jump higher to collect the heart.
 
 | Zone | Patrol slots by screen, west to east |
 | --- | --- |
@@ -560,7 +648,7 @@ to collect it.
 | Pyramids | 2, 3, 2, 3, 3, 2 scarabs |
 | Pyramid D1 | 1 scarab + 1 mummy on screens 1–4 and 6. Screen 5 has 2 scarabs + 1 mummy. |
 | Pyramid D2 | 1 scarab + 1 elite mummy on screens 2 and 6. Screens 1, 3 and 4 also have 1 regular mummy. Screen 5 has 1 scarab + 2 elite mummies. |
-| Pyramid D3 | 1 scarab per room plus 1, 2, 2, 3, 3, 2 elite mummies. |
+| Pyramid D3 | 1 scarab per room plus 1, 2, 2, 3, 3, 1 elite mummies. The Northman is in room 6. |
 
 The D2 and D3 patrols move 5% and 15% faster. The pyramid guard roles use
 two-hit and three-hit mummies with wounded poses aligned to their intact body.
@@ -768,10 +856,15 @@ all 15 coins, the jump for the temple heart, the last-screen checkpoint,
 the palisade, and ground and door clearance for every patrol.
 The coast tests cover the input-driven route from Rome to the Gaul sign, the
 return sign, the saved Grail handoff and ship round trip, the Britain–Wall
-crossing and closed north road, all fifteen screen crossings and patrol
+crossing and the road into the Pict Lands, all fifteen screen crossings and patrol
 rosters, the Journal clues, and the one-time paid passage. They also cover the
 Alpine Heights entrance flag, the armor cave round trip, armor ownership and
 shield recovery, and the Alexandria merchant's per-slot purchases.
+The Pict Lands tests cover the 32 new backgrounds, enemy spawn clearance,
+Burial Mounds stairs, sword damage, both shields, the village gates, the
+per-slot Northman defeat and Journal clues, and the first voyage and paid
+port routes. The level checker verifies the new item jumps and both directions
+through every new screen.
 The deeper dungeon tests cover walking into pits, respawning on the arrival bank,
 preserving checkpoints and pickups, game over, and ground and stair clearance
 for both skeleton rosters. The level checker verifies the westbound wall-jump

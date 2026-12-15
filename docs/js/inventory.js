@@ -1,4 +1,4 @@
-import { HEAL_PRICE, REPAIR_PRICE } from './game.js';
+import { COASTAL_PRICE, HEAL_PRICE, REPAIR_PRICE } from './game.js';
 import { ITEMS } from './items.js';
 
 function animateDialog(root, panel, reducedMotion, opening) {
@@ -99,9 +99,9 @@ export function createTradeDialog({ pause, resume, reducedMotion, actions }) {
   const root = get('dialog'), panel = get('panel'), heading = get('heading');
   const description = get('description'), balance = get('balance');
   const heal = get('heal'), repair = get('repair'), accept = get('accept'), done = get('close');
+  const destinations = get('destinations');
   heal.textContent = `Restore a heart · ${HEAL_PRICE} coins`;
   repair.textContent = `Repair shield · ${REPAIR_PRICE} coins`;
-  const buttons = [heal, repair, accept, done];
   let interaction;
   let opening;
   let closing = false;
@@ -118,13 +118,30 @@ export function createTradeDialog({ pause, resume, reducedMotion, actions }) {
     if (!root.hidden) return;
     interaction = next;
     const shop = next.kind === 'shop';
-    heading.textContent = shop ? 'Alexandria Merchant' : 'Passage to Ostia';
-    description.textContent = shop
-      ? 'Restore one heart or repair the shield on your bronze armor.'
-      : `“I can take you to the Port of Ostia for ${next.passage.price} coins. Do we have a deal?”`;
+    const coastal = next.kind === 'coastal';
+    const ports = coastal ? actions.destinations() : [];
+    heading.textContent = shop ? 'Alexandria Merchant' : coastal ? 'Coastal Passage' : 'Passage to Ostia';
+    if (shop) description.textContent = 'Restore one heart or repair one damaged shield.';
+    else if (coastal) {
+      description.textContent = ports.length
+        ? `Choose a discovered port. Each voyage costs ${COASTAL_PRICE} coins.`
+        : 'Visit another port to add it to the sailing routes.';
+    } else {
+      description.textContent = `“I can take you to the Port of Ostia for ${next.passage.price} coins. Do we have a deal?”`;
+    }
+    destinations.replaceChildren();
+    for (const port of ports) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = port.name;
+      button.disabled = actions.coins() < COASTAL_PRICE;
+      button.addEventListener('click', () => { if (!closing && actions.sail(port.level)) close(); });
+      destinations.append(button);
+    }
+    destinations.hidden = !ports.length;
     heal.hidden = repair.hidden = !shop;
-    accept.hidden = shop;
-    done.textContent = shop ? 'Leave shop' : 'Decline';
+    accept.hidden = shop || coastal;
+    done.textContent = shop ? 'Leave shop' : coastal ? 'Close' : 'Decline';
     refresh();
     root.hidden = false;
     pause();
@@ -159,7 +176,8 @@ export function createTradeDialog({ pause, resume, reducedMotion, actions }) {
     event.stopImmediatePropagation();
     if (event.key === 'Tab') {
       event.preventDefault();
-      const available = buttons.filter(button => !button.hidden && !button.disabled);
+      const available = [...destinations.children, heal, repair, accept, done]
+        .filter(button => !button.hidden && !button.disabled);
       const index = available.indexOf(document.activeElement);
       const next = index < 0 ? (event.shiftKey ? available.length - 1 : 0) :
         (index + (event.shiftKey ? -1 : 1) + available.length) % available.length;

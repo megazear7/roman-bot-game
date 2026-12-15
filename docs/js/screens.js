@@ -785,7 +785,7 @@ const BURIAL_STAIRS = routeDoor('stairs-down', 'stairs-down-sand', 943, 373, 143
   'Descend to the Burial Depths', 'pyramid-d3', 'west');
 
 const egyptEnemyTiers = {
-  slime: 'slime', scarab: 'scarab-bot', guard: 'mummy-bot', elite: 'mummy-bot-elite',
+  slime: 'slime', scarab: 'scarab-bot', guard: 'mummy-bot', elite: 'mummy-bot-elite', nemesis: 'nemesis-northman',
 };
 
 function terrainRooms(prefix, layouts, { tiers = egyptEnemyTiers, darkness = 0, speedScale = 1,
@@ -800,8 +800,10 @@ function terrainRooms(prefix, layouts, { tiers = egyptEnemyTiers, darkness = 0, 
     room.darkness = darkness;
     return room;
   });
-  const [x, y] = flag;
-  rooms.at(-1).flag = { x, y };
+  if (flag) {
+    const [x, y] = flag;
+    rooms.at(-1).flag = { x, y };
+  }
   return rooms;
 }
 
@@ -955,9 +957,21 @@ const PYRAMID_D3 = terrainRooms('pyramid-d3', [
     [['elite', 0, 15, 91], ['scarab', 0, 98, 177], ['elite', 5, 851, 930], ['elite', 5, 940, 1008]],
     [[368, 345], [563, 328], [800, 350]]],
   [[[0, 145, 378], [145, 273, 420], [273, W, 452]],
-    [['scarab', 2, 301, 466], ['elite', 2, 534, 705], ['elite', 2, 746, 898]],
+    [['scarab', 2, 301, 466], ['elite', 2, 534, 705], ['nemesis', 2, 748, 960]],
     [[338, 408], [548, 334], [702, 407]]],
 ], { darkness: .55, speedScale: 1.15, flag: [956, 452] });
+
+PYRAMID_D2[4].items = [{
+  id: 'pyramid-armor', x: 518, y: 271,
+  story: {
+    id: 'egyptian-armor-found', title: 'Armor of the Pharaohs',
+    text: 'With bronze armor, this golden armor shields your second-to-last heart. The merchant in Alexandria can repair it for five coins.',
+  },
+}];
+PYRAMID_D3[5].stories = [{
+  id: 'nemesis-defeated', requires: 'nemesis-defeated', title: 'The Northman Falls',
+  text: 'The wild northman fell in the deepest burial chamber of the Great Pyramid. Return to the chief at the gates of the Pict Village.',
+}];
 
 const MOUNTAIN_ROAD = {
   id: 'mountain-road', kind: 'sign', x: 158, y: 436, w: 56, h: 119,
@@ -984,7 +998,7 @@ const GENERAL = {
 };
 const NORTH_ROAD = {
   id: 'north-road', kind: 'sign', x: 928, y: 440, w: 56, h: 119,
-  label: 'The road north is not yet passable', target: null,
+  label: 'Road to the Pict Lands', target: { level: 'pict-lands', entry: 'west' },
 };
 
 // The foreground banks and lower paths carry the route. The coastal ravine
@@ -1065,6 +1079,176 @@ HADRIANS_WALL[4].stories = [{
   text: 'A sentry at the open north gate saw the raiders march your family through it. They took the captives beyond the Wall, into the hills of the Picts.',
 }];
 
+function roadSign(id, x, y, label, target = null) {
+  return { id, kind: 'sign', x, y, w: 46, h: 98, label, target };
+}
+
+const MOUNDS_ENTRANCE = routeDoor('mounds-entrance', 'stairs-down', 720, 452, 100,
+  'Descend into the Burial Mounds', 'burial-mounds-1', 'west');
+const MOUNDS_D2_STAIRS = routeDoor('stairs-down', 'stairs-down', 805, 462, 100,
+  'Descend to the lower mounds', 'burial-mounds-2', 'west');
+const MOUNDS_D3_STAIRS = routeDoor('stairs-down', 'stairs-down', 800, 461, 100,
+  'Descend to the deepest mounds', 'burial-mounds-3', 'west');
+const VILLAGE_ROAD = roadSign('village-road', 825, 451, 'Road to the Pict Village',
+  { level: 'pict-village', entry: 'west' });
+
+const PICT_LANDS = terrainRooms('pict-lands', [
+  [[[0, 160, 440], [160, W, 452]], [['bot', 1, 207, 405], ['bot', 1, 612, 850]],
+    [[253, 405], [452, 405], [753, 405]]],
+  [[[0, W, 452]], [['bot', 0, 181, 390], ['bot', 0, 486, 663], ['bot', 0, 760, 927]],
+    [[277, 405], [528, 405], [835, 402]]],
+  [[[0, 455, 452], [589, W, 452]], [['bot', 0, 199, 430], ['bot', 1, 626, 831]],
+    [[314, 405], [526, 344], [718, 403]]],
+  [[[0, W, 452]], [['bot', 0, 176, 372], ['bot', 0, 441, 608], ['bot', 0, 841, 992]],
+    [[272, 406], [506, 406], [907, 406]]],
+  [[[0, W, 452]], [['bot', 0, 175, 378], ['bot', 0, 451, 632], ['bot', 0, 680, 839]],
+    [[253, 405], [532, 406], [771, 406], [952, 405]]],
+], {
+  tiers: { bot: 'pict-lands-bot' }, doors: {
+    0: [roadSign('pict-lands-sign', 105, 440, 'The Pict Lands')], 3: [MOUNDS_ENTRANCE],
+  },
+  hearts: { 2: [{ id: 'pict-ravine-heart', x: 517, y: 278 }] }, flag: [902, 452],
+});
+
+const HIGHLANDS = terrainRooms('highlands', [
+  [[[0, W, 452]], [['bot', 0, 190, 379], ['bot', 0, 497, 680], ['bot', 0, 754, 913]],
+    [[276, 406], [553, 405], [809, 406]]],
+  [[[0, W, 452]], [['bot', 0, 161, 347], ['bot', 0, 402, 588], ['bot', 0, 674, 896]],
+    [[238, 405], [506, 407], [795, 406]]],
+  [[[0, 782, 452], [782, 900, 411], [900, W, 452]],
+    [['bot', 0, 187, 420], ['bot', 0, 543, 757], ['bot', 1, 789, 898]],
+    [[259, 404], [622, 406], [861, 365]]],
+  [[[0, W, 452]], [['bot', 0, 150, 333], ['bot', 0, 373, 553], ['bot', 0, 650, 867]],
+    [[234, 405], [487, 401], [752, 406]]],
+  [[[0, W, 452]], [['bot', 0, 168, 328], ['bot', 0, 374, 544], ['bot', 0, 582, 750], ['bot', 0, 779, 897]],
+    [[241, 405], [472, 406], [687, 404], [858, 405]]],
+], {
+  tiers: { bot: 'highlands-bot' }, doors: { 0: [roadSign('highlands-sign', 101, 452, 'The Highlands')] },
+  hearts: { 2: [{ id: 'highland-rock-heart', x: 858, y: 218 }] }, flag: [940, 452],
+});
+
+const MOUNTAINS = terrainRooms('mountains', [
+  [[[0, 152, 452], [152, W, 460]], [['bot', 1, 211, 399], ['bot', 1, 492, 671], ['bot', 1, 744, 917]],
+    [[265, 412], [585, 413], [821, 414]]],
+  [[[0, W, 460]], [['bot', 0, 163, 342], ['bot', 0, 393, 579], ['bot', 0, 662, 875]],
+    [[251, 414], [502, 414], [777, 413]]],
+  [[[0, 732, 460], [732, 847, 420], [847, W, 460]],
+    [['bot', 0, 178, 382], ['bot', 0, 447, 650], ['bot', 1, 739, 838]],
+    [[252, 415], [526, 414], [789, 374]]],
+  [[[0, W, 460]], [['bot', 0, 155, 331], ['bot', 0, 363, 551], ['bot', 0, 590, 779], ['bot', 0, 821, 952]],
+    [[242, 415], [478, 412], [703, 414], [890, 412]]],
+  [[[0, W, 460]], [['bot', 0, 166, 366], ['bot', 0, 443, 638], ['bot', 0, 717, 893]],
+    [[275, 413], [524, 411], [782, 413], [929, 413]]],
+], {
+  tiers: { bot: 'mountain-bot' }, doors: { 0: [roadSign('mountains-sign', 100, 452, 'The Mountains')] },
+  hearts: { 2: [{ id: 'mountain-ice-heart', x: 784, y: 237 }] }, flag: [943, 460],
+});
+
+const NORTH_COAST = terrainRooms('north-coast', [
+  [[[0, 152, 460], [152, W, 451]], [['bot', 1, 191, 402], ['bot', 1, 496, 677], ['bot', 1, 755, 915]],
+    [[269, 405], [579, 404], [806, 405]]],
+  [[[0, W, 451]], [['bot', 0, 164, 339], ['bot', 0, 373, 562], ['bot', 0, 667, 892]],
+    [[242, 404], [495, 405], [798, 404]]],
+  [[[0, W, 451]], [['bot', 0, 174, 333], ['bot', 0, 360, 542], ['bot', 0, 590, 767], ['bot', 0, 801, 968]],
+    [[248, 405], [465, 404], [672, 405], [900, 405]]],
+  [[[0, W, 451]], [['bot', 0, 159, 353], ['bot', 0, 396, 551], ['bot', 0, 574, 731]],
+    [[219, 405], [521, 404], [681, 404]]],
+  [[[0, W, 451]], [], [[271, 404], [465, 405], [928, 405]]],
+], {
+  tiers: { bot: 'north-coast-bot' }, doors: {
+    0: [roadSign('north-coast-sign', 103, 460, 'The Pict North Coast')],
+    3: [VILLAGE_ROAD, {
+      ...roadSign('jetty-road', 955, 451, 'East to the jetty'), requires: 'wife-freed',
+      lockedLabel: 'The Pict chief has closed the jetty',
+    }],
+  },
+  hearts: { 2: [{ id: 'north-coast-heart', x: 555, y: 254 }] }, flag: [948, 451],
+});
+NORTH_COAST[3].rightRequires = 'wife-freed';
+
+const moundTiers = { wight: 'barrow-wight-bot', guardian: 'barrow-guardian-bot' };
+const MOUNDS_D1 = terrainRooms('burial-mounds-1', [
+  [[[0, W, 462]], [['wight', 0, 217, 432], ['wight', 0, 629, 859]], [[288, 415], [724, 414]]],
+  [[[0, W, 462]], [['wight', 0, 195, 411], ['wight', 0, 513, 727], ['wight', 0, 769, 931]],
+    [[293, 414], [610, 415], [862, 415]]],
+  [[[0, W, 462]], [['wight', 0, 175, 370], ['wight', 0, 418, 653]], [[264, 415], [571, 416], [931, 416]]],
+], {
+  tiers: moundTiers, darkness: .15, doors: {
+    0: [roadSign('mounds-sign', 105, 462, 'The Burial Mounds · Upper Chambers')],
+    2: [MOUNDS_D2_STAIRS],
+  }, flag: [940, 462],
+});
+const MOUNDS_D2 = terrainRooms('burial-mounds-2', [
+  [[[0, W, 461]], [['wight', 0, 202, 380], ['guardian', 0, 435, 654], ['wight', 0, 703, 917]],
+    [[286, 415], [543, 414], [818, 414]]],
+  [[[0, W, 461]], [['wight', 0, 160, 338], ['guardian', 0, 381, 596], ['wight', 0, 648, 908]],
+    [[237, 415], [500, 413], [758, 415]]],
+  [[[0, W, 461]], [['wight', 0, 163, 310], ['guardian', 0, 343, 488], ['guardian', 0, 518, 655]],
+    [[228, 416], [422, 413], [594, 415], [937, 415]]],
+], {
+  tiers: moundTiers, darkness: .24, speedScale: 1.06, doors: {
+    0: [roadSign('lower-mounds-sign', 105, 461, 'The Lower Mounds')], 2: [MOUNDS_D3_STAIRS],
+  },
+  hearts: { 1: [{ id: 'green-vault-heart', x: 504, y: 259 }] }, flag: [940, 461],
+});
+const MOUNDS_D3 = terrainRooms('burial-mounds-3', [
+  [[[0, W, 460]], [['wight', 0, 175, 328], ['guardian', 0, 382, 542], ['guardian', 0, 568, 729],
+    ['guardian', 0, 774, 965]], [[223, 412], [462, 413], [657, 411], [866, 412]]],
+  [[[0, 454, 460], [637, 704, 423, 449], [654, W, 460]],
+    [['guardian', 0, 170, 311], ['wight', 0, 319, 450], ['guardian', 2, 707, 851],
+      ['guardian', 2, 866, 1005]], [[248, 413], [401, 413], [544, 346], [784, 413], [927, 413]]],
+  [[[0, W, 460]], [['guardian', 0, 169, 341], ['guardian', 0, 395, 560], ['guardian', 0, 598, 754],
+    ['guardian', 0, 787, 965]], [[233, 414], [490, 413], [687, 411], [902, 414]]],
+], {
+  tiers: moundTiers, darkness: .36, speedScale: 1.12, doors: {
+    0: [roadSign('deepest-mounds-sign', 105, 460, 'The Deepest Mounds')],
+  },
+  hearts: { 2: [{ id: 'sarcophagus-heart', x: 547, y: 256 }] }, flag: [947, 460],
+});
+MOUNDS_D3[2].items = [{
+  id: 'magic-sword', x: 664, y: 314,
+  story: {
+    id: 'magic-sword-found', title: 'The Barrow Blade',
+    text: 'The light in the old blade still burns. It replaces your gladius and deals two points of damage with every swing.',
+  },
+}];
+
+const PICT_VILLAGE = terrainRooms('pict-village', [
+  [[[0, W, 456]], [], []],
+  [[[0, W, 456]], [], [[264, 408], [540, 408], [779, 407]]],
+  [[[0, W, 456]], [], [[251, 408], [473, 408]]],
+], { doors: {
+  0: [roadSign('village-sign', 58, 456, 'The Pict Village')],
+}, flag: [939, 456] });
+PICT_VILLAGE[0].doors.push({
+  id: 'chief', kind: 'pict-chief', x: 499, y: 456, w: 85, h: 99, target: null,
+  label: 'Talk to the Pict chief', chief: true,
+});
+PICT_VILLAGE[0].rightRequires = 'village-open';
+PICT_VILLAGE[0].gate = { x: 570, y: 391, requires: 'village-open' };
+PICT_VILLAGE[0].villagers = [117, 196, 265, 391, 452].map(x => ({ x, y: 456 }));
+PICT_VILLAGE[0].stories = [{
+  id: 'chief-nemesis', title: 'The Chief’s Price',
+  text: 'Five Picts surround you at the barred gate. Their chief steps forward. “Your wife is inside. I’ll open the gate when you kill the wild northman who looted our village. He sailed to a faraway land called Egypt to plunder the pyramids. Find him there.”',
+}, {
+  id: 'chief-opens-village', requires: 'nemesis-defeated', unlocks: 'village-open',
+  title: 'The Gate Opens',
+  text: '“The northman is dead. You’ve kept your word,” says the chief. “My people will open the gate. Your wife is by the cage past the chief’s hall.”',
+}];
+PICT_VILLAGE[1].villagers = [180, 516, 837].map(x => ({ x, y: 456 }));
+PICT_VILLAGE[2].wife = { x: 811, y: 456 };
+PICT_VILLAGE[2].stories = [{
+  id: 'wife-beyond-rhine', unlocks: 'wife-freed', title: 'Beyond the Rhine',
+  at: { x: 811, y: 456, radius: 96 },
+  text: 'You free your wife by the chief’s hall. “They took our children beyond the Rhine,” she says. “The chief has opened the jetty. Let’s go down to the ship together.”',
+}];
+
+const COASTAL_VOYAGE_STORY = {
+  id: 'ostia-family-voyage', title: 'Home to Ostia',
+  text: 'You reach Ostia with your wife. “I’ll follow the children beyond the Rhine,” you tell her. “I’ll go home and start rebuilding,” she says. The captains now offer passage between discovered ports for fifty coins.',
+};
+DOCKS_2.stories.unshift({ ...COASTAL_VOYAGE_STORY, requires: 'family-voyage-arrived' });
+
 function terrainLevel(rooms, name, left, right, { arrivalDoors = {}, exitDoor } = {}) {
   const last = rooms.length - 1;
   const entries = {};
@@ -1090,6 +1274,7 @@ export const SCREENS = [
   ALPS_1, ALPS_2, ALPS_3, ALPS_4, ALPS_5, ALPS_6,
   ARMOR_CAVE,
   ...HEIGHTS, ...GAUL, ...RHINE, ...GAUL_COAST, ...BRITAIN_COAST, ...HADRIANS_WALL,
+  ...PICT_LANDS, ...MOUNDS_D1, ...MOUNDS_D2, ...MOUNDS_D3, ...HIGHLANDS, ...MOUNTAINS, ...NORTH_COAST, ...PICT_VILLAGE,
   ...ALEXANDRIA, ...DESERT, ...PYRAMIDS, ...PYRAMID_D1, ...PYRAMID_D2, ...PYRAMID_D3, ...CARTHAGE,
 ];
 
@@ -1199,7 +1384,23 @@ export const LEVELS = {
   'britain-coast': terrainLevel(BRITAIN_COAST, 'Coast of Britain', 'wall',
     { level: 'hadrians-wall', entry: 'west' }, { arrivalDoors: { 0: GAUL_SHIP } }),
   'hadrians-wall': terrainLevel(HADRIANS_WALL, 'Hadrian’s Wall',
-    { level: 'britain-coast', entry: 'east' }, 'wall'),
+    { level: 'britain-coast', entry: 'east' }, 'wall', { exitDoor: NORTH_ROAD }),
+  'pict-lands': terrainLevel(PICT_LANDS, 'The Pict Lands',
+    { level: 'hadrians-wall', entry: 'north-road' }, { level: 'highlands', entry: 'west' }),
+  'burial-mounds-1': terrainLevel(MOUNDS_D1, 'Burial Mounds · Upper Chambers',
+    { level: 'pict-lands', entry: 'mounds-entrance' }, 'wall', { exitDoor: MOUNDS_D2_STAIRS }),
+  'burial-mounds-2': terrainLevel(MOUNDS_D2, 'Burial Mounds · Lower Mounds',
+    { level: 'burial-mounds-1', entry: 'stairs-down' }, 'wall', { exitDoor: MOUNDS_D3_STAIRS }),
+  'burial-mounds-3': terrainLevel(MOUNDS_D3, 'Burial Mounds · Deepest Mounds',
+    { level: 'burial-mounds-2', entry: 'stairs-down' }, 'wall'),
+  highlands: terrainLevel(HIGHLANDS, 'The Highlands',
+    { level: 'pict-lands', entry: 'east' }, { level: 'mountains', entry: 'west' }),
+  mountains: terrainLevel(MOUNTAINS, 'The Mountains',
+    { level: 'highlands', entry: 'east' }, { level: 'north-coast', entry: 'west' }),
+  'north-coast': terrainLevel(NORTH_COAST, 'The Pict North Coast',
+    { level: 'mountains', entry: 'east' }, 'wall'),
+  'pict-village': terrainLevel(PICT_VILLAGE, 'The Pict Village',
+    { level: 'north-coast', entry: 'village-road' }, 'wall'),
   alexandria: terrainLevel(ALEXANDRIA, 'Alexandria', 'wall', { level: 'desert', entry: 'west' },
     { arrivalDoors: { 0: ALEXANDRIA_SHIP, 4: ALEXANDRIA_CARTHAGE_SHIP } }),
   carthage: terrainLevel(CARTHAGE, 'North Africa · Carthage', 'wall', 'wall',
@@ -1215,6 +1416,28 @@ export const LEVELS = {
   'pyramid-d3': terrainLevel(PYRAMID_D3, 'Pyramid D3 · Burial Depths',
     { level: 'pyramid-d2', entry: 'stairs-down' }, 'wall'),
 };
+
+for (const [level, index, door] of [
+  ['pict-lands', 3, MOUNDS_ENTRANCE], ['north-coast', 3, VILLAGE_ROAD],
+]) {
+  const room = SCREENS.find(sc => sc.id === LEVELS[level].screens[index]);
+  LEVELS[level].entries[door.id] = { screen: index, ...besideDoor(room, door, door.x) };
+}
+LEVELS['pict-village'].entries.west = { screen: 0, x: 328, y: 456, facing: 'right' };
+
+export const PORTS = Object.fromEntries([
+  ['docks', 1, DOCKS_2, 651, 338, 'Port of Ostia', 'ostia-alexandria-rumor'],
+  ['alexandria', 0, ALEXANDRIA[0], 481, 477, 'Alexandria', 'alexandria-gaul-trail'],
+  ['carthage', 0, CARTHAGE[0], 550, 354, 'Carthage', 'carthage-britain-passage'],
+  ['gaul-coast', 4, GAUL_COAST[4], 748, 441, 'Coast of Gaul', 'gaul-general-passage'],
+  ['britain-coast', 0, BRITAIN_COAST[0], 68, 452, 'Coast of Britain', 'britain-captives-north'],
+  ['north-coast', 4, NORTH_COAST[4], 787, 451, 'Pict North Coast'],
+].map(([level, index, room, x, y, name, discoveryClue]) => {
+  const marker = { ...roadSign('coastal-travel', x, y, 'Book coastal passage'), port: level };
+  room.port = marker;
+  LEVELS[level].entries['coastal-travel'] = { screen: index, ...besideDoor(room, marker, x) };
+  return [level, { level, entry: 'coastal-travel', name, discoveryClue }];
+}));
 
 export const START = { level: 'rome', entry: 'start' };
 export const screenAt = (level, index) => SCREENS.find(sc => sc.id === level.screens[index]);

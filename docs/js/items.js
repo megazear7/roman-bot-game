@@ -6,6 +6,16 @@ export const ITEMS = {
     description: 'A golden chalice from the Abyss Crypts. A Roman general on the coast of Gaul seeks it.',
     draw: drawChalice,
   },
+  'magic-sword': {
+    name: 'Magic Sword',
+    description: 'The glowing Barrow Blade replaces your gladius and deals two damage with each sword strike.',
+    sprite: M.equipment['magic-sword'],
+  },
+  'pyramid-armor': {
+    name: 'Egyptian Armor',
+    description: 'Shields the second-to-last heart alongside Bronze Armor, or the last heart on its own. It returns on checkpoint restart and costs five coins to repair in Alexandria.',
+    sprite: M.equipment['pyramid-armor'],
+  },
   armor: {
     name: 'Bronze Armor',
     description: 'The shield absorbs one point of damage when your last heart is threatened. It returns when you respawn or pay the Alexandria merchant to repair it.',

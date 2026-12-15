@@ -377,6 +377,102 @@ export default {
     },
     "hadrians-wall-5": {
       "image": "./assets/hadrians-wall-5.webp"
+    },
+    "pict-lands-1": {
+      "image": "./assets/pict-lands-1.webp"
+    },
+    "pict-lands-2": {
+      "image": "./assets/pict-lands-2.webp"
+    },
+    "pict-lands-3": {
+      "image": "./assets/pict-lands-3.webp"
+    },
+    "pict-lands-4": {
+      "image": "./assets/pict-lands-4.webp"
+    },
+    "pict-lands-5": {
+      "image": "./assets/pict-lands-5.webp"
+    },
+    "highlands-1": {
+      "image": "./assets/highlands-1.webp"
+    },
+    "highlands-2": {
+      "image": "./assets/highlands-2.webp"
+    },
+    "highlands-3": {
+      "image": "./assets/highlands-3.webp"
+    },
+    "highlands-4": {
+      "image": "./assets/highlands-4.webp"
+    },
+    "highlands-5": {
+      "image": "./assets/highlands-5.webp"
+    },
+    "mountains-1": {
+      "image": "./assets/mountains-1.webp"
+    },
+    "mountains-2": {
+      "image": "./assets/mountains-2.webp"
+    },
+    "mountains-3": {
+      "image": "./assets/mountains-3.webp"
+    },
+    "mountains-4": {
+      "image": "./assets/mountains-4.webp"
+    },
+    "mountains-5": {
+      "image": "./assets/mountains-5.webp"
+    },
+    "north-coast-1": {
+      "image": "./assets/north-coast-1.webp"
+    },
+    "north-coast-2": {
+      "image": "./assets/north-coast-2.webp"
+    },
+    "north-coast-3": {
+      "image": "./assets/north-coast-3.webp"
+    },
+    "north-coast-4": {
+      "image": "./assets/north-coast-4.webp"
+    },
+    "north-coast-5": {
+      "image": "./assets/north-coast-5.webp"
+    },
+    "pict-village-1": {
+      "image": "./assets/pict-village-1.webp"
+    },
+    "pict-village-2": {
+      "image": "./assets/pict-village-2.webp"
+    },
+    "pict-village-3": {
+      "image": "./assets/pict-village-3.webp"
+    },
+    "burial-mounds-1-1": {
+      "image": "./assets/burial-mounds-1-1.webp"
+    },
+    "burial-mounds-1-2": {
+      "image": "./assets/burial-mounds-1-2.webp"
+    },
+    "burial-mounds-1-3": {
+      "image": "./assets/burial-mounds-1-3.webp"
+    },
+    "burial-mounds-2-1": {
+      "image": "./assets/burial-mounds-2-1.webp"
+    },
+    "burial-mounds-2-2": {
+      "image": "./assets/burial-mounds-2-2.webp"
+    },
+    "burial-mounds-2-3": {
+      "image": "./assets/burial-mounds-2-3.webp"
+    },
+    "burial-mounds-3-1": {
+      "image": "./assets/burial-mounds-3-1.webp"
+    },
+    "burial-mounds-3-2": {
+      "image": "./assets/burial-mounds-3-2.webp"
+    },
+    "burial-mounds-3-3": {
+      "image": "./assets/burial-mounds-3-3.webp"
     }
   },
   "doors": {
@@ -428,6 +524,11 @@ export default {
     "roman-general-v2": {
       "src": "./assets/roman-general-v2.webp",
       "w": 144,
+      "h": 192
+    },
+    "pict-chief": {
+      "src": "./assets/pict-chief.webp",
+      "w": 189,
       "h": 192
     }
   },
@@ -877,6 +978,41 @@ export default {
       "src": "./assets/wall-bot.webp",
       "w": 177,
       "h": 192
+    },
+    "pict-lands-bot": {
+      "src": "./assets/pict-lands-bot.webp",
+      "w": 180,
+      "h": 192
+    },
+    "barrow-wight-bot": {
+      "src": "./assets/barrow-wight-bot.webp",
+      "w": 167,
+      "h": 192
+    },
+    "barrow-guardian-bot": {
+      "src": "./assets/barrow-guardian-bot.webp",
+      "w": 192,
+      "h": 186
+    },
+    "highlands-bot": {
+      "src": "./assets/highlands-bot.webp",
+      "w": 192,
+      "h": 192
+    },
+    "mountain-bot": {
+      "src": "./assets/mountain-bot.webp",
+      "w": 168,
+      "h": 192
+    },
+    "north-coast-bot": {
+      "src": "./assets/north-coast-bot.webp",
+      "w": 181,
+      "h": 192
+    },
+    "nemesis-northman": {
+      "src": "./assets/nemesis-northman.webp",
+      "w": 224,
+      "h": 219
     }
   },
   "equipment": {
@@ -894,6 +1030,36 @@ export default {
       "src": "./assets/roman-soldier.webp",
       "w": 159,
       "h": 192
+    },
+    "pict-villager": {
+      "src": "./assets/pict-villager.webp",
+      "w": 178,
+      "h": 192
+    },
+    "magic-sword": {
+      "src": "./assets/magic-sword.webp",
+      "w": 179,
+      "h": 192
+    },
+    "pyramid-armor": {
+      "src": "./assets/pyramid-armor.webp",
+      "w": 192,
+      "h": 183
+    },
+    "coastal-ship": {
+      "src": "./assets/coastal-ship.webp",
+      "w": 440,
+      "h": 418
     }
+  },
+  "magicBlade": {
+    "idle": "./assets/magic-idle.webp",
+    "attack": "./assets/magic-attack.webp",
+    "idleAnimations": [
+      "./assets/magic-idle-1.webp",
+      "./assets/magic-idle-2.webp",
+      "./assets/magic-idle-3.webp",
+      "./assets/magic-idle-4.webp"
+    ]
   }
 };

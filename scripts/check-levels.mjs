@@ -6,7 +6,7 @@ import { ENEMY_TIERS, enemySpawn } from '../docs/js/enemy-tiers.js';
 import { HEART_BOB, touchesHeart, touchesItem } from '../docs/js/game.js';
 import { ITEMS } from '../docs/js/items.js';
 import { INTRO_BACKGROUND_SCREEN, INTRO_GEAR_X, INTRO_IMPACT_X, createIntro } from '../docs/js/intro.js';
-import { LEVELS, SCREENS, START, W, H, screenAt } from '../docs/js/screens.js';
+import { LEVELS, PORTS, SCREENS, START, W, H, screenAt } from '../docs/js/screens.js';
 import {
   STEP, GRAVITY, JUMP_V, RUN_SPEED, PLAYER_W, steer, moveBody, canStand, edgePoint, besideDoor,
 } from '../docs/js/world.js';
@@ -94,10 +94,14 @@ for (const sc of SCREENS) {
   }
 }
 console.log('PASS story data, prologue backdrop and street footing');
-const levelsWithoutHearts = new Set(['armor-cave', 'alexandria', 'pyramids', 'pyramid-d1', 'pyramid-d3']);
+const levelsWithoutHearts = new Set([
+  'armor-cave', 'alexandria', 'pyramids', 'pyramid-d1', 'pyramid-d3', 'burial-mounds-1', 'pict-village',
+]);
+const shortLevels = { 'armor-cave': 1, 'burial-mounds-1': 3, 'burial-mounds-2': 3,
+  'burial-mounds-3': 3, 'pict-village': 3 };
 for (const [id, level] of Object.entries(LEVELS)) {
   assert.equal(level.id, id);
-  assert((id === 'armor-cave' ? level.screens.length === 1 : level.screens.length >= 4) && level.name, id);
+  assert((shortLevels[id] ? level.screens.length === shortLevels[id] : level.screens.length >= 4) && level.name, id);
   let hearts = 0;
   for (const [index, screenId] of level.screens.entries()) {
     const sc = screenAt(level, index);
@@ -267,7 +271,13 @@ console.log('PASS mountain trail art, links, summit chasm, bridges, rosters and 
 
 const heartIds = new Set();
 for (const sc of SCREENS) {
-  const { solids, id, bounds, background, doors } = sc;
+  const { solids, id, bounds, background } = sc;
+  const doors = sc.port ? [...sc.doors, sc.port] : sc.doors;
+  if (sc.port) {
+    const port = PORTS[sc.port.port];
+    checkLink(port, `${id} coastal passage`);
+    assert.equal(screenAt(LEVELS[port.level], LEVELS[port.level].entries[port.entry].screen), sc);
+  }
   assert(background.video ? background.poster : background.image, `${id}: missing background`);
   assert(bounds.left >= 0 && bounds.right <= W && bounds.left < bounds.right, id);
   assert.equal(solids[0].x0, bounds.left, id);
@@ -305,7 +315,9 @@ for (const sc of SCREENS) {
     if (d.target !== null) checkLink(d.target, label);
     if (d.passage) checkLink(d.passage, label + ' paid destination');
   }
-  for (const soldier of sc.soldiers ?? []) assert(canStand(sc, soldier), `${id}: soldier needs safe footing`);
+  for (const npc of [...(sc.soldiers ?? []), ...(sc.villagers ?? []), sc.wife].filter(Boolean)) {
+    assert(canStand(sc, npc), `${id}: NPC needs safe footing`);
+  }
   for (const heart of sc.hearts ?? []) {
     const { id: heartId, x, y } = heart;
     const label = `${id} heart ${heartId}`;

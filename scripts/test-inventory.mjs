@@ -137,7 +137,7 @@ test('real inputs reach the Grail from Rome and pickup is permanent after handof
   assert(g.inventory.has(grailId));
 });
 
-test('all map clues open once per save and the Journal keeps each slot’s discovery order', () => {
+test('entry clues open once per save and the Journal keeps each slot’s discovery order', () => {
   const storage = memoryStorage();
   const saves = createSaveStore(storage);
   const first = saves.create({ storiesSeen: ['dungeon-northbound', 'rome-intro'] });
@@ -155,8 +155,10 @@ test('all map clues open once per save and the Journal keeps each slot’s disco
       travelEdge, 'left', 'britain-coast-1', 'britain-captives-north'],
     ['hadrians-wall', { screen: 3, ...screenAt(LEVELS['hadrians-wall'], 3).respawn.right },
       travelEdge, 'right', 'hadrians-wall-5', 'wall-captives-beyond'],
+    ['north-coast', 'village-road', travelDoor, 'village-road', 'pict-village-1', 'chief-nemesis'],
   ];
-  const triggers = SCREENS.flatMap(screen => (screen.stories ?? []).map(story => `${screen.id}:${story.id}`));
+  const triggers = SCREENS.flatMap(screen => (screen.stories ?? [])
+    .filter(story => !story.requires && !story.at).map(story => `${screen.id}:${story.id}`));
   assert.deepEqual(triggers.sort(), routes.map(([, , , , screen, story]) => `${screen}:${story}`).sort());
 
   const reversedRoutes = routes.slice().reverse();
@@ -248,17 +250,23 @@ test('inventory takes focus and keeps gameplay keys blocked through closing', as
   assert.equal(animations.length, 0);
 });
 
-test('the merchant dialog fades in and out and holds input until it closes', async t => {
+test('merchant and coastal dialogs hold input through their opening and closing fades', async t => {
   const animations = [];
-  const ids = ['dialog', 'panel', 'heading', 'description', 'balance', 'heal', 'repair', 'accept', 'close'];
+  const ids = ['dialog', 'panel', 'heading', 'description', 'balance', 'heal', 'repair', 'accept', 'close', 'destinations'];
   const elements = Object.fromEntries(ids.map(id => [`trade-${id}`, Object.assign(new EventTarget(), {
     hidden: id === 'dialog',
+    children: [],
+    replaceChildren() { this.children = []; },
+    append(button) { this.children.push(button); },
     focus() { document.activeElement = this; },
     animate(frames) { return { finished: new Promise(resolve => animations.push({ frames, resolve })) }; },
   })]));
   const window = new EventTarget();
   globalThis.addEventListener = window.addEventListener.bind(window);
-  globalThis.document = { getElementById: id => elements[id] };
+  globalThis.document = {
+    getElementById: id => elements[id],
+    createElement: () => Object.assign(new EventTarget(), { focus() { document.activeElement = this; } }),
+  };
   t.after(() => {
     delete globalThis.addEventListener;
     delete globalThis.document;
@@ -275,6 +283,8 @@ test('the merchant dialog fades in and out and holds input until it closes', asy
       canHeal: () => coins >= 10,
       canRepair: () => false,
       buy: () => { coins -= 10; return true; },
+      destinations: () => [{ level: 'alexandria', name: 'Alexandria' }, { level: 'carthage', name: 'Carthage' }],
+      sail: level => { signals.push(level); return true; },
       dismiss: () => signals.push('dismiss'),
     },
   });
@@ -307,6 +317,29 @@ test('the merchant dialog fades in and out and holds input until it closes', asy
   assert(!elements['trade-accept'].hidden);
   key('Escape');
   await new Promise(setImmediate);
+  assert(!dialog.isOpen());
+  assert.equal(animations.length, 0);
+
+  const destinations = elements['trade-destinations'];
+  coins = 49;
+  dialog.show({ kind: 'coastal' });
+  assert.equal(elements['trade-heading'].textContent, 'Coastal Passage');
+  assert.match(elements['trade-description'].textContent, /50 coins/);
+  assert.deepEqual(destinations.children.map(button => button.textContent), ['Alexandria', 'Carthage']);
+  assert(destinations.children.every(button => button.disabled));
+  key('Tab');
+  assert.equal(document.activeElement, elements['trade-close']);
+  key('Escape');
+  await new Promise(setImmediate);
+  coins = 50;
+  dialog.show({ kind: 'coastal' });
+  key('Tab');
+  assert.equal(document.activeElement, destinations.children[0]);
+  key('Tab');
+  assert.equal(document.activeElement, destinations.children[1]);
+  destinations.children[1].dispatchEvent(new Event('click'));
+  await new Promise(setImmediate);
+  assert.deepEqual(signals.slice(-4), ['pause', 'carthage', 'dismiss', 'resume']);
   assert(!dialog.isOpen());
   assert.equal(animations.length, 0);
 });

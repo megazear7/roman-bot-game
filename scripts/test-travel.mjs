@@ -16,7 +16,10 @@ Object.defineProperty(globalThis, 'localStorage', { value: {
 } });
 const g = createGame();
 // The story tests cover dismissal. These crossings focus on geometry and transitions.
-for (const screen of SCREENS) for (const story of screen.stories ?? []) g.storiesSeen.add(story.id);
+for (const screen of SCREENS) {
+  for (const story of screen.stories ?? []) g.storiesSeen.add(story.id);
+  for (const item of screen.items ?? []) if (item.story) g.storiesSeen.add(item.story.id);
+}
 const p = g.player;
 const tick = (moveX = 0, jumpHeld = false, attack = false) => update(g, STEP, { moveX, jumpHeld, attack });
 function advance(seconds, moveX = 0) {
@@ -240,6 +243,8 @@ function checkSpawns() {
 // Traverse from one outer edge of each level to the other using engine
 // input, including every interior slide. Start each return run at its
 // opposite edge so the traversal also covers the dead ends and shortcuts.
+g.collectedItems.add('pyramid-armor');
+for (const route of ['village-open', 'wife-freed', 'family-voyage-arrived']) g.unlockedRoutes.add(route);
 for (const level of Object.values(LEVELS)) {
   for (const dir of [1, -1]) {
     const from = dir > 0 ? 'left' : 'right';

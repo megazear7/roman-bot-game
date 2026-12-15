@@ -36,7 +36,7 @@ const rosters = {
   'pyramid-d2': [[scarab, guard, elite], [scarab, elite], [scarab, guard, elite], [scarab, guard, elite],
     [scarab, elite, elite], [scarab, elite]],
   'pyramid-d3': [[scarab, elite], [elite, scarab, elite], [elite, scarab, elite],
-    [elite, scarab, elite, elite], [elite, scarab, elite, elite], [scarab, elite, elite]],
+    [elite, scarab, elite, elite], [elite, scarab, elite, elite], [scarab, elite, 'nemesis-northman']],
 };
 const carthageRoster = [[slime], [slime, slime], [slime, scarab], [scarab, scarab], [scarab, scarab]];
 
@@ -202,6 +202,7 @@ test('the oasis crossing and a jump from the tomb shelf collect their hearts', (
   const shelf = g.screen.solids.find(s => s.x0 < heart.x && heart.x < s.x1);
   for (const input of planCrossing(g.screen, g.player, 1)) {
     tick(g, input);
+    if (g.story?.id === 'egyptian-armor-found') dismissStory(g);
     if (g.player.onGround && g.player.y === shelf.top && Math.abs(g.player.vx) < 1) break;
   }
   assert.equal(g.player.y, shelf.top);
