@@ -84,6 +84,37 @@ The first launch imports the old checkpoint and collected-heart keys into a
 named slot if either contains progress. The old global best score still applies
 across slots.
 
+### The Sack of Rome
+
+**New Game** opens on the starting ledge with the unhelmeted bot, his wife and
+their two kids. Purple slimes knock him down and drag his family away. When the
+bot stands, a parchment explains what happened. Tap **Continue** or press
+`Enter` or `Space`, then walk right to collect the helmet and shield and
+reach the arch marked **To Rome**. The arch leads into the normal Rome start.
+The prologue has no active enemies, pickups or pits. The shield is cosmetic.
+**Skip Intro** takes you straight to Rome with the same equipment.
+
+The slot stores `introDone: false` during the prologue and switches it to
+`true` once you finish or skip. **Continue** and **Load Game** resume an
+unfinished prologue at the normal start with equipment and mark it complete.
+Saves from before the prologue keep their saved location and appearance.
+Reduce Motion shortens the scripted beats and removes the parchment and
+exit animations.
+
+### Adding story pop-ups
+
+Add a `stories` array to a screen in [docs/js/screens.js](docs/js/screens.js).
+Each record needs a globally unique `id`, a `title`, and `text`. A story
+with no `at` opens on entry after the screen transition. Use
+`at: { x: 190, y: 420, radius: 26 }` to open it when the player's feet
+enter a circle in world coordinates. The prologue uses the starting screen's
+`introStory` record at the end of its scripted sequence.
+
+The parchment pauses the game, clears held controls, and keeps input locked
+through dismissal. The game autosaves its ID in that slot's `storiesSeen`
+array when the parchment opens, so revisits, reloads and restarts after game
+over preserve the record.
+
 ## Run locally
 
 ```sh
@@ -617,6 +648,8 @@ The sword sound tests cover random selection without repeats and playback after 
 The wall jump tests cover keyboard and joystick controls, solid faces, and the landing reset.
 The save tests cover unique names, slot isolation, deletion, legacy migration,
 fresh starts, enemy snapshots, autosaving at transitions, and input reset.
+The story tests cover entry and proximity triggers, modal pause, once-per-slot
+persistence, the prologue phases, skip, reduced motion and mid-prologue reload.
 
 ```sh
 npm run test:node

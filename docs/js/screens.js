@@ -28,6 +28,11 @@ const SCREEN_1 = {
     right: { x: W - 90, y: 245, facing: 'left' },
   },
   doors: [],
+  introStory: {
+    id: 'rome-intro',
+    title: 'The Sack of Rome',
+    text: 'The barbarians have sacked Rome and taken your family into slavery. You must find them and bring them home to safety.',
+  },
   coins: [
     { x: 190, y: 376 },
     { x: 380, y: 376 },

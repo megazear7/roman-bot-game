@@ -1,0 +1,50 @@
+export const INTRO_GEAR_X = 279;
+export const INTRO_EXIT_X = 424;
+
+const SCENE = [
+  { phase: 'family', seconds: 1.15, reduced: 0.9 },
+  { phase: 'approach', seconds: 1.05, reduced: 0.65 },
+  { phase: 'fall', seconds: 0.48, reduced: 0.45 },
+  { phase: 'abduction', seconds: 2.5, reduced: 1 },
+  { phase: 'rise', seconds: 0.72, reduced: 0.55 },
+];
+export const INTRO_FADE = 0.45;
+
+export function createIntro({ x, y }, story) {
+  return { x, y, dir: 1, phase: SCENE[0].phase, elapsed: 0, progress: 0, story };
+}
+
+export function introAllowsMovement(intro) {
+  return intro.phase === 'gear' || intro.phase === 'exit';
+}
+
+export function updateIntro(intro, dt, moveX, reducedMotion) {
+  intro.elapsed += dt;
+  const scene = SCENE.findIndex(({ phase }) => phase === intro.phase);
+  if (scene >= 0) {
+    const duration = reducedMotion ? SCENE[scene].reduced : SCENE[scene].seconds;
+    intro.progress = Math.min(1, intro.progress + dt / duration);
+    if (intro.progress === 1) {
+      intro.phase = SCENE[scene + 1]?.phase ?? 'story';
+      intro.elapsed = intro.progress = 0;
+      if (intro.phase === 'story') return 'story';
+    }
+  } else if (introAllowsMovement(intro)) {
+    intro.walking = Math.abs(moveX) > .05;
+    intro.x = Math.max(40, Math.min(INTRO_EXIT_X, intro.x + moveX * 185 * dt));
+    if (moveX) intro.dir = Math.sign(moveX);
+    if (intro.phase === 'gear' && Math.abs(intro.x - INTRO_GEAR_X) <= 24) {
+      intro.phase = 'exit';
+      intro.elapsed = 0;
+    }
+    if (intro.phase === 'exit' && intro.x >= INTRO_EXIT_X) {
+      intro.phase = 'depart';
+      intro.elapsed = 0;
+    }
+  } else if (intro.phase === 'depart' && (reducedMotion || intro.elapsed >= INTRO_FADE)) {
+    intro.phase = 'arrival';
+    intro.elapsed = 0;
+  } else if (intro.phase === 'arrival' && (reducedMotion || intro.elapsed >= INTRO_FADE)) {
+    return 'done';
+  }
+}
