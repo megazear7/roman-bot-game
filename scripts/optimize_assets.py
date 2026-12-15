@@ -583,6 +583,28 @@ def build_north_africa():
     return save_room_backgrounds("carthage", paintings)
 
 
+# Original east and west floor heights, followed by the shared height at
+# each join, in the same world coordinates as the collision in screens.js.
+RHINE_JOINS = ((454, 380, 417), (380, 433, 407), (433, 390, 412), (390, 451, 421))
+
+
+def build_rhine():
+    paintings = []
+    for i in range(len(RHINE_JOINS) + 1):
+        name = os.path.join(SRC, "rhine", f"forest-{i + 1}-raw.jpg")
+        with Image.open(name) as source:
+            room = source.convert("RGB").resize((960, 540), Image.Resampling.LANCZOS)
+        left = right = 0
+        if i:
+            _, original, target = RHINE_JOINS[i - 1]
+            left = target - original
+        if i < len(RHINE_JOINS):
+            original, _, target = RHINE_JOINS[i]
+            right = target - original
+        paintings.append(align_room_edges(room, left, right))
+    return save_room_backgrounds("rhine", paintings)
+
+
 def human(n):
     return f"{n / 1024:,.0f} KB" if n < 1024 * 1024 else f"{n / 1048576:,.2f} MB"
 
@@ -597,6 +619,7 @@ def main():
     mode.add_argument("--mountain-trails", action="store_true", help="only build Alpine Heights and Gaul pass art")
     mode.add_argument("--egypt", action="store_true", help="only build Egypt backgrounds and sprites")
     mode.add_argument("--north-africa", action="store_true", help="only build Carthage backgrounds")
+    mode.add_argument("--rhine", action="store_true", help="only build Rhine frontier backgrounds")
     mode.add_argument("--wounded", action="store_true", help="only build wounded enemy sheets")
     mode.add_argument("--hearts", action="store_true", help="only build collectible heart art and sound")
     mode.add_argument("--coins", action="store_true", help="only draw and optimize the Roman coin sheet")
@@ -645,6 +668,8 @@ def main():
         manifest["scarabBot"] = scarab
     if full_build or args.north_africa:
         manifest["backgrounds"].update(build_north_africa())
+    if full_build or args.rhine:
+        manifest["backgrounds"].update(build_rhine())
     if full_build or args.wounded:
         manifest["enemyDamage"] = build_wounded()
     if full_build or args.sounds:
@@ -686,6 +711,9 @@ def main():
     if full_build or args.north_africa:
         pairs += [(f"northafrica/carthage-{i}-raw.jpg", [f"carthage-{i}.webp"])
                   for i in range(1, len(CARTHAGE_FLOORS) + 1)]
+    if full_build or args.rhine:
+        pairs += [(f"rhine/forest-{i}-raw.jpg", [f"rhine-{i}.webp"])
+                  for i in range(1, len(RHINE_JOINS) + 2)]
     if full_build or args.wounded:
         pairs += [(f"wounded/{base}-dmg{hit}-raw.png", [f"{base}-dmg{hit}.webp"])
                   for base, (_, count) in WOUNDED_FRAMES.items() for hit in range(1, count + 1)]
