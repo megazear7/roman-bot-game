@@ -37,9 +37,10 @@ function store() {
 }
 
 function drawIntroFrame(game, scale = 1) {
-  const frame = { bots: [], slimes: [], eyes: [], labels: [], rotations: [] };
+  const frame = { bots: [], slimes: [], eyes: [], labels: [], rotations: [], arrows: [] };
   const origins = [];
   let x = 0;
+  let path;
   const ctx = new Proxy({
     canvas: { width: W, height: H },
     globalAlpha: 1,
@@ -47,9 +48,15 @@ function drawIntroFrame(game, scale = 1) {
     restore() { ({ x, alpha: this.globalAlpha } = origins.pop()); },
     translate(dx) { x += dx; },
     rotate(angle) { frame.rotations.push(angle); },
+    beginPath() { path = { points: [] }; },
+    moveTo(x, y) { path.points.push([x, y]); },
+    lineTo(x, y) { path.points.push([x, y]); },
+    closePath() { path.closed = true; },
+    stroke() { path.outline = this.strokeStyle; },
     fill() {
       if (this.fillStyle === '#ff620e') frame.bots.push(x);
       if (this.fillStyle === '#9850bb') frame.slimes.push(x);
+      if (this.fillStyle === '#ffe6a6') frame.arrows.push(path);
     },
     ellipse(eyeX, _y, radiusX, radiusY) {
       if (this.fillStyle === '#251820') frame.eyes.push({ x: eyeX, radiusX, radiusY });
@@ -193,7 +200,7 @@ test('the prologue uses Rome’s third background and walking across the flat st
   assert.equal(game.intro.phase, 'story');
   assert(dismissStory(game));
   assert.equal(game.intro.phase, 'gear');
-  const [gear] = drawIntroFrame(game).labels;
+  assert.deepEqual(drawIntroFrame(game).arrows, []);
   const walkUntil = (reached, input) => tickUntil(game, () => {
     assert.equal(game.intro.y, streetY);
     return reached();
@@ -203,12 +210,25 @@ test('the prologue uses Rome’s third background and walking across the flat st
   walkUntil(() => game.intro.phase === 'exit', input);
   assert(Math.abs(game.intro.x - INTRO_GEAR_X) <= 24);
   assert.equal(game.introDone, false);
-  const [exit] = drawIntroFrame(game).labels;
-  assert.equal(exit.label, 'Find your family →');
-  assert(exit.x > W - 100 && exit.x < W);
-  assert(exit.fontSize >= 1.8 * gear.fontSize);
-  const [phoneExit] = drawIntroFrame(game, .32).labels;
-  assert(phoneExit.fontSize * .32 >= 18);
+  for (const scale of [1, .32]) {
+    const { labels, arrows } = drawIntroFrame(game, scale);
+    const [exit] = labels;
+    assert.equal(labels.length, 1);
+    assert.equal(exit.label, 'Find your family');
+    assert.equal(exit.fontSize, 23);
+    assert.equal(arrows.length, 1);
+    const [{ points, outline, closed }] = arrows;
+    const xs = points.map(([x]) => x);
+    const ys = points.map(([, y]) => y);
+    const tipX = Math.max(...xs);
+    assert.equal(tipX - Math.min(...xs), 64);
+    assert.equal(Math.max(...ys) - Math.min(...ys), 38);
+    assert(exit.x < Math.min(...xs));
+    assert(tipX >= W - 32 && tipX < W);
+    assert.deepEqual(points.filter(([x]) => x === tipX), [[tipX, (Math.max(...ys) + Math.min(...ys)) / 2]]);
+    assert.equal(outline, 'rgba(30,15,5,0.85)');
+    assert(closed);
+  }
   assert.equal(nearbyHoldTarget(game), undefined);
   walkUntil(() => game.intro.x >= W - 4, { moveX: 1 });
   assert(game.intro.x < W);

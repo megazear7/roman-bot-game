@@ -480,10 +480,29 @@ function drawIntro(ctx, intro, img, reducedMotion, scale) {
 
   if (moving) {
     ctx.save();
-    const fontSize = equipped ? Math.max(44, 18 / scale) : 23;
-    ctx.font = `bold ${fontSize}px Georgia, serif`;
+    ctx.font = 'bold 23px Georgia, serif';
     ctx.textAlign = equipped ? 'right' : 'center';
-    outlinedText(ctx, equipped ? 'Find your family →' : 'Take your gear', equipped ? W - 32 : INTRO_GEAR_X, y - 109, '#ffe6a6');
+    const labelY = y - 109;
+    if (equipped) {
+      const tipX = W - 16;
+      const tailX = tipX - 64;
+      const headX = tipX - 26;
+      const arrowY = labelY - 8;
+      outlinedText(ctx, 'Find your family', tailX - 12, labelY, '#ffe6a6');
+      ctx.beginPath();
+      ctx.moveTo(tailX, arrowY - 6);
+      ctx.lineTo(headX, arrowY - 6);
+      ctx.lineTo(headX, arrowY - 19);
+      ctx.lineTo(tipX, arrowY);
+      ctx.lineTo(headX, arrowY + 19);
+      ctx.lineTo(headX, arrowY + 6);
+      ctx.lineTo(tailX, arrowY + 6);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.fill();
+    } else {
+      outlinedText(ctx, 'Take your gear', INTRO_GEAR_X, labelY, '#ffe6a6');
+    }
     ctx.restore();
   }
 }
