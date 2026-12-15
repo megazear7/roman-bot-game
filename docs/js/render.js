@@ -1,7 +1,7 @@
 import M from './asset-manifest.js';
-import { DEFAULT_ENEMY_TIER, ENEMY_TIERS, ENEMY_W, ENEMY_H } from './enemy-tiers.js';
+import { DEFAULT_ENEMY_TIER, ENEMY_TIERS, enemyDamageState } from './enemy-tiers.js';
 import { RUN_SPEED } from './world.js';
-import { W, H, PLAYER_H, MAX_LIVES, floatingHeartY, ATTACK, EDGE_HOLD, FLAG_HEIGHT, nearbyDoor, nearbyHoldTarget, ringY, easeSlide, playerIsStill } from './game.js';
+import { W, H, PLAYER_H, MAX_LIVES, floatingHeartY, ATTACK, WOUNDED_DURATION, EDGE_HOLD, FLAG_HEIGHT, nearbyDoor, nearbyHoldTarget, ringY, easeSlide, playerIsStill } from './game.js';
 
 const COIN_SIZE = 50; // world px
 const HEART_SIZE = 88; // includes room for the pickup animation around the heart
@@ -208,35 +208,68 @@ function drawStone(ctx, { x0, x1, top, stoneBase }) {
 
 function drawEnemy(ctx, e, time, img) {
   const tier = ENEMY_TIERS[e.tier ?? DEFAULT_ENEMY_TIER];
-  const { sprite } = tier;
+  const damage = enemyDamageState(tier, e);
+  const damagedSprite = damage?.sprite && img[damage.sprite.src] ? damage.sprite : null;
+  const sprite = damagedSprite ?? tier.sprite;
   const age = time - e.spawnedAt;
   const grow = Math.min(1, age / 0.35);
-  const flashColor = time < e.flashUntil ? tier.hitFlash.color : null;
-  if (sprite.kind === 'slime') {
-    drawSlime(ctx, e, age, grow, flashColor ?? tier.fill, tier.stroke);
-    return;
-  }
-  const sheet = img[sprite.src];
-  if (!sheet) return; // a debug teleport can precede decoding
-  const frame = Math.floor(age * sprite.fps) % sprite.count;
-  frameXY(sprite, frame);
-  const scale = PLAYER_H / sprite.bodyH * (tier.spriteScale ?? 1) * grow;
+  const flash = Math.max(0, ((e.flashUntil ?? 0) - time) / tier.hitFlash.duration);
+  const remaining = Math.max(0, ((e.woundedUntil ?? 0) - time) / WOUNDED_DURATION);
+  const shake = remaining > 0 ? Math.sin((1 - remaining) * TAU * 6) * 4 * remaining : 0;
+  const bodyHeight = tier.sprite.kind === 'sheet' ? PLAYER_H * (tier.spriteScale ?? 1) : tier.height;
   ctx.save();
-  ctx.translate(e.x, e.y);
-  ctx.scale(e.dir * sprite.facing, 1);
-  if (flashColor) {
-    ctx.shadowColor = flashColor;
-    ctx.shadowBlur = 12;
+  ctx.translate(e.x + shake, e.y);
+  if (tier.sprite.kind === 'slime') {
+    drawSlime(ctx, e, tier, age, grow, flash > 0.66 ? '#fff' : tier.fill);
+  } else if (img[sprite.src]) {
+    const frame = Math.floor(age * sprite.fps) % sprite.count;
+    frameXY(sprite, frame);
+    const scale = bodyHeight / sprite.bodyH * grow;
+    ctx.save();
+    ctx.scale(e.dir * sprite.facing, 1);
+    if (flash > 0) {
+      ctx.shadowColor = '#fff';
+      ctx.shadowBlur = 12 * flash;
+      if (flash > 0.66) ctx.filter = 'brightness(0) invert(1)';
+    }
+    ctx.drawImage(img[sprite.src], fr.x, fr.y, sprite.w, sprite.h,
+      -sprite.anchorX * scale, -sprite.anchorY * scale, sprite.w * scale, sprite.h * scale);
+    ctx.restore();
   }
-  ctx.drawImage(sheet, fr.x, fr.y, sprite.w, sprite.h,
-    -sprite.anchorX * scale, -sprite.anchorY * scale, sprite.w * scale, sprite.h * scale);
+  if (damage && !damagedSprite) {
+    drawDamageCracks(ctx, damage.hitsTaken, tier.hp, e.dir * tier.width * grow, bodyHeight * grow);
+  }
   ctx.restore();
 }
 
-function drawSlime(ctx, e, age, grow, fill, stroke) {
+const DAMAGE_CRACKS = [
+  [[-.14, -.77], [-.06, -.65], [-.11, -.55], [.04, -.42], [-.01, -.31]],
+  [[.23, -.68], [.14, -.56], [.26, -.48], [.17, -.34]],
+  [[-.28, -.55], [-.19, -.45], [-.27, -.36], [-.17, -.26]],
+];
+
+function drawDamageCracks(ctx, hitsTaken, maxHp, width, height) {
+  ctx.save();
+  ctx.lineJoin = ctx.lineCap = 'round';
+  ctx.beginPath();
+  for (const crack of DAMAGE_CRACKS.slice(0, hitsTaken)) {
+    const [[x, y], ...points] = crack;
+    ctx.moveTo(x * width, y * height);
+    for (const [px, py] of points) ctx.lineTo(px * width, py * height);
+  }
+  ctx.lineWidth = 3 + hitsTaken / (maxHp - 1);
+  ctx.strokeStyle = '#ffc5ad';
+  ctx.stroke();
+  ctx.lineWidth -= 2;
+  ctx.strokeStyle = '#421e2d';
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawSlime(ctx, e, tier, age, grow, fill) {
   const sq = 1 + Math.sin((e.phase + age) * 7) * 0.08;
-  const w = ENEMY_W / sq * grow, h = ENEMY_H * sq * grow;
-  const x = e.x, y = e.y;
+  const w = tier.width / sq * grow, h = tier.height * sq * grow;
+  const x = 0, y = 0;
   ctx.fillStyle = 'rgba(0,0,0,0.25)';
   ctx.beginPath();
   ctx.ellipse(x, y, w * 0.55, 4, 0, 0, TAU);
@@ -248,7 +281,7 @@ function drawSlime(ctx, e, age, grow, fill, stroke) {
   ctx.fillStyle = fill;
   ctx.fill();
   ctx.lineWidth = 2.5;
-  ctx.strokeStyle = stroke;
+  ctx.strokeStyle = tier.stroke;
   ctx.stroke();
   ctx.fillStyle = 'rgba(255,255,255,0.35)';
   ctx.beginPath();
@@ -378,7 +411,24 @@ function drawParticles(ctx, g) {
     if (pt.life <= 0) continue;
     ctx.globalAlpha = Math.max(0, pt.life / pt.max);
     ctx.fillStyle = pt.color;
-    ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
+    if (pt.shape === 'ice' || pt.shape === 'bone') {
+      ctx.save();
+      ctx.translate(pt.x, pt.y);
+      ctx.rotate(Math.atan2(pt.vy, pt.vx));
+      ctx.beginPath();
+      if (pt.shape === 'ice') {
+        ctx.moveTo(pt.size, 0);
+        ctx.lineTo(-pt.size * .5, -pt.size * .48);
+        ctx.lineTo(-pt.size * .75, pt.size * .24);
+        ctx.closePath();
+      } else {
+        ctx.roundRect(-pt.size * .8, -pt.size * .35, pt.size * 1.6, pt.size * .7, 1);
+      }
+      ctx.fill();
+      ctx.restore();
+    } else {
+      ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
+    }
   }
   ctx.globalAlpha = 1;
   ctx.font = 'bold 22px system-ui, sans-serif';

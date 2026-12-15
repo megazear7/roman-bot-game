@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
+import { accessSync } from 'node:fs';
 import test from 'node:test';
 import M from '../docs/js/asset-manifest.js';
-import { DEFAULT_ENEMY_TIER, ENEMY_TIERS, ENEMY_W, ENEMY_H, enemySpawn } from '../docs/js/enemy-tiers.js';
-import { ATTACK, PLAYER_H, createGame, goToLevel, startGame, update } from '../docs/js/game.js';
+import { DEFAULT_ENEMY_TIER, ENEMY_TIERS, ENEMY_W, ENEMY_H, enemyDamageState, enemySpawn } from '../docs/js/enemy-tiers.js';
+import { ATTACK, PLAYER_H, WOUNDED_DURATION, createGame, goToLevel, startGame, update } from '../docs/js/game.js';
 import { render } from '../docs/js/render.js';
 import { LEVELS, screenAt } from '../docs/js/screens.js';
 import { STEP } from '../docs/js/world.js';
@@ -37,11 +38,12 @@ function swing(g) {
 
 function renderedEnemy(g, sprite) {
   const sheet = {};
-  let facing, drawn;
+  let facing, drawn, cracks = false;
   const ctx = new Proxy({
     canvas: { width: 1024, height: 576 },
     createRadialGradient() { return { addColorStop() {} }; },
     scale(x) { facing = x; },
+    stroke() { if (this.strokeStyle === '#421e2d') cracks = true; },
     drawImage(image, ...args) {
       if (image !== sheet) return;
       drawn = { facing, frameX: args[0], height: args[7] * sprite.bodyH / sprite.h };
@@ -49,7 +51,7 @@ function renderedEnemy(g, sprite) {
   }, { get: (target, name) => target[name] ?? (() => {}) });
   const view = { scale: 1, dpr: 1, ox: 0, oy: 0, vw: 1024, vh: 576, safe: { top: 0, left: 0, right: 0 } };
   render(ctx, g, { [sprite.src]: sheet }, view, { joy: {} });
-  return drawn;
+  return drawn && { ...drawn, cracks };
 }
 
 test('tier stats and defaults keep every surface spawn a slime', () => {
@@ -189,9 +191,44 @@ for (const tier of ['skeleton', 'skeleton-elite']) {
   });
 }
 
-for (const [tier, hits, score] of [['skeleton', 2, 20], ['skeleton-elite', 3, 35], ['frost-bot', 3, 30]]) {
-  test(`${tier} takes ${hits} separate sword swings and scores once`, t => {
-    const { g, e, p } = combat(t, tier);
+for (const [id, name, hits, score] of [
+  ['skeleton', 'skeleton-2hp', 2, 20],
+  ['skeleton-elite', 'skeleton-3hp', 3, 35],
+  ['frost-bot', 'frost-bot', 3, 30],
+]) {
+  test(`${id} selects its wounded sheets with the intact scale, bob, and facing`, t => {
+    const { g, e } = combat(t, id);
+    const tier = ENEMY_TIERS[id];
+    const intact = tier.sprite;
+    assert.equal(tier.damageSprites.length, hits - 1);
+    assert.equal(enemyDamageState(tier, e), null);
+    for (let hitsTaken = 1; hitsTaken < hits; hitsTaken++) {
+      e.hp--;
+      const damage = enemyDamageState(tier, e);
+      assert.equal(damage.hitsTaken, hitsTaken);
+      const { sprite } = damage;
+      assert.equal(sprite.src, `./assets/${name}-dmg${hitsTaken}.webp`);
+      accessSync(new URL(sprite.src, new URL('../docs/', import.meta.url)));
+      for (const field of ['bodyH', 'count', 'fps', 'facing']) assert.equal(sprite[field], intact[field]);
+      // Without decoded damage art the intact sheet remains visible under the overlay.
+      e.spawnedAt = g.time - .5;
+      const base = renderedEnemy(g, intact);
+      assert(base?.cracks);
+      for (const dir of [-1, 1]) {
+        e.dir = dir;
+        const damaged = renderedEnemy(g, sprite);
+        assert.equal(damaged.facing, dir * intact.facing);
+        assert.equal(damaged.frameX, 4 * sprite.cellW + sprite.pad);
+        assert(Math.abs(damaged.height - base.height) < 1e-9);
+        assert.equal(damaged.cracks, false);
+      }
+    }
+    assert.equal(enemyDamageState(tier, { ...e, hp: 0 }), null);
+    assert.equal(enemyDamageState(tier, { ...e, alive: false }), null);
+  });
+
+  test(`${id} takes ${hits} separate sword swings and scores once`, t => {
+    const { g, e, p } = combat(t, id);
     for (let remaining = hits - 1; remaining >= 0; remaining--) {
       swing(g);
       assert.equal(e.hp, remaining);
@@ -206,9 +243,59 @@ for (const [tier, hits, score] of [['skeleton', 2, 20], ['skeleton-elite', 3, 35
     g.spawnTimer = 0;
     tick(g);
     assert(e.alive);
-    assert.equal(e.tier, tier);
+    assert.equal(e.tier, id);
     assert.equal(e.hp, hits);
     assert.equal(e.flashUntil, 0);
+    assert.equal(e.woundedUntil, 0);
+  });
+}
+
+test('missing damage art selects an overlay for each surviving hit', () => {
+  const tier = { hp: 4, damageSprites: [ENEMY_TIERS.skeleton.damageSprites[0]] };
+  assert.equal(enemyDamageState(tier, { alive: true }), null);
+  for (const hp of [2, 1]) {
+    assert.deepEqual(enemyDamageState(tier, { alive: true, hp }), { hitsTaken: 4 - hp, sprite: null });
+  }
+  const noArt = { hp: 2 };
+  assert.deepEqual(enemyDamageState(noArt, { alive: true, hp: 1 }), { hitsTaken: 1, sprite: null });
+  assert.equal(enemyDamageState(noArt, { alive: false, hp: 1 }), null);
+});
+
+test('a stomp during sword windup consumes the swing hit on that enemy', t => {
+  const { g, e, p } = combat(t, 'skeleton-elite');
+  const top = e.y - ENEMY_TIERS['skeleton-elite'].height;
+  Object.assign(p, { x: e.x - 12, y: top - 1, vy: 300, onGround: false });
+  tick(g, { attack: true });
+  assert(p.attackT < ATTACK.hitFrom);
+  assert.equal(e.hp, 2);
+  Object.assign(p, { x: e.x - 60, y: e.y, vy: 0, onGround: true });
+  while (p.attackT <= ATTACK.hitTo) tick(g);
+  assert.equal(e.hp, 2);
+});
+
+for (const [id, dir, edge, shape] of [
+  ['skeleton', 1, 'max', 'bone'],
+  ['frost-bot', -1, 'min', 'ice'],
+]) {
+  test(`${id} recoils safely to its ${edge} patrol bound and sheds ${shape} chips`, t => {
+    const { g, e, p } = combat(t, id);
+    e.x = e[edge] - dir * 5;
+    const before = e.x;
+    Object.assign(p, { x: e.x - dir * 60, dir, invuln: 1 });
+    tick(g, { attack: true });
+    while (e.hp === ENEMY_TIERS[id].hp && p.attackT < ATTACK.hitTo) tick(g);
+    assert.equal(e.hp, ENEMY_TIERS[id].hp - 1);
+    assert.equal(e.woundedUntil, g.time + WOUNDED_DURATION);
+    assert.equal(g.particles.filter(pt => pt.life > 0 && pt.shape === shape).length, 6);
+    tick(g);
+    assert.equal(Math.sign(e.x - before), dir);
+    while (g.time < e.woundedUntil) {
+      tick(g);
+      assert(e.x >= e.min && e.x <= e.max);
+    }
+    assert.equal(e.x, e[edge]);
+    assert.equal(e.y, e.lane.top);
+    assert(g.particles.every(pt => pt.life <= 0));
   });
 }
 

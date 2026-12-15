@@ -39,6 +39,12 @@ ATTACK_COUNT = 14
 HEART_SIZE = 96  # ~2x the 32-44 CSS px HUD heart
 PAD = 2  # transparent padding around each sprite cell
 SKELETON_BASES = {"skeleton-2hp": 1004, "skeleton-3hp": 1006}
+# Crop boxes from the intact sprites, in the shared 1254x1254 source space.
+WOUNDED_FRAMES = {
+    "skeleton-2hp": ((235, 243, 1164, 1086), 1),
+    "skeleton-3hp": ((189, 9, 1164, 1089), 2),
+    "frost-bot": ((224, 91, 1162, 1097), 2),
+}
 
 
 def frames(name):
@@ -256,25 +262,43 @@ def background():
     return meta
 
 
-def skeleton_sheet(raw, name, base_y):
+def wounded_pose(source, box, size):
+    # Add two output pixels around the intact crop for details that extend past it.
+    x0, y0, x1, y1 = box
+    w, h = size
+    px, py = 2 * (x1 - x0) / w, 2 * (y1 - y0) / h
+    left, top, right, bottom = x0 - px, y0 - py, x1 + px, y1 + py
+    # Pillow's crop supplies transparent pixels when the padded box crosses an edge.
+    origin_x, origin_y = math.floor(left), math.floor(top)
+    source = source.crop((origin_x, origin_y, math.ceil(right), math.ceil(bottom)))
+    return source.resize((w + 4, h + 4), Image.Resampling.LANCZOS,
+                         box=(left - origin_x, top - origin_y, right - origin_x, bottom - origin_y))
+
+
+def skeleton_sheet(raw, name, base_y, intact_box=None):
     # Both poses share the bare head's scale. The crest and sword extend beyond the body.
     bare_body_h = SKELETON_BASES["skeleton-2hp"] - 247
     body_h = (C2_ANCHOR[1] - BODY_TOP_C2) * CHAR_SCALE
     scale = body_h / bare_body_h
     with Image.open(os.path.join(raw, f"{name}-raw.png")) as source:
-        x0, y0, x1, y1 = alpha_bbox(source)
-        box = (x0 - 4, y0 - 4, x1 + 4, y1 + 4)
+        if intact_box is None:
+            x0, y0, x1, y1 = alpha_bbox(source)
+            box = (x0 - 4, y0 - 4, x1 + 4, y1 + 4)
+        else:
+            box = intact_box
         w, h = round((box[2] - box[0]) * scale), round((box[3] - box[1]) * scale)
-        pose = source.resize((w, h), Image.Resampling.LANCZOS, box=box)
+        pose = (wounded_pose(source, box, (w, h)) if intact_box
+                else source.resize((w, h), Image.Resampling.LANCZOS, box=box))
 
     margin = 14  # room for sway around the body base and the upward bob
     size = (w + 2 * margin, h + 2 * margin)
     anchor_x = margin + (580 - box[0]) * w / (box[2] - box[0])
     anchor_y = margin + (base_y - box[1]) * h / (box[3] - box[1])
+    pad = 2 if intact_box else 0
     cells = []
     for angle, lift in [(0, 0), (2, 1), (2, 3), (0, 4), (-2, 3), (-2, 1)]:
         frame = Image.new("RGBA", size)
-        frame.paste(pose, (margin, margin - lift))
+        frame.paste(pose, (margin - pad, margin - pad - lift))
         frame = frame.rotate(angle, Image.Resampling.BICUBIC, center=(anchor_x, anchor_y))
         # Store the left-facing pose so the renderer mirrors it for rightward movement.
         cells.append(frame.transpose(Image.Transpose.FLIP_LEFT_RIGHT))
@@ -392,24 +416,45 @@ def build_dungeon_depths():
     return backgrounds
 
 
-def frost_bot_sheet(raw):
+def frost_bot_sheet(raw, name="frost-bot", intact_box=None):
     # Anchor under the body. The club extends to the right and below it.
     anchor_x, anchor_y = 585, 1015
-    with Image.open(os.path.join(raw, "frost-bot-raw.png")) as source:
-        box = alpha_bbox(source)
-        pose = source.crop(box)
-    pose.thumbnail((208, 208), Image.Resampling.LANCZOS)
-    scale = pose.height / (box[3] - box[1])
+    with Image.open(os.path.join(raw, f"{name}-raw.png")) as source:
+        box = intact_box or alpha_bbox(source)
+        if intact_box:
+            w, h = 194, 208
+            pose = wounded_pose(source, box, (w, h))
+        else:
+            pose = source.crop(box)
+            pose.thumbnail((208, 208), Image.Resampling.LANCZOS)
+            w, h = pose.size
+    pad = 2 if intact_box else 0
+    scale = h / (box[3] - box[1])
     cells = []
     for lift in [0, 2, 5, 7, 5, 2]:
         frame = Image.new("RGBA", (pose.width, pose.height + 7))
         frame.paste(pose, (0, 7 - lift))
         cells.append(frame)
-    sheet = save_sheet(cells, "frost-bot.webp", cols=len(cells))
-    sheet.update(fps=8, anchorX=round((anchor_x - box[0]) * pose.width / (box[2] - box[0]), 2),
-                 anchorY=round(7 + (anchor_y - box[1]) * scale, 2),
+    sheet = save_sheet(cells, f"{name}.webp", cols=len(cells))
+    sheet.update(fps=8, anchorX=round(pad + (anchor_x - box[0]) * w / (box[2] - box[0]), 2),
+                 anchorY=round(pad + 7 + (anchor_y - box[1]) * scale, 2),
                  bodyH=round((anchor_y - box[1]) * scale, 2), facing=1)
     return sheet
+
+
+def build_wounded():
+    raw = os.path.join(SRC, "wounded")
+    damage = {}
+    for base, (box, count) in WOUNDED_FRAMES.items():
+        damage[base] = []
+        for hit in range(1, count + 1):
+            name = f"{base}-dmg{hit}"
+            if base in SKELETON_BASES:
+                sheet = skeleton_sheet(raw, name, SKELETON_BASES[base], box)
+            else:
+                sheet = frost_bot_sheet(raw, name, box)
+            damage[base].append(sheet)
+    return damage
 
 
 def build_alps():
@@ -442,6 +487,7 @@ def main():
     mode.add_argument("--dungeon", action="store_true", help="only build dungeon rooms, stairs and skeletons")
     mode.add_argument("--dungeon-depths", action="store_true", help="only build the deeper dungeon rooms")
     mode.add_argument("--alps", action="store_true", help="only build Alpine caves, stairs and frost bot")
+    mode.add_argument("--wounded", action="store_true", help="only build wounded enemy sheets")
     mode.add_argument("--hearts", action="store_true", help="only build collectible heart art and sound")
     mode.add_argument("--coins", action="store_true", help="only draw and optimize the Roman coin sheet")
     mode.add_argument("--idle", action="store_true", help="only build player idle animations")
@@ -480,6 +526,8 @@ def main():
         manifest["backgrounds"].update(backgrounds)
         manifest["doors"]["stairs-up"] = stairs
         manifest["frostBot"] = frost_bot
+    if full_build or args.wounded:
+        manifest["enemyDamage"] = build_wounded()
     if full_build or args.sounds:
         swipe_names = sword_swipe_sounds()
         manifest["swordSwipes"] = ["./assets/" + name for name in swipe_names]
@@ -508,6 +556,9 @@ def main():
     if full_build or args.alps:
         pairs += [(f"alps/alps-cave-{i}-raw.png", [f"alps-cave-{i}.webp"]) for i in range(1, 7)]
         pairs += [("alps/stairs-up-raw.png", ["door-stairs-up.webp"]), ("alps/frost-bot-raw.png", ["frost-bot.webp"])]
+    if full_build or args.wounded:
+        pairs += [(f"wounded/{base}-dmg{hit}-raw.png", [f"{base}-dmg{hit}.webp"])
+                  for base, (_, count) in WOUNDED_FRAMES.items() for hit in range(1, count + 1)]
     if full_build:
         pairs.extend([("bg-nohearts.gif", ["bg.mp4", "bg.webp"]), ("char2.gif", ["idle.webp"]),
                       ("char1.gif", ["attack.webp"]),

@@ -79,6 +79,7 @@ plus `docs/js/asset-manifest.js` for the game.
 ./scripts/optimize-assets --dungeon  # dungeon WebP rooms, stairs and skeleton sheets
 ./scripts/optimize-assets --dungeon-depths  # Deep Catacombs and Abyss Crypts WebPs
 ./scripts/optimize-assets --alps     # Alpine cave WebPs, stairs and frost bot sheet
+./scripts/optimize-assets --wounded  # wounded enemy sheets and manifest
 ./scripts/optimize-assets --hearts   # collectible heart sprite sheet, sound and manifest
 ./scripts/optimize-assets --coins    # draw and optimize the Roman coin sheet
 ./scripts/optimize-assets --idle     # optional player idle sheets and manifest
@@ -101,6 +102,10 @@ The Alpine rebuild uses `alps-cave-1-raw.png` through `alps-cave-6-raw.png`,
 It resizes each cave to 960×540, aligns the shelf between rooms four and five,
 and blends the adjoining edge colours using the same method as the dungeon.
 The full build also runs the Alpine rebuild.
+The wounded rebuild reads five `*-dmgN-raw.png` files from `source-assets/wounded/`
+and writes transparent WebP sheets with the corresponding intact sprite's scale,
+anchor and six-frame bob. This target can run with just the wounded sources and
+the existing manifest. The full build also generates these sheets.
 Keep the source directory out of Git.
 
 | Source | Original | Optimized output |
@@ -373,13 +378,21 @@ romanBot.travelEdge('left')  // return to rome.gate
 | `skeleton-elite` | 100–125 | 3 | 2 | Chases within 260 px at 1.5× speed | 35 |
 | `frost-bot` | 50–82 | 3 | 1 | Patrol only | 30 |
 
-Enemies stay on their spawn ledge. Each sword swing can hit an enemy once.
-Stomps deal one hit and bounce even when the enemy survives. Surviving enemies
-flash for 0.12 seconds. The surface screens use the default `slime` tier.
+Enemies stay on their spawn ledge. Each sword swing can hit an enemy once, and
+a stomp during the windup or hit window consumes that swing's hit on the
+stomped enemy. Stomps deal one hit and bounce even when the enemy survives.
+A surviving enemy reacts for 320 ms with a brief white flash, a decaying shake,
+and bone chips or ice shards. It recoils up to 16 px away from the hero within
+its patrol bounds and resumes walking after the first 100 ms.
+The surface screens use the default `slime` tier.
 Regular skeletons use the bare-headed `skeleton-2hp.webp` sheet. Elite skeletons
 use the crested `skeleton-3hp.webp` sheet. Both bob and face their movement direction.
 Their sprites and collision boxes use two thirds of their original width and
 height. Frost bots bob at the hero's height and mirror when they turn left.
+Regular skeletons switch to their wounded sheet after one hit. Elites and
+frost bots have separate sheets for their first and second hits. Each tier's
+`damageSprites` array starts with the sheet for one hit taken. A surviving
+enemy with a missing or unavailable sheet shows a crack overlay.
 
 Each Deep Catacombs room has three enemy slots, one regular skeleton and two
 elites. Each Abyss Crypts room has four slots, one regular and three elites,
