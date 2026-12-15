@@ -1,0 +1,230 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  cancelGameplayInput, captureProgress, createGame, goToLevel, readLegacyProgress, restoreProgress, travelEdge, update,
+} from '../docs/js/game.js';
+import { enemySpawn, ENEMY_TIERS } from '../docs/js/enemy-tiers.js';
+import { createInput } from '../docs/js/input.js';
+import { ADJECTIVES, NOUNS, createSaveStore, pickSaveName, SAVE_KEY } from '../docs/js/saves.js';
+import { LEVELS, screenAt, START } from '../docs/js/screens.js';
+import { edgePoint, STEP } from '../docs/js/world.js';
+
+function memoryStorage() {
+  const data = new Map();
+  return {
+    getItem: key => data.get(key) ?? null,
+    setItem: (key, value) => data.set(key, value),
+  };
+}
+
+test('save names come from two lists of at least 40 unique Roman words', () => {
+  for (const words of [ADJECTIVES, NOUNS]) {
+    assert(words.length >= 40);
+    assert.equal(new Set(words).size, words.length);
+    assert(words.every(word => /^[A-Z][a-z]+$/.test(word)));
+  }
+  const names = new Set();
+  for (let i = 0; i < ADJECTIVES.length * NOUNS.length; i++) {
+    const name = pickSaveName(names, () => 0);
+    const [adjective, noun, extra] = name.split(' ');
+    assert(ADJECTIVES.includes(adjective));
+    assert(NOUNS.includes(noun));
+    assert.equal(extra, undefined);
+    assert(!names.has(name));
+    names.add(name);
+  }
+  assert.equal(pickSaveName(names, () => 0), null);
+});
+
+test('independent slots survive reload, update and deletion without sharing state', () => {
+  const storage = memoryStorage();
+  const saves = createSaveStore(storage);
+  const progress = { lives: 2, score: 25, collectedCoins: ['coin'] };
+  const first = saves.create(progress);
+  const second = saves.create({});
+  progress.collectedCoins.push('unsaved');
+  assert.deepEqual(saves.load(first).progress.collectedCoins, ['coin']);
+  assert(saves.update(first, { lives: 1, score: 45 }));
+  const reloaded = createSaveStore(storage);
+  assert.equal(reloaded.list()[0].id, first);
+  assert.deepEqual(reloaded.load(first).progress, { lives: 1, score: 45 });
+  assert.deepEqual(reloaded.load(second).progress, {});
+  assert.notEqual(reloaded.load(first).name, reloaded.load(second).name);
+
+  assert(reloaded.remove(first));
+  assert(!saves.update(first, { lives: 3 }));
+  assert(!saves.remove(first));
+  assert.equal(saves.load(first), undefined);
+  assert.deepEqual(saves.list().map(slot => slot.id), [second]);
+  assert(createSaveStore(storage).create({}) > second);
+});
+
+test('unavailable storage keeps the session playable', () => {
+  const storage = memoryStorage();
+  const saves = createSaveStore(storage);
+  const id = saves.create({ score: 25 });
+  storage.setItem = () => { throw new Error('Quota exceeded'); };
+  assert(saves.update(id, { score: 50 }));
+  assert(!saves.persistent);
+  assert.equal(saves.load(id).progress.score, 50);
+  assert.equal(createSaveStore(storage).load(id).progress.score, 25);
+});
+
+test('legacy flags and collected hearts migrate once, including after deletion', () => {
+  const storage = memoryStorage();
+  const screen = screenAt(LEVELS.docks, LEVELS.docks.screens.length - 1);
+  const checkpoint = { level: 'docks', screen: screen.id, ...screen.flag };
+  const heart = JSON.stringify(['rome', 'screen-2', 'existing-heart']);
+  storage.setItem('romanBot.checkpoint', JSON.stringify(checkpoint));
+  storage.setItem('romanBot.collectedHearts', JSON.stringify([heart]));
+  const saves = createSaveStore(storage);
+  saves.migrate(readLegacyProgress(storage));
+  const [slot] = saves.list();
+  const game = createGame({ legacy: false });
+  restoreProgress(game, slot.progress);
+  assert.deepEqual(game.checkpoint, checkpoint);
+  assert.equal(game.screen, screen);
+  assert.deepEqual([...game.collectedHearts], [heart]);
+  assert(saves.remove(slot.id));
+  const reloaded = createSaveStore(storage);
+  reloaded.migrate(readLegacyProgress(storage));
+  assert.deepEqual(reloaded.list(), []);
+});
+
+test('loading restores a run and a new game clears all of its progress', () => {
+  const storage = memoryStorage();
+  const saves = createSaveStore(storage);
+  const game = createGame({ legacy: false });
+  const level = LEVELS.docks;
+  const last = level.screens.length - 1;
+  const screen = screenAt(level, last);
+  const checkpoint = { level: level.id, screen: screen.id, ...screen.flag };
+  const coin = JSON.stringify([level.id, screen.id, 0]);
+  const id = saves.create({
+    location: { ...checkpoint, facing: 'left' },
+    checkpoint, lives: 1, score: 35, collectedCoins: [coin], collectedHearts: ['collected-heart'],
+    travelStack: [{ level: START.level, entry: LEVELS[START.level].entries[START.entry] }],
+    enemies: Array(screen.enemies.max).fill(null), spawnTimer: 2,
+  });
+  restoreProgress(game, saves.load(id).progress);
+  assert.equal(game.screen, screen);
+  assert.equal(game.player.x, checkpoint.x);
+  assert.equal(game.player.dir, -1);
+  assert.equal(game.lives, 1);
+  assert.equal(game.score, 35);
+  assert.equal(game.coinCount, 1);
+  assert(game.collectedCoins.has(coin));
+  assert(game.collectedHearts.has('collected-heart'));
+  assert(game.enemies.every(enemy => !enemy.alive));
+  assert.equal(game.spawnTimer, 2);
+  assert.equal(game.travelStack.length, 1);
+  assert.deepEqual(game.checkpoint, checkpoint);
+  const freshId = saves.create({});
+  restoreProgress(game, saves.load(freshId).progress);
+  assert.equal(game.level.id, START.level);
+  assert.equal(game.screenIndex, LEVELS[START.level].entries[START.entry].screen);
+  assert.equal(game.lives, 3);
+  assert.equal(game.score, 0);
+  assert.equal(game.coinCount, 0);
+  assert.equal(game.collectedCoins.size, 0);
+  assert.equal(game.collectedHearts.size, 0);
+  assert.equal(game.travelStack.length, 0);
+  assert.equal(game.checkpoint, null);
+  assert.equal(game.spawnTimer, -1);
+  assert.equal(saves.load(id).progress.score, 35);
+});
+
+test('screen changes autosave safe arrivals and commit route history at the fade midpoint', () => {
+  const storage = memoryStorage();
+  const saves = createSaveStore(storage);
+  const id = saves.create({});
+  const game = createGame({ legacy: false });
+  restoreProgress(game);
+  game.onProgress = g => saves.update(id, captureProgress(g));
+  const priorScreen = game.screen;
+  assert(travelEdge(game, 'right'));
+  assert(game.slide);
+  const snapshot = JSON.parse(storage.getItem(SAVE_KEY)).slots[0].progress;
+  assert.notEqual(priorScreen, game.screen);
+  assert.equal(snapshot.location.screen, game.screen.id);
+  assert.equal(snapshot.location.x, game.slide.target.x);
+  assert.equal(snapshot.location.y, game.slide.target.y);
+
+  const origin = edgePoint(game.screen, 'right');
+  assert(goToLevel(game, 'docks', 'east', { via: origin }));
+  assert.equal(game.travelStack.length, 1);
+  assert.equal(captureProgress(game).travelStack.length, 0);
+  while (game.fade && !game.fade.entered) update(game, STEP, { moveX: 0 });
+  const landed = saves.load(id).progress;
+  assert.equal(landed.location.level, 'docks');
+  assert.equal(landed.travelStack.length, 1);
+  assert.equal(landed.travelStack[0].level, START.level);
+});
+
+test('saving an encounter restores surviving enemies to their lanes and keeps empty roster slots', () => {
+  const game = createGame({ legacy: false });
+  restoreProgress(game);
+  assert(goToLevel(game, 'dungeon', 'west'));
+  const spawn = enemySpawn(game.screen.enemies.lanes[0]);
+  const lane = game.screen.solids[spawn.lane];
+  const tier = ENEMY_TIERS[spawn.tier];
+  const min = lane.x0 + tier.width / 2;
+  const max = lane.x1 - tier.width / 2;
+  game.enemies.fill({ alive: false });
+  game.enemies[0] = {
+    alive: true, lane, tier: tier.id, hp: tier.hp - 1, x: min, y: lane.top,
+    min, max, dir: 1, speed: tier.speed[0], phase: 2, spawnT: 0.9,
+  };
+  game.spawnTimer = 2;
+  const saved = JSON.parse(JSON.stringify(captureProgress(game)));
+  restoreProgress(game, saved);
+  assert.equal(game.enemies[0].lane, lane);
+  assert.equal(game.enemies[0].hp, tier.hp - 1);
+  assert.deepEqual(captureProgress(game).enemies, saved.enemies);
+  assert.equal(game.spawnTimer, 2);
+});
+
+test('a menu reset drops held keys, pending taps and gameplay holds', t => {
+  const game = createGame({ legacy: false });
+  restoreProgress(game);
+  assert(goToLevel(game, 'rome', 'ostia-road'));
+  const target = game.screen.doors[0];
+  Object.assign(game.player, { x: target.x, y: target.y });
+  const canvas = new EventTarget();
+  const win = new EventTarget();
+  globalThis.addEventListener = win.addEventListener.bind(win);
+  globalThis.matchMedia = () => ({ matches: false });
+  t.after(() => {
+    delete globalThis.addEventListener;
+    delete globalThis.matchMedia;
+  });
+  const input = createInput(canvas, game, { ox: 0, oy: 0, scale: 1 });
+  input.state.enabled = true;
+  input.layout(1024, 576);
+  const key = (code, repeat = false) =>
+    win.dispatchEvent(Object.assign(new Event('keydown'), { code, repeat }));
+  const touch = type => canvas.dispatchEvent(Object.assign(new Event(type), {
+    pointerType: 'touch', pointerId: 1, clientX: target.x, clientY: target.y,
+  }));
+  key('KeyE');
+  input.poll();
+  update(game, STEP, input.state);
+  assert(game.doorProgress > 0);
+  touch('pointerdown');
+
+  input.state.enabled = false;
+  input.reset();
+  cancelGameplayInput(game);
+  key('KeyJ');
+  touch('pointerup');
+  input.state.enabled = true;
+  key('KeyE', true);
+  input.poll();
+  assert.equal(game.doorProgress, 0);
+  assert.equal(game.doorHold, null);
+  assert(!input.state.attack);
+  assert(!input.state.doorHeld);
+  key('KeyE');
+  input.poll();
+  assert(input.state.doorHeld);
+});

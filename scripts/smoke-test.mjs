@@ -45,7 +45,8 @@ try {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto(`http://localhost:${PORT}/`);
-  await page.waitForSelector('#tap-start', { state: 'visible', timeout: 15000 });
+  const newGame = page.getByRole('button', { name: 'New Game', exact: true });
+  await newGame.waitFor({ state: 'visible', timeout: 15000 });
   await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated', null, { timeout: 15000 });
   check('service worker active', await page.evaluate(async () => !!(await navigator.serviceWorker.ready).active));
   check('worker caches only core files, including the level data', await page.evaluate(async () => {
@@ -99,8 +100,8 @@ try {
     return !!g.slide || (visible(coin.x, coin.y) && g.enemies.some(e => e.alive && visible(e.x, e.y - 10, true)));
   };
 
-  await page.touchscreen.tap(450, 200);
-  await sleep(300);
+  await newGame.tap();
+  await page.waitForSelector('#menu-toggle', { state: 'visible' });
   check('start screen -> playing', (await game(() => romanBot.game.state)) === 'playing');
   check('starts on screen 1', (await game(() => romanBot.game.screenIndex)) === 0);
   check('screen 1 background visible, screen 2 hidden', (await bgVisible(0)) && !(await bgVisible(1)));
@@ -327,11 +328,11 @@ try {
   await page.waitForFunction(() => romanBot.game.player.x >= romanBot.game.screen.flag.x - 20);
   await page.keyboard.up('ArrowRight');
   check('walking up to the Ostia flag leaves the checkpoint unset', await game(() =>
-    localStorage.getItem('romanBot.checkpoint') === null));
+    JSON.parse(localStorage.getItem('romanBot.saves.v1')).slots[0].progress.checkpoint === null));
   await page.keyboard.down('e');
   await page.waitForFunction(() => romanBot.game.toast.text === 'Checkpoint saved', null, { timeout: 2500 });
   await page.keyboard.up('e');
-  const checkpoint = await game(() => JSON.parse(localStorage.getItem('romanBot.checkpoint')));
+  const checkpoint = await game(() => JSON.parse(localStorage.getItem('romanBot.saves.v1')).slots[0].progress.checkpoint);
   check('holding at the Ostia flag saves the checkpoint', checkpoint?.level === 'docks' && checkpoint.screen === 'docks-3');
   await page.keyboard.down('ArrowRight');
   await page.waitForFunction(() => !!romanBot.game.fade, null, { timeout: 2500 });
@@ -464,7 +465,8 @@ try {
   await fixture.route('**/fields-1.webp', async route => { await first; await route.continue(); });
   await fixture.route('**/fields-2.webp', async route => { await next; await route.continue(); });
   await fixture.goto(`http://localhost:${PORT}/roman-bot-game/`);
-  await fixture.locator('#tap-start').click();
+  await fixture.getByRole('button', { name: 'New Game', exact: true }).click();
+  await fixture.waitForSelector('#menu-toggle', { state: 'visible' });
   check('poster loaded at Pages prefix', await fixture.evaluate(() => {
     const video = document.getElementById('bg0'), poster = document.getElementById('backdrop0');
     return video.poster === poster.src && poster.naturalWidth > 0 && video.style.visibility === 'visible';

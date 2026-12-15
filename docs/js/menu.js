@@ -1,0 +1,202 @@
+import { LEVELS } from './screens.js';
+
+export function createMenu({ saves, actions }) {
+  const root = document.getElementById('menu');
+  const panel = document.getElementById('menu-panel');
+  const heading = document.getElementById('menu-heading');
+  const content = document.getElementById('menu-content');
+  const status = document.getElementById('menu-status');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let mode = 'main';
+  let page = 'home';
+  let confirmation = null;
+  let busy = false;
+
+  function notice(message = '') {
+    status.textContent = [message, !saves.persistent && 'Device storage is unavailable. Changes last for this session.']
+      .filter(Boolean).join(' ');
+    status.hidden = !status.textContent;
+  }
+
+  function button(label, action, { primary, quiet, danger, disabled, ariaLabel } = {}) {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.textContent = label;
+    el.className = primary ? 'primary' : danger ? 'danger' : quiet ? 'quiet' : '';
+    el.disabled = !!disabled;
+    if (ariaLabel) el.setAttribute('aria-label', ariaLabel);
+    el.addEventListener('click', () => { if (!busy) action(); });
+    return el;
+  }
+
+  function text(tag, value) {
+    const el = document.createElement(tag);
+    el.textContent = value;
+    return el;
+  }
+
+  function group(className, ...children) {
+    const el = document.createElement('div');
+    el.className = className;
+    el.append(...children);
+    return el;
+  }
+
+  function load(slot) {
+    launch(() => actions.load(slot.id), 'Loading saved game…');
+  }
+
+  function render() {
+    root.dataset.mode = mode;
+    content.replaceChildren();
+    panel.scrollTop = 0;
+    if (page === 'home') {
+      const latest = saves.list()[0];
+      const main = mode === 'main';
+      heading.textContent = main ? 'Roman Bot' : 'Game Menu';
+      const newGame = button(main ? 'New Game' : 'Start a New Game',
+        () => launch(actions.newGame), { primary: main && !latest });
+      const loadGame = button(main ? 'Load Game' : 'Load a Previously Saved Game',
+        () => change('saves'), { disabled: main && !latest });
+      const buttons = main
+        ? [latest && button('Continue', () => load(latest), { primary: true }), newGame, loadGame].filter(Boolean)
+        : [button('Resume', close, { primary: true }), newGame, loadGame,
+            button('Return to Main Menu', () => change('home', () => {
+              actions.main();
+              mode = 'main';
+            }))];
+      const sound = button(`Sound ${actions.muted() ? 'Off' : 'On'}`, () => {
+        const muted = !actions.muted();
+        actions.setMuted(muted);
+        sound.textContent = `Sound ${muted ? 'Off' : 'On'}`;
+      }, { quiet: true });
+      content.append(group('menu-actions', ...buttons), group('menu-footer',
+        button('Controls', () => change('help'), { quiet: true }), sound));
+    } else if (page === 'saves') {
+      heading.textContent = 'Saved Games';
+      const rows = saves.list().map(slot => {
+        const details = slot.progress.location ?? slot.progress.checkpoint;
+        const region = LEVELS[details?.level]?.name ?? 'Rome';
+        const coins = slot.progress.collectedCoins?.length ?? 0;
+        const play = button(slot.name, () => load(slot), { ariaLabel: `Load ${slot.name}` });
+        play.append(text('small', `${region} · ${coins} ${coins === 1 ? 'coin' : 'coins'}`));
+        return group('save-row', play,
+          button('Delete', () => change('confirm', () => { confirmation = slot; }),
+            { danger: true, ariaLabel: `Delete ${slot.name}` }));
+      });
+      content.append(rows.length ? group('save-list', ...rows) : text('p', 'No saved games yet.'),
+        group('menu-footer', button('Back', () => change('home'), { quiet: true })));
+    } else if (page === 'confirm') {
+      heading.textContent = 'Delete Save?';
+      const active = confirmation.id === actions.activeId();
+      content.append(text('p', `Delete ${confirmation.name} permanently?`));
+      if (active) content.append(text('p', 'This will end the current game and return you to the main menu.'));
+      content.append(group('menu-footer',
+        button('Cancel', () => change('saves'), { primary: true }),
+        button('Delete Save', () => change('saves', () => {
+          saves.remove(confirmation.id);
+          if (active) {
+            actions.main();
+            mode = 'main';
+            page = 'home';
+          }
+        }), { danger: true })));
+    } else {
+      heading.textContent = 'Controls';
+      content.append(
+        text('p', 'On touch, drag the stick to move, pull it up to jump, and tap the playfield to slash.'),
+        text('p', 'On keyboard, use A/D or ←/→ to move, W/↑/Space to jump, J/V to slash, and Escape for the menu.'),
+        text('p', 'At doors and flags, hold the target, its ring, or the right half of the playfield. On keyboard, hold E, S or ↓.'),
+        group('menu-footer', button('Back', () => change('home'), { quiet: true })));
+    }
+    notice();
+    heading.focus({ preventScroll: true });
+  }
+
+  function animate(el, frames, duration) {
+    if (reducedMotion.matches || !el.animate) return Promise.resolve();
+    return el.animate(frames, { duration, easing: 'ease-out' }).finished.catch(() => {});
+  }
+
+  // Keep the overlay modal until its last closing frame.
+  async function close() {
+    if (busy) return;
+    busy = true;
+    await Promise.all([
+      animate(root, [{ opacity: 1 }, { opacity: 0 }], 180),
+      animate(panel, [{ transform: 'none' }, { transform: 'translateY(10px) scale(.98)' }], 180),
+    ]);
+    root.hidden = true;
+    actions.resume();
+    busy = false;
+  }
+
+  async function launch(action, message) {
+    busy = true;
+    if (message) notice(message);
+    let error;
+    try { error = await action(); }
+    catch (err) {
+      console.error(err);
+      error = 'Could not open this game. Please try again.';
+    }
+    busy = false;
+    if (error) notice(error);
+    else await close();
+  }
+
+  async function change(next, beforeRender) {
+    busy = true;
+    await animate(panel, [{ opacity: 1 }, { opacity: 0, transform: 'translateY(6px)' }], 110);
+    page = next;
+    beforeRender?.();
+    render();
+    await enterPanel();
+    busy = false;
+  }
+
+  function enterPanel() {
+    return animate(panel, [{ opacity: 0, transform: 'translateY(14px) scale(.98)' },
+      { opacity: 1, transform: 'none' }], 230);
+  }
+
+  async function openPause() {
+    if (!root.hidden || busy) return;
+    actions.pause();
+    mode = 'pause';
+    page = 'home';
+    busy = true;
+    root.hidden = false;
+    render();
+    await Promise.all([animate(root, [{ opacity: 0 }, { opacity: 1 }], 180), enterPanel()]);
+    busy = false;
+  }
+
+  addEventListener('keydown', event => {
+    if (event.key === 'Escape' && actions.ready()) {
+      event.preventDefault();
+      if (event.repeat || busy) return;
+      if (root.hidden) openPause();
+      else if (page === 'confirm') change('saves');
+      else if (page !== 'home') change('home');
+      else if (mode === 'pause') close();
+    } else if (!root.hidden && event.key === 'Tab') {
+      const buttons = [...content.querySelectorAll('button:not([disabled])')];
+      const index = buttons.indexOf(document.activeElement);
+      if (index < 0 || (event.shiftKey ? index === 0 : index === buttons.length - 1)) {
+        event.preventDefault();
+        (event.shiftKey ? buttons.at(-1) : buttons[0])?.focus();
+      }
+    }
+  });
+
+  return {
+    openPause,
+    async showMain() {
+      busy = true;
+      render();
+      await enterPanel();
+      busy = false;
+    },
+  };
+}
