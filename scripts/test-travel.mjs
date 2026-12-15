@@ -278,6 +278,18 @@ assert.equal(g.screen.id, 'alexandria-5');
 assert(!nearbyDoor(g));
 console.log('PASS ship holds and round trip between Alexandria screen 5 and Carthage screen 1');
 
+assert(goToLevel(g, 'gaul-pass', 'rhine-trail'));
+assert.equal(g.screen.id, 'gaul-pass-6');
+standAt('rhine-trail');
+tick(); // Pick up the existing trail coin within reach of the sign.
+enter('rhine-trail', 'rhine', 'gaul-trail');
+assert.equal(g.screen.id, 'rhine-1');
+assert(!nearbyDoor(g));
+enter('gaul-trail', 'gaul-pass', 'rhine-trail');
+assert.equal(g.screen.id, 'gaul-pass-6');
+assert(!nearbyDoor(g));
+console.log('PASS trail sign holds and round trip between Gaul screen 6 and Rhine screen 1');
+
 for (const [upper, door, lower] of [
   ['pyramids', 'entrance', 'pyramid-d1'],
   ['pyramid-d1', 'stairs-down', 'pyramid-d2'],

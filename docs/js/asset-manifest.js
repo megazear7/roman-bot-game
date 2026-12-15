@@ -317,6 +317,21 @@ export default {
     },
     "carthage-5": {
       "image": "./assets/carthage-5.webp"
+    },
+    "rhine-1": {
+      "image": "./assets/rhine-1.webp"
+    },
+    "rhine-2": {
+      "image": "./assets/rhine-2.webp"
+    },
+    "rhine-3": {
+      "image": "./assets/rhine-3.webp"
+    },
+    "rhine-4": {
+      "image": "./assets/rhine-4.webp"
+    },
+    "rhine-5": {
+      "image": "./assets/rhine-5.webp"
     }
   },
   "doors": {

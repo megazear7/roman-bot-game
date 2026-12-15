@@ -614,6 +614,11 @@ const GAUL_5 = screen('gaul-pass-5', [
   { x: 186, y: 271 }, { x: 386, y: 313 }, { x: 706, y: 291 }, { x: 898, y: 261 },
 ], slimePatrols([3, 337, 435], [4, 450, 535]));
 
+const RHINE_SIGN = {
+  id: 'rhine-trail', kind: 'sign', x: 765, y: 471, w: 56, h: 119,
+  label: 'Trail to the Rhine Frontier', target: { level: 'rhine', entry: 'gaul-trail' },
+};
+
 const GAUL_6 = screen('gaul-pass-6', [
   { x0: 0, x1: 130, top: 215 },
   { x0: 130, x1: 196, top: 292 },
@@ -622,7 +627,7 @@ const GAUL_6 = screen('gaul-pass-6', [
   { x0: 341, x1: 933, top: 471 },
 ], [
   { x: 236, y: 308 }, { x: 425, y: 425 }, { x: 743, y: 425 },
-], slimePatrols([4, 360, 520], [4, 557, 702]), [], [
+], slimePatrols([4, 360, 520], [4, 557, 702]), [RHINE_SIGN], [
   { id: 'gaul-forest', x: 530, y: 255 },
 ]);
 GAUL_6.bounds.right = 933;
@@ -632,6 +637,73 @@ GAUL_6.palisade = true;
 
 const HEIGHTS = [HEIGHTS_1, HEIGHTS_2, HEIGHTS_3, HEIGHTS_4, HEIGHTS_5, HEIGHTS_6];
 const GAUL = [GAUL_1, GAUL_2, GAUL_3, GAUL_4, GAUL_5, GAUL_6];
+
+const GAUL_RETURN_SIGN = {
+  id: 'gaul-trail', kind: 'sign', x: 225, y: 454, w: 56, h: 119,
+  label: 'Trail to the Mountain Pass to Gaul', target: { level: 'gaul-pass', entry: 'rhine-trail' },
+};
+
+// Reuse the wounded-capable Rome skeleton for frontier guards until the
+// Rhine enemy tier is available. Keep each patrol on its measured ground.
+const RHINE_ENEMY_TIERS = { slime: 'slime', guard: 'skeleton' };
+
+function rhinePatrols(...patrols) {
+  const lanes = patrols.map(([role, lane, left, right]) =>
+    ({ tier: RHINE_ENEMY_TIERS[role], lane, patrol: [left, right] }));
+  return { max: lanes.length, fixedRoster: true, lanes };
+}
+
+const RHINE = [
+  // Oak trail and fallen log.
+  screen('rhine-1', [
+    { x0: 0, x1: 350, top: 454 },
+    { x0: 350, x1: 670, top: 390 },
+    { x0: 670, x1: 884, top: 454 },
+    { x0: 884, x1: W, top: 417 },
+  ], [{ x: 310, y: 410 }, { x: 509, y: 346 }, { x: 785, y: 410 }],
+  rhinePatrols(['slime', 1, 395, 633]), [GAUL_RETURN_SIGN]),
+  // Stone bridge deck between the two banks.
+  screen('rhine-2', [
+    { x0: 0, x1: 140, top: 417 },
+    { x0: 140, x1: 390, top: 380 },
+    { x0: 390, x1: 675, top: 422, bottom: 456 },
+    { x0: 675, x1: 884, top: 380 },
+    { x0: 884, x1: W, top: 407 },
+  ], [{ x: 267, y: 336 }, { x: 532, y: 378 }, { x: 778, y: 336 }],
+  rhinePatrols(['slime', 1, 221, 374], ['slime', 3, 692, 858])),
+  // The raised stone dais in front of the temple.
+  screen('rhine-3', [
+    { x0: 0, x1: 140, top: 407 },
+    { x0: 140, x1: 340, top: 433 },
+    { x0: 340, x1: 675, top: 409 },
+    { x0: 675, x1: 884, top: 433 },
+    { x0: 884, x1: W, top: 412 },
+  ], [{ x: 241, y: 389 }, { x: 511, y: 365 }, { x: 787, y: 389 }],
+  rhinePatrols(['slime', 1, 166, 323], ['guard', 2, 415, 615]), [],
+  [{ id: 'rhine-temple', x: 511, y: 183 }]),
+  // The recessed landing below the ruined hut.
+  screen('rhine-4', [
+    { x0: 0, x1: 140, top: 412 },
+    { x0: 140, x1: 400, top: 390 },
+    { x0: 400, x1: 650, top: 435 },
+    { x0: 650, x1: 884, top: 390 },
+    { x0: 884, x1: W, top: 421 },
+  ], [{ x: 274, y: 346 }, { x: 524, y: 391 }, { x: 771, y: 346 }],
+  rhinePatrols(['guard', 1, 195, 382], ['guard', 3, 675, 852])),
+  // The lower stone crossing and the palisade at the frontier.
+  screen('rhine-5', [
+    { x0: 0, x1: 140, top: 421 },
+    { x0: 140, x1: 370, top: 451 },
+    { x0: 370, x1: 652, top: 482 },
+    { x0: 652, x1: 960, top: 451 },
+  ], [{ x: 268, y: 407 }, { x: 515, y: 438 }, { x: 775, y: 407 }],
+  rhinePatrols(['slime', 1, 194, 352], ['guard', 3, 676, 817])),
+];
+const RHINE_END = RHINE.at(-1);
+RHINE_END.bounds.right = 960;
+RHINE_END.respawn.right.x = 870;
+RHINE_END.flag = { x: 865, y: 451 };
+RHINE_END.palisade = true;
 
 // Foreground platforms measured in the 1024 × 576 world. Where a painting
 // shows a bridge or a broken slab, its collision ends at the underside.
@@ -846,7 +918,7 @@ export const SCREENS = [
   DUNGEON_1, DUNGEON_2, DUNGEON_3, DUNGEON_4, DUNGEON_5, DUNGEON_6,
   ...CATACOMBS, ...ABYSS_CRYPTS,
   ALPS_1, ALPS_2, ALPS_3, ALPS_4, ALPS_5, ALPS_6,
-  ...HEIGHTS, ...GAUL,
+  ...HEIGHTS, ...GAUL, ...RHINE,
   ...ALEXANDRIA, ...DESERT, ...PYRAMIDS, ...PYRAMID_D1, ...PYRAMID_D2, ...PYRAMID_D3, ...CARTHAGE,
 ];
 
@@ -932,8 +1004,17 @@ export const LEVELS = {
   'gaul-pass': {
     id: 'gaul-pass', name: 'Mountain Pass to Gaul',
     screens: GAUL.map(sc => sc.id),
-    entries: { west: { screen: 0, ...GAUL_1.respawn.left } },
+    entries: {
+      west: { screen: 0, ...GAUL_1.respawn.left },
+      'rhine-trail': { screen: 5, ...besideDoor(GAUL_6, RHINE_SIGN, RHINE_SIGN.x) },
+    },
     edges: { left: { level: 'alps-heights', entry: 'east' }, right: 'wall' },
+  },
+  rhine: {
+    id: 'rhine', name: 'Rhine Frontier',
+    screens: RHINE.map(sc => sc.id),
+    entries: { 'gaul-trail': { screen: 0, ...besideDoor(RHINE[0], GAUL_RETURN_SIGN, GAUL_RETURN_SIGN.x) } },
+    edges: { left: 'wall', right: 'wall' },
   },
   alexandria: egyptLevel(ALEXANDRIA, 'Alexandria', 'wall', { level: 'desert', entry: 'west' },
     { arrivalDoors: { 0: ALEXANDRIA_SHIP, 4: ALEXANDRIA_CARTHAGE_SHIP } }),

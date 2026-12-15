@@ -82,6 +82,7 @@ plus `docs/js/asset-manifest.js` for the game.
 ./scripts/optimize-assets --mountain-trails  # Alpine Heights and Gaul pass WebPs
 ./scripts/optimize-assets --egypt    # Egypt backgrounds, ship, entrances and scarab
 ./scripts/optimize-assets --north-africa  # Carthage backgrounds
+./scripts/optimize-assets --rhine   # Rhine frontier backgrounds
 ./scripts/optimize-assets --wounded  # wounded enemy sheets and manifest
 ./scripts/optimize-assets --hearts   # collectible heart sprite sheet, sound and manifest
 ./scripts/optimize-assets --coins    # draw and optimize the Roman coin sheet
@@ -119,6 +120,9 @@ The North Africa rebuild reads `carthage-1-raw.jpg` through `carthage-5-raw.jpg`
 from `source-assets/northafrica/`. It aligns the foreground walkway and blends
 the four seams, then writes and registers five 960×540 WebPs. Both quays reuse
 Egypt's transparent gangplank sprite. The full build includes Carthage.
+The Rhine rebuild reads `forest-1-raw.jpg` through `forest-5-raw.jpg` from
+`source-assets/rhine/`. It aligns the foreground path, blends all four seams,
+and writes and registers five 960×540 WebPs. The full build includes the Rhine.
 The wounded rebuild reads five `*-dmgN-raw.png` files from `source-assets/wounded/`
 and writes transparent WebP sheets with the corresponding intact sprite's scale,
 anchor and six-frame bob. This target can run with just the wounded sources and
@@ -231,7 +235,8 @@ black with a loading hint until the destination is ready.
 | The Abyss Crypts (`dungeon3`) | `dungeon3-1` through `dungeon3-6` | `west` | `dungeon2.stairs-down` | wall |
 | Alpine Mountain Caves (`alps`) | `alps-cave-1` through `alps-cave-6` | `west`, `stairs-up` | `fields.stairs-up` | wall |
 | Alpine Heights (`alps-heights`) | `alps-heights-1` through `alps-heights-6` | `west`, `east` | `alps.stairs-up` | `gaul-pass.west` |
-| Mountain Pass to Gaul (`gaul-pass`) | `gaul-pass-1` through `gaul-pass-6` | `west` | `alps-heights.east` | palisade |
+| Mountain Pass to Gaul (`gaul-pass`) | `gaul-pass-1` through `gaul-pass-6` | `west`, `rhine-trail` | `alps-heights.east` | palisade |
+| Rhine Frontier (`rhine`) | `rhine-1` through `rhine-5` | `gaul-trail` | wall | palisade |
 | Alexandria (`alexandria`) | `alexandria-1` through `alexandria-6` | `ship`, `carthage-ship`, `east` | wall | `desert.west` |
 | North Africa · Carthage (`carthage`) | `carthage-1` through `carthage-5` | `ship` | wall | palisade |
 | Egyptian Desert (`desert`) | `desert-1` through `desert-6` | `west`, `east` | `alexandria.east` | `pyramids.west` |
@@ -261,6 +266,8 @@ An arrival inside an edge zone must leave it and come back to cross again.
 | `fields-2` | `ostia-path` | Path to the Port of Ostia | `docks.west` |
 | `fields-5` | `stairs-up` | Alpine Mountain Caves | `alps.west` |
 | `alps-cave-6` | `stairs-up` | Alpine Heights | `alps-heights.west` |
+| `gaul-pass-6` | `rhine-trail` | Trail to the Rhine Frontier | `rhine.gaul-trail` |
+| `rhine-1` | `gaul-trail` | Trail to the Mountain Pass to Gaul | `gaul-pass.rhine-trail` |
 | `docks-1` | `boat` | Barge up the Tiber to Rome | `rome.tiber` |
 | `docks-2` | `egypt-ship` | Sail to Alexandria | `alexandria.ship` |
 | `alexandria-1` | `ship` | Sail to the Port of Ostia | `docks.egypt-ship` |
@@ -317,6 +324,31 @@ both levels have flags, and Gaul's heart floats over the forest path on screen s
 | Mountain Pass to Gaul | 2 frost bots, then 2, 3, 3, 2, 2 slimes |
 
 Patrols stay on the banks and spawn when there's room clear of the bot and stairs.
+
+### Rhine Frontier
+
+Follow the Mountain Pass to Gaul to screen 6. At the foot of the descent,
+continue right along the forest path to the wooden sign before the checkpoint
+flag. Hold at **Trail to the Rhine Frontier** until the gold ring fills. The
+matching sign by the west end of Rhine screen 1 returns you beside the same
+Gaul sign.
+
+Head east from the oak-lined riverbank to the frontier palisade. All five
+screens are crossable in either direction. Jump onto the raised stone dais
+on screen 3, then jump again for the floating heart when you're missing a
+life. Hold at the checkpoint flag on screen 5 just before the palisade.
+
+| Screen | Patrol slots | Roman coins |
+| --- | --- | --- |
+| 1 · Oak riverbank | 1 slime | 3, on the approach to the log, above the log, and on the east path |
+| 2 · Stream bridge | 2 slimes | 3, on both banks and above the bridge |
+| 3 · Temple clearing | 1 slime, 1 skeleton | 3, flanking and above the temple dais |
+| 4 · Ruined hut and blue mushrooms | 2 skeletons | 3, on both upper paths and the recessed landing |
+| 5 · Pine foothills | 1 slime, 1 skeleton | 3, along the stone crossing before the flag |
+
+The Rhine's guard role points to the existing two-hit skeleton in
+`RHINE_ENEMY_TIERS` in `docs/js/screens.js`. Each screen defines its own patrol
+lanes and limits.
 
 ### Egypt
 
@@ -528,7 +560,7 @@ for each release).
 ## Tests
 
 The Node checks need no installed packages. The travel test drives the
-engine through all 92 screens in both directions and checks enemy spawn
+engine through all 97 screens in both directions and checks enemy spawn
 clearance at arrivals and after heart loss. It covers held doors, the
 Rome–countryside–Ostia loop, the dungeon and Alpine round trips, the hold at
 cave six, both deeper dungeon stairs, every edge link and nested returns
@@ -540,6 +572,9 @@ Carthage coverage includes the held ship round trip from Alexandria screen 5,
 the five two-way crossings, the east barricade, each patrol slot, the jump
 from the aqueduct overlook to the heart, and collection, scoring, and
 persistence on re-entry for all 13 Roman coins.
+Rhine coverage includes both held trail signs, the five two-way crossings,
+all 15 coins, the jump for the temple heart, the last-screen checkpoint,
+the palisade, and ground and door clearance for every patrol.
 The deeper dungeon tests cover walking into pits, respawning on the arrival bank,
 preserving checkpoints and pickups, game over, and ground and stair clearance
 for both skeleton rosters. The level checker verifies the westbound wall-jump
