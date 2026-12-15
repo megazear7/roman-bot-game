@@ -1,7 +1,8 @@
 import M from './asset-manifest.js';
 import { createInput } from './input.js';
 import { beginIntro, cancelGameplayInput, cancelPlayerIdle, captureProgress, createGame, dismissStory, progressScreen,
-  readLegacyProgress, restoreProgress, skipIntro, startGame, update, goToLevel, travelDoor, travelEdge, W, H } from './game.js';
+  readLegacyProgress, reopenStory, replayableStory, restoreProgress, skipIntro, startGame, update,
+  goToLevel, travelDoor, travelEdge, W, H } from './game.js';
 import { INTRO_BACKGROUND_SCREEN, introAllowsMovement, introSceneVisible } from './intro.js';
 import { render } from './render.js';
 import { unlockAudio, resumeAudio, setAudioPaused, setMuted } from './audio.js';
@@ -81,6 +82,7 @@ const storyDialog = createStoryDialog({
   reducedMotion,
   pause() { syncControls(); pauseMedia(); },
   dismiss: skip => skip ? skipIntro(game) : dismissStory(game),
+  reopen: () => ready && !overlayOpen() && reopenStory(game),
   resume: resumePlay,
 });
 const storyOpen = storyDialog.isOpen;
@@ -311,16 +313,19 @@ function onGesture() {
   unlockAudio();
   if (!document.fullscreenElement && !document.webkitFullscreenElement) tryFullscreen();
 }
+const fullscreenOnClick = target => target.closest?.(
+  '#menu button, #story button, #inventory button, #intro-skip, #inventory-toggle, #story-reopen',
+);
 document.addEventListener('pointerdown', (e) => {
-  if (e.pointerType === 'mouse' && !overlayOpen() && e.target !== introSkip && e.target !== inventoryToggle) onGesture();
+  if (e.pointerType === 'mouse' && !overlayOpen() && !fullscreenOnClick(e.target)) onGesture();
   else if (ready) unlockAudio();
 }, true);
 document.addEventListener('pointerup', (e) => {
-  if (e.pointerType !== 'mouse' && !overlayOpen() && e.target !== introSkip && e.target !== inventoryToggle) onGesture();
+  if (e.pointerType !== 'mouse' && !overlayOpen() && !fullscreenOnClick(e.target)) onGesture();
 }, true);
 document.addEventListener('click', (e) => {
   // Let an overlay button receive its click before a fullscreen resize can move it.
-  if (e.target.closest?.('#menu button, #story button, #inventory button, #intro-skip, #inventory-toggle')) onGesture();
+  if (fullscreenOnClick(e.target)) onGesture();
 }, true);
 document.addEventListener('keydown', (e) => {
   if (ready && !e.repeat) unlockAudio();
@@ -346,6 +351,10 @@ function autosave() {
 }
 game.onProgress = autosave;
 
+function syncStoryControl() {
+  storyDialog.syncReopen(ready && !paused() && !overlayOpen() && !!replayableStory(game));
+}
+
 function syncControls() {
   const blocked = overlayOpen() || !!game.story;
   const enabled = !blocked && game.state === 'playing' &&
@@ -356,6 +365,7 @@ function syncControls() {
   menuToggle.hidden = blocked;
   inventoryToggle.hidden = blocked || game.state !== 'playing' || !!game.intro;
   introSkip.hidden = blocked || !game.intro;
+  syncStoryControl();
 }
 
 introSkip.addEventListener('click', () => {
@@ -371,6 +381,7 @@ function pauseForMenu() {
   canvas.inert = overEl.inert = true;
   menuToggle.hidden = inventoryToggle.hidden = true;
   introSkip.hidden = true;
+  storyDialog.syncReopen(false);
 }
 
 function resumePlay() {
@@ -508,7 +519,11 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  if (paused()) { acc = 0; return; }
+  if (paused()) {
+    acc = 0;
+    storyDialog.syncReopen(false);
+    return;
+  }
   if (overlayOpen()) acc = 0;
   else {
     game.reducedMotion = reducedMotion.matches;
@@ -522,6 +537,7 @@ function frame(now) {
       acc -= STEP;
     }
   }
+  syncStoryControl();
   if (ready && !mainBackdrop) {
     if (backgroundsDirty || game.slide || visibleScreen !== backgroundScreen()) syncBackgrounds();
     render(ctx, game, img, view, input.state);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { createGame, goToLevel, MAX_LIVES, nearbyHoldTarget, ringY, startGame, update } from '../docs/js/game.js';
+import { createGame, dismissStory, goToLevel, MAX_LIVES, nearbyHoldTarget, ringY, startGame, update } from '../docs/js/game.js';
 import { createInput } from '../docs/js/input.js';
 import { H, LEVELS, screenAt, START } from '../docs/js/screens.js';
 import { canStand, edgePoint, STEP } from '../docs/js/world.js';
@@ -42,6 +42,10 @@ function walkToFlag(g, level) {
   assert(canStand(screen, screen.flag));
   const start = edgePoint(screen, 'left');
   quietFlagScreen(g, level, start);
+  if (screen.stories?.length) {
+    tick(g);
+    dismissStory(g);
+  }
   for (const controls of planCrossing(screen, start, 1)) {
     if (nearbyHoldTarget(g) === screen.flag) break;
     tick(g, controls);

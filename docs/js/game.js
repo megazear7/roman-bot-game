@@ -326,11 +326,24 @@ export function skipIntro(g) {
 
 function openStory(g, story) {
   g.story = story;
-  // Record at opening so reloading an open parchment does not repeat it.
-  g.storiesSeen.add(story.id);
   cancelGameplayInput(g);
   cancelPlayerIdle(g);
+  if (g.storiesSeen.has(story.id)) return;
+  // Record at opening so reloading an open parchment does not repeat it.
+  g.storiesSeen.add(story.id);
   g.onProgress?.(g);
+}
+
+export function replayableStory(g) {
+  if (!canTravel(g)) return;
+  return g.screen.stories?.find(({ id }) => g.storiesSeen.has(id)) ??
+    (g.storiesSeen.has(g.screen.introStory?.id) ? g.screen.introStory : undefined);
+}
+
+export function reopenStory(g) {
+  const story = replayableStory(g);
+  if (story) openStory(g, story);
+  return story;
 }
 
 export function dismissStory(g) {

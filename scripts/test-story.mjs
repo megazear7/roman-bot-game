@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
-  beginIntro, captureProgress, createGame, dismissStory, goToLevel, nearbyHoldTarget, restoreProgress, skipIntro, startGame,
-  travelEdge, update,
+  beginIntro, captureProgress, createGame, dismissStory, goToLevel, nearbyHoldTarget, reopenStory, replayableStory,
+  restoreProgress, skipIntro, startGame, travelEdge, update,
 } from '../docs/js/game.js';
 import { INTRO_BACKGROUND_SCREEN, INTRO_GEAR_X, introSceneVisible } from '../docs/js/intro.js';
 import { render } from '../docs/js/render.js';
@@ -129,9 +130,8 @@ test('a proximity story waits for its trigger and for the arrival transition to 
   assert(Math.hypot(game.player.x - story.at.x, game.player.y - story.at.y) <= story.at.radius);
 });
 
-test('the parchment keeps keyboard input and focus until its closing animation finishes', async t => {
-  const animations = [];
-  const elements = Object.fromEntries(['story', 'story-panel', 'story-heading', 'story-text', 'story-next', 'story-skip']
+function storyElements(t, animations) {
+  const elements = Object.fromEntries(['story', 'story-panel', 'story-heading', 'story-text', 'story-next', 'story-skip', 'story-reopen']
     .map(id => [id, Object.assign(new EventTarget(), {
       hidden: true,
       focus() { document.activeElement = this; },
@@ -144,6 +144,86 @@ test('the parchment keeps keyboard input and focus until its closing animation f
     delete globalThis.document;
     delete globalThis.addEventListener;
   });
+  return { elements, window };
+}
+
+test('the Story button reopens the current clue without writing to the save', async t => {
+  const animations = [];
+  const { elements } = storyElements(t, animations);
+  const game = gameWithProgress();
+  let saveWrites = 0;
+  game.onProgress = () => saveWrites++;
+  const dialog = createStoryDialog({
+    ready: () => true,
+    reducedMotion: { matches: true },
+    pause: refresh,
+    resume: refresh,
+    dismiss: () => dismissStory(game),
+    reopen: () => reopenStory(game),
+  });
+  function refresh() { dialog.syncReopen(!!replayableStory(game)); }
+  const button = elements['story-reopen'];
+  const click = el => el.dispatchEvent(new Event('click'));
+
+  refresh();
+  assert(button.hidden, 'unread prologue is unavailable in regular gameplay');
+  assert(goToLevel(game, 'fields', 'west'));
+  const [clue] = game.screen.stories;
+  update(game, STEP, idle());
+  assert.equal(game.story, clue);
+  dialog.show(game.story, false);
+  assert(button.hidden);
+  click(elements['story-next']);
+  await new Promise(setImmediate);
+  assert(!button.hidden);
+
+  const seen = captureProgress(game).storiesSeen;
+  const writes = saveWrites;
+  click(button);
+  assert(dialog.isOpen());
+  assert.equal(game.story, clue);
+  assert.equal(elements['story-heading'].textContent, clue.title);
+  assert.equal(elements['story-text'].textContent, clue.text);
+  assert(button.hidden);
+  assert.deepEqual(captureProgress(game).storiesSeen, seen);
+  assert.equal(saveWrites, writes);
+  assert.deepEqual(animations, []);
+  click(elements['story-next']);
+  await new Promise(setImmediate);
+  assert(!button.hidden);
+
+  assert(travelEdge(game, 'right'));
+  refresh();
+  assert(button.hidden, 'hidden during the screen transition');
+  tickUntil(game, () => !game.slide);
+  refresh();
+  assert(button.hidden, 'hidden on a screen without a clue');
+  click(button);
+  assert(!dialog.isOpen());
+
+  restoreProgress(game, { storiesSeen: [startingScreen.introStory.id] });
+  refresh();
+  assert(!button.hidden, 'the seen prologue can be reread from the start screen');
+  click(button);
+  assert.equal(game.story, startingScreen.introStory);
+  assert(elements['story-skip'].hidden);
+});
+
+test('Story, Inventory and Menu share a wrapping row of distinct buttons', () => {
+  const html = readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../docs/style.css', import.meta.url), 'utf8');
+  const controls = html.match(/<div id="game-controls">([\s\S]*?)<\/div>/)?.[1];
+  assert.deepEqual([...controls.matchAll(/<button id="([^"]+)"/g)].map(match => match[1]),
+    ['story-reopen', 'inventory-toggle', 'menu-toggle']);
+  const layout = css.match(/#game-controls\s*\{([^}]+)\}/)?.[1];
+  assert.match(layout, /display:\s*flex\b/);
+  assert.match(layout, /flex-wrap:\s*wrap\b/);
+  assert.match(layout, /gap:\s*\.5rem/);
+});
+
+test('the parchment keeps keyboard input and focus until its closing animation finishes', async t => {
+  const animations = [];
+  const { elements, window } = storyElements(t, animations);
   const events = [];
   const dialog = createStoryDialog({
     ready: () => true,

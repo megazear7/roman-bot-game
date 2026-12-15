@@ -235,10 +235,15 @@ body { position: fixed; inset: 0; }
   touch-action: manipulation;
 }
 #game-controls {
+  left: max(10px, var(--safe-left));
   right: max(10px, var(--safe-right));
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: .5rem;
+  pointer-events: none;
 }
+#game-controls button { pointer-events: auto; }
 #intro-skip { left: max(10px, var(--safe-left)); }
 #menu-toggle span { margin-inline-end: .25em; color: #f5d47a; }
 #game:focus { outline: none; }

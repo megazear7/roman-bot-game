@@ -1,10 +1,11 @@
-export function createStoryDialog({ ready, pause, resume, dismiss, reducedMotion }) {
+export function createStoryDialog({ ready, pause, resume, dismiss, reopen, reducedMotion }) {
   const root = document.getElementById('story');
   const panel = document.getElementById('story-panel');
   const heading = document.getElementById('story-heading');
   const body = document.getElementById('story-text');
   const next = document.getElementById('story-next');
   const skip = document.getElementById('story-skip');
+  const reopenButton = document.getElementById('story-reopen');
   let opening;
   let closing = false;
 
@@ -43,6 +44,11 @@ export function createStoryDialog({ ready, pause, resume, dismiss, reducedMotion
 
   next.addEventListener('click', () => close());
   skip.addEventListener('click', () => close(true));
+  reopenButton.addEventListener('click', () => {
+    if (reopenButton.hidden || !root.hidden || !ready()) return;
+    const story = reopen();
+    if (story) show(story, false);
+  });
   addEventListener('keydown', event => {
     if (root.hidden) return;
     event.stopImmediatePropagation();
@@ -58,5 +64,11 @@ export function createStoryDialog({ ready, pause, resume, dismiss, reducedMotion
     }
   }, true);
 
-  return { show, isOpen: () => !root.hidden };
+  return {
+    show,
+    isOpen: () => !root.hidden,
+    syncReopen(available) {
+      if (reopenButton.hidden !== !available) reopenButton.hidden = !available;
+    },
+  };
 }

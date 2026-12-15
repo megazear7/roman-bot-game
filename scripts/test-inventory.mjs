@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  beginIntro, captureProgress, createGame, dismissStory, giveItem, goToLevel, handoffItem, removeItem,
+  beginIntro, captureProgress, createGame, giveItem, goToLevel, handoffItem, removeItem,
   restoreProgress, skipIntro, startGame, travelDoor, travelEdge, update,
 } from '../docs/js/game.js';
 import { createInventoryDialog } from '../docs/js/inventory.js';
 import { createSaveStore } from '../docs/js/saves.js';
+import { SCREENS } from '../docs/js/screens.js';
 import { STEP } from '../docs/js/world.js';
 import { planCrossing } from './screen-crossing.mjs';
 
@@ -79,11 +80,6 @@ test('real inputs reach the Grail from Rome and pickup is permanent after handof
   ]) {
     while (true) {
       peaceful(g);
-      if (g.screen.stories) {
-        tick(g);
-        assert.equal(g.story?.id, 'dungeon-northbound');
-        assert(dismissStory(g));
-      }
       for (const controls of planCrossing(g.screen, g.player, 1)) tick(g, controls);
       if (g.screen.id === last) break;
       for (let i = 0; i < 5 / STEP && !g.slide; i++) tick(g, { moveX: 1 });
@@ -112,7 +108,7 @@ test('real inputs reach the Grail from Rome and pickup is permanent after handof
   const saved = createSaveStore(storage).load(slot).progress;
   assert.deepEqual(saved.inventory, [grailId]);
   assert.deepEqual(saved.collectedItems, [grailId]);
-  assert.deepEqual(saved.storiesSeen, ['dungeon-northbound', 'holy-grail-found']);
+  assert.deepEqual(saved.storiesSeen, ['holy-grail-found']);
   assert.equal(saves.load(otherSlot).progress.inventory, undefined);
 
   restoreProgress(g, saved);
@@ -138,16 +134,21 @@ test('real inputs reach the Grail from Rome and pickup is permanent after handof
   assert(g.inventory.has(grailId));
 });
 
-test('all three clues open on their actual arrival screens once per save', () => {
+test('all five clues open on their actual arrival screens once per save', () => {
   const saves = createSaveStore(memoryStorage());
-  const first = saves.create({});
+  const first = saves.create({ storiesSeen: ['dungeon-northbound'] });
   const second = saves.create({});
   const g = createGame({ legacy: false });
   const routes = [
-    ['rome', 'stairs-down', travelDoor, 'stairs-down', 'dungeon-1', 'dungeon-northbound'],
+    ['rome', 'gate', travelDoor, 'gate', 'fields-1', 'fields-northbound'],
+    ['docks', 'west', travelEdge, 'right', 'docks-2', 'ostia-alexandria-rumor'],
+    ['alexandria', 'carthage-ship', travelEdge, 'right', 'alexandria-6', 'alexandria-gaul-trail'],
     ['alps-heights', 'east', travelEdge, 'right', 'gaul-pass-1', 'gaul-captive-trail'],
     ['alexandria', 'carthage-ship', travelDoor, 'carthage-ship', 'carthage-1', 'carthage-britain-passage'],
   ];
+  const triggers = SCREENS.flatMap(screen => (screen.stories ?? []).map(story => `${screen.id}:${story.id}`));
+  assert.deepEqual(triggers.sort(), routes.map(([, , , , screen, story]) => `${screen}:${story}`).sort());
+
   for (const id of [first, second]) {
     restoreProgress(g, saves.load(id).progress);
     g.onProgress = () => saves.update(id, captureProgress(g));

@@ -105,9 +105,13 @@ near the right edge. Head east from `dungeon-1` to `dungeon-6` and hold at
 `dungeon3-6`. In the last chamber, jump into the gold glow between the floating
 heart and the checkpoint flag. The Grail's world position is `(912, 156)`.
 
-Clues on entry to `dungeon-1`, `gaul-pass-1`, and `carthage-1` follow the
-family's trail and point toward a ship to Britain. The Roman general and the
-coast of Gaul are reserved for a future level.
+The pursuit starts in the Italian countryside (`fields-1`), where a farmer
+points north. A rumor at Ostia (`docks-2`) sends the player to Alexandria,
+where the final screen (`alexandria-6`) turns the trail back toward Gaul.
+The mountain pass (`gaul-pass-1`) points to the coast, and a sailor in
+Carthage (`carthage-1`) tells of a ship to Britain and a Roman general
+who can grant passage for a price. The general and the coast of Gaul are
+reserved for a future level.
 
 Register items in [docs/js/items.js](docs/js/items.js) and place one-time
 pickups in a screen's `items` array with an item `id`, `x`, `y`, and
@@ -148,8 +152,10 @@ enter a circle in world coordinates. The prologue uses the starting screen's
 
 The parchment pauses the game, clears held controls, and keeps input locked
 through dismissal. The game autosaves its ID in that slot's `storiesSeen`
-array when the parchment opens, so revisits, reloads and restarts after game
-over preserve the record.
+array when the parchment first opens, so revisits, reloads and restarts
+after game over preserve the record. Use **Story** beside **Inventory** and
+**Menu** to reread a screen's clue once you have seen it. The prologue
+parchment can also be reread from the starting screen after it has played.
 
 ## Run locally
 
@@ -685,7 +691,8 @@ The wall jump tests cover keyboard and joystick controls, solid faces, and the l
 The save tests cover unique names, slot isolation, deletion, legacy migration,
 fresh starts, enemy snapshots, autosaving at transitions, and input reset.
 The story tests cover entry and proximity triggers, modal pause, once-per-slot
-persistence, the prologue phases, skip, reduced motion and mid-prologue reload.
+persistence, the Story button and its shared control layout, the prologue
+phases, skip, reduced motion and mid-prologue reload.
 The inventory tests cover slot isolation, grants and handoffs, the input-driven
 route from Rome to the Grail, once-per-slot pickup and clue stories, and keyboard
 focus during the panel animation. The level checker verifies the Grail jump.
