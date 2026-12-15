@@ -8,6 +8,7 @@ import { unlockAudio, resumeAudio, setAudioPaused, setMuted } from './audio.js';
 import { createSaveStore } from './saves.js';
 import { createMenu } from './menu.js';
 import { createStoryDialog } from './story.js';
+import { createInventoryDialog } from './inventory.js';
 import { STEP } from './world.js';
 import { LEVELS, SCREENS, screenAt } from './screens.js';
 import { ENEMY_TIERS, enemySpawn } from './enemy-tiers.js';
@@ -18,6 +19,7 @@ const ctx = canvas.getContext('2d');
 const overEl = $('gameover');
 const menuEl = $('menu');
 const menuToggle = $('menu-toggle');
+const inventoryToggle = $('inventory-toggle');
 const introSkip = $('intro-skip');
 const game = createGame({ legacy: false });
 const startScreen = game.screen;
@@ -79,13 +81,20 @@ const storyDialog = createStoryDialog({
   reducedMotion,
   pause() { syncControls(); pauseMedia(); },
   dismiss: skip => skip ? skipIntro(game) : dismissStory(game),
-  resume() {
-    syncControls();
-    canvas.focus({ preventScroll: true });
-    restoreMedia();
-  },
+  resume: resumePlay,
 });
 const storyOpen = storyDialog.isOpen;
+const canOpenInventory = () => ready && !paused() && !menuOpen() && !storyOpen() &&
+  game.state === 'playing' && !game.intro && !game.story;
+const inventory = createInventoryDialog({
+  canOpen: canOpenInventory,
+  items: () => game.inventory,
+  reducedMotion,
+  pause() { syncControls(); pauseMedia(); },
+  resume: resumePlay,
+});
+const inventoryOpen = inventory.isOpen;
+const overlayOpen = () => menuOpen() || storyOpen() || inventoryOpen();
 
 // Measure the OS safe-area insets (camera cutout / rounded corners) via a
 // hidden probe element; env() resolves to 0 where there is no safe area.
@@ -233,7 +242,7 @@ async function preload() {
 }
 
 async function playVideo(v) {
-  if (!(v instanceof HTMLVideoElement) || v.error || !v.paused || paused() || menuOpen() || storyOpen()) return;
+  if (!(v instanceof HTMLVideoElement) || v.error || !v.paused || paused() || overlayOpen()) return;
   try { await v.play(); } catch { /* leave the poster visible */ }
 }
 
@@ -303,15 +312,15 @@ function onGesture() {
   if (!document.fullscreenElement && !document.webkitFullscreenElement) tryFullscreen();
 }
 document.addEventListener('pointerdown', (e) => {
-  if (e.pointerType === 'mouse' && !menuOpen() && !storyOpen() && e.target !== introSkip) onGesture();
+  if (e.pointerType === 'mouse' && !overlayOpen() && e.target !== introSkip && e.target !== inventoryToggle) onGesture();
   else if (ready) unlockAudio();
 }, true);
 document.addEventListener('pointerup', (e) => {
-  if (e.pointerType !== 'mouse' && !menuOpen() && !storyOpen() && e.target !== introSkip) onGesture();
+  if (e.pointerType !== 'mouse' && !overlayOpen() && e.target !== introSkip && e.target !== inventoryToggle) onGesture();
 }, true);
 document.addEventListener('click', (e) => {
   // Let an overlay button receive its click before a fullscreen resize can move it.
-  if (e.target.closest?.('#menu button, #story button, #intro-skip')) onGesture();
+  if (e.target.closest?.('#menu button, #story button, #inventory button, #intro-skip, #inventory-toggle')) onGesture();
 }, true);
 document.addEventListener('keydown', (e) => {
   if (ready && !e.repeat) unlockAudio();
@@ -338,13 +347,14 @@ function autosave() {
 game.onProgress = autosave;
 
 function syncControls() {
-  const blocked = menuOpen() || storyOpen() || !!game.story;
+  const blocked = overlayOpen() || !!game.story;
   const enabled = !blocked && game.state === 'playing' &&
     (!game.intro || introAllowsMovement(game.intro));
   if (input.state.enabled !== enabled) input.reset();
   input.state.enabled = enabled;
   canvas.inert = overEl.inert = blocked;
   menuToggle.hidden = blocked;
+  inventoryToggle.hidden = blocked || game.state !== 'playing' || !!game.intro;
   introSkip.hidden = blocked || !game.intro;
 }
 
@@ -357,16 +367,13 @@ introSkip.addEventListener('click', () => {
 function pauseForMenu() {
   autosave();
   input.state.enabled = false;
-  input.reset();
-  cancelGameplayInput(game);
-  setAudioPaused(true);
-  for (const v of bgs) v.pause?.();
+  pauseMedia();
   canvas.inert = overEl.inert = true;
-  menuToggle.hidden = true;
+  menuToggle.hidden = inventoryToggle.hidden = true;
   introSkip.hidden = true;
 }
 
-function resumeFromMenu() {
+function resumePlay() {
   syncControls();
   canvas.focus({ preventScroll: true });
   restoreMedia();
@@ -393,10 +400,10 @@ function activateSlot(slot, fresh = false) {
 }
 
 const menu = createMenu({ saves, actions: {
-  ready: () => ready && !paused() && !storyOpen(),
+  ready: () => ready && !paused() && !storyOpen() && !inventoryOpen(),
   activeId: () => activeId,
   pause: pauseForMenu,
-  resume: resumeFromMenu,
+  resume: resumePlay,
   main: returnToMain,
   muted: () => muted,
   setMuted(value) {
@@ -422,6 +429,7 @@ const menu = createMenu({ saves, actions: {
   },
 } });
 menuToggle.addEventListener('click', () => { if (!paused()) menu.openPause(); });
+inventoryToggle.addEventListener('click', inventory.open);
 
 let restarting = false;
 overEl.addEventListener('pointerdown', async (e) => {
@@ -438,6 +446,7 @@ overEl.addEventListener('pointerdown', async (e) => {
   input.state.enabled = true;
   backgroundsDirty = true;
   startGame(game);
+  syncControls();
 });
 
 function showGameOver(g) {
@@ -448,6 +457,7 @@ function showGameOver(g) {
   $('go-best').textContent = g.best;
   overShownAt = performance.now();
   overEl.hidden = false;
+  syncControls();
 }
 game.onGameOver = showGameOver;
 
@@ -468,7 +478,7 @@ function pauseMedia() {
   for (const v of bgs) v.pause?.();
 }
 function restoreMedia() {
-  if (paused() || menuOpen() || storyOpen()) return;
+  if (paused() || overlayOpen()) return;
   last = performance.now();
   acc = 0;
   input.reset();
@@ -499,11 +509,11 @@ function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   if (paused()) { acc = 0; return; }
-  if (menuOpen()) acc = 0;
+  if (overlayOpen()) acc = 0;
   else {
     game.reducedMotion = reducedMotion.matches;
     acc += dt;
-    while (acc >= STEP) {
+    while (acc >= STEP && !overlayOpen()) {
       input.poll();
       const introPhase = game.intro?.phase;
       update(game, STEP, input.state);

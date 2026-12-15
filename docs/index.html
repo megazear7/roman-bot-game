@@ -15,9 +15,23 @@
 </head>
 <body>
   <canvas id="game" aria-label="Roman Bot game" tabindex="-1" inert></canvas>
-  <button id="menu-toggle" type="button" aria-label="Open menu (Escape)" aria-haspopup="dialog"
-    aria-controls="menu" aria-keyshortcuts="Escape" hidden><span aria-hidden="true">☰</span> Menu</button>
+  <div id="game-controls">
+    <button id="inventory-toggle" type="button" aria-label="Open inventory (I)" aria-haspopup="dialog"
+      aria-controls="inventory" aria-keyshortcuts="I" hidden>Inventory</button>
+    <button id="menu-toggle" type="button" aria-label="Open menu (Escape)" aria-haspopup="dialog"
+      aria-controls="menu" aria-keyshortcuts="Escape" hidden><span aria-hidden="true">☰</span> Menu</button>
+  </div>
   <button id="intro-skip" type="button" hidden>Skip Intro</button>
+
+  <div id="inventory" class="menu-overlay" role="dialog" aria-modal="true" aria-labelledby="inventory-heading" hidden>
+    <section id="inventory-panel" class="menu-panel">
+      <div class="menu-crest" aria-hidden="true"><i></i><span>◆</span><i></i></div>
+      <h1 id="inventory-heading" tabindex="-1">Inventory</h1>
+      <p id="inventory-empty">Your inventory is empty.</p>
+      <ul id="inventory-items" hidden></ul>
+      <button id="inventory-close" class="primary" type="button" aria-keyshortcuts="Escape I">Close</button>
+    </section>
+  </div>
 
   <div id="story" class="menu-overlay" role="dialog" aria-modal="true"
     aria-labelledby="story-heading" aria-describedby="story-text" hidden>

@@ -272,6 +272,11 @@ const DUNGEON_1 = screen('dungeon-1', [
   { x: 146, y: 242 }, { x: 280, y: 298 }, { x: 431, y: 348 },
   { x: 637, y: 402 }, { x: 864, y: 335 },
 ], { max: 2, lanes: [{ lane: 2, tier: 'skeleton' }, { lane: 3, tier: 'skeleton' }] });
+DUNGEON_1.stories = [{
+  id: 'dungeon-northbound',
+  title: 'Ash on the Steps',
+  text: 'The watch scratched a last message into the wall. The raiders fled north with their captives. Far below these stairs lies a relic that could buy you passage after them.',
+}];
 
 const DUNGEON_2 = screen('dungeon-2', [
   { x0: 0, x1: 595, top: DUNGEON_FLOOR },
@@ -410,6 +415,14 @@ const ABYSS_CRYPTS = [
       skeleton(0, [500, 750]), elite(0, [750, W])],
     [], [{ id: 'abyss-end', x: 866, y: 229 }], { x: 967, y: 337 }),
 ];
+ABYSS_CRYPTS.at(-1).items = [{
+  id: 'holy-grail', x: 912, y: 156,
+  story: {
+    id: 'holy-grail-found',
+    title: 'The Holy Grail!',
+    text: 'Legends say a Roman general on the coast of Gaul seeks this relic. Perhaps he can help you find your family.',
+  },
+}];
 
 // The snow-covered stone path and stairs form the foreground route.
 const ALPS_FLOOR = 460;
@@ -642,6 +655,11 @@ GAUL_6.palisade = true;
 
 const HEIGHTS = [HEIGHTS_1, HEIGHTS_2, HEIGHTS_3, HEIGHTS_4, HEIGHTS_5, HEIGHTS_6];
 const GAUL = [GAUL_1, GAUL_2, GAUL_3, GAUL_4, GAUL_5, GAUL_6];
+GAUL_1.stories = [{
+  id: 'gaul-captive-trail',
+  title: 'Tracks in the Snow',
+  text: 'A herder saw your family among the captives. The raiders drove them down from the mountains toward the coast of Gaul.',
+}];
 
 const GAUL_RETURN_SIGN = {
   id: 'gaul-trail', kind: 'sign', x: 225, y: 454, w: 56, h: 119,
@@ -794,6 +812,11 @@ const CARTHAGE = egyptRooms('carthage', [
   flag: [866, 432],
 });
 const CARTHAGE_END = CARTHAGE.at(-1);
+CARTHAGE[0].stories = [{
+  id: 'carthage-britain-passage',
+  title: 'Word on the Quay',
+  text: 'A sailor speaks of a ship bound for Britain from the coast of Gaul. Only a Roman general there can grant passage, and he has a price.',
+}];
 CARTHAGE_END.bounds.right = 960;
 CARTHAGE_END.respawn.right.x = 870;
 CARTHAGE_END.palisade = true;

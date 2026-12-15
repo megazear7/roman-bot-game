@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { accessSync } from 'node:fs';
 import M from '../docs/js/asset-manifest.js';
 import { ENEMY_TIERS, enemySpawn } from '../docs/js/enemy-tiers.js';
-import { HEART_BOB, touchesHeart } from '../docs/js/game.js';
+import { HEART_BOB, touchesHeart, touchesItem } from '../docs/js/game.js';
+import { ITEMS } from '../docs/js/items.js';
 import { INTRO_BACKGROUND_SCREEN, INTRO_GEAR_X, INTRO_IMPACT_X, createIntro } from '../docs/js/intro.js';
 import { LEVELS, SCREENS, START, W, H, screenAt } from '../docs/js/screens.js';
 import {
@@ -16,7 +17,7 @@ const height = JUMP_V ** 2 / (2 * GRAVITY);
 const reach = rise => RUN_SPEED * (JUMP_V + Math.sqrt(JUMP_V ** 2 - 2 * GRAVITY * rise)) / GRAVITY;
 console.log(`Jump height ${height.toFixed(1)} px, level reach ${reach(0).toFixed(1)} px (80% limits ${(height * .8).toFixed(1)}, ${(reach(0) * .8).toFixed(1)})`);
 
-function canReachHeart(sc, heart) {
+function canReachPickup(sc, touches) {
   for (const solid of sc.solids) {
     const left = Math.max(solid.x0, sc.bounds.left + PLAYER_W / 2);
     const right = Math.min(solid.x1, sc.bounds.right - PLAYER_W / 2);
@@ -24,10 +25,8 @@ function canReachHeart(sc, heart) {
       if (!canStand(sc, { x, y: solid.top })) continue;
       for (const move of [-1, 0, 1]) {
         const p = { x, y: solid.top, vx: 0, vy: -JUMP_V, w: PLAYER_W, onGround: true };
-        // Require overlap at both extremes so the bob never makes the jump fail.
         do {
-          if (touchesHeart(p, heart.x, heart.y - HEART_BOB) &&
-              touchesHeart(p, heart.x, heart.y + HEART_BOB)) return true;
+          if (touches(p)) return true;
           steer(p, move, STEP);
           moveBody(p, STEP, sc);
         } while (!p.onGround && p.y <= H);
@@ -35,6 +34,12 @@ function canReachHeart(sc, heart) {
     }
   }
   return false;
+}
+
+function canReachHeart(sc, heart) {
+  // Require overlap at both extremes so the bob never makes the jump fail.
+  return canReachPickup(sc, p => touchesHeart(p, heart.x, heart.y - HEART_BOB) &&
+    touchesHeart(p, heart.x, heart.y + HEART_BOB));
 }
 
 function checkLink(link, label) {
@@ -61,10 +66,21 @@ assert(INTRO_IMPACT_X >= PLAYER_W / 2 && INTRO_IMPACT_X < INTRO_GEAR_X && INTRO_
   'prologue knockdown and gear must fit on the street in walking order');
 assert.equal(intro.y, INTRO_BACKGROUND_SCREEN.respawn.right.y, 'intro feet must align with the painted street');
 const storyIds = new Set();
+const placedItems = new Set();
 for (const sc of SCREENS) {
   if (sc.introStory) assert.equal(sc, firstScreen, 'intro story belongs on the start screen');
   const stories = [...(sc.stories ?? [])];
   if (sc.introStory) stories.push(sc.introStory);
+  for (const item of sc.items ?? []) {
+    const { id, x, y, story } = item;
+    assert(Object.hasOwn(ITEMS, id) && !placedItems.has(id), `${sc.id}: unknown or repeated item ${id}`);
+    placedItems.add(id);
+    assert(x >= sc.bounds.left && x <= sc.bounds.right && y >= 0 && y <= H,
+      `${sc.id}: invalid item position ${id}`);
+    assert(canReachPickup(sc, p => touchesItem(p, item)), `${sc.id}: unreachable item ${id}`);
+    console.log(`PASS ${sc.id} item ${id}, reachable by jumping`);
+    if (story) stories.push(story);
+  }
   for (const { id, title, text, at } of stories) {
     assert([id, title, text].every(value => typeof value === 'string' && value.trim()),
       `${sc.id}: story needs an id, title and text`);

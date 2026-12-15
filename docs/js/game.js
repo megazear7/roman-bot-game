@@ -4,6 +4,7 @@ import { W, H, LEVELS, START, screenAt } from './screens.js';
 import { PLAYER_W, moveBody, steer, tryJump, edgePoint, besideDoor, canStand } from './world.js';
 import { sfx } from './audio.js';
 import { createIntro, updateIntro } from './intro.js';
+import { ITEMS } from './items.js';
 
 export const PLAYER_H = 105; // on-screen body height (helmet top to bottom) in world px
 export const MAX_LIVES = 3;
@@ -152,6 +153,8 @@ export function createGame({ legacy = true } = {}) {
     slide: null,
     story: null,
     storiesSeen: new Set(),
+    inventory: new Set(),
+    collectedItems: new Set(),
     intro: null,
     introDone: undefined, // older slots have no intro or cosmetic shield
     edgeT: 0,
@@ -225,6 +228,8 @@ export function captureProgress(g) {
     collectedHearts: [...g.collectedHearts],
     checkpoint: g.checkpoint,
     storiesSeen: [...g.storiesSeen],
+    inventory: [...g.inventory],
+    collectedItems: [...g.collectedItems],
     introDone: g.introDone,
     travelStack: !g.fade?.entered && g.fade?.originStack ? g.fade.originStack : g.travelStack.slice(),
     enemies: g.enemies.map(e => {
@@ -253,6 +258,8 @@ export function restoreProgress(g, progress) {
   resetRun(g, progress);
   g.story = g.intro = null;
   g.storiesSeen = pickupKeys(progress?.storiesSeen);
+  g.inventory = pickupKeys(progress?.inventory);
+  g.collectedItems = pickupKeys(progress?.collectedItems);
   // Loading an unfinished prologue resumes at the normal, equipped start.
   g.introDone = typeof progress?.introDone === 'boolean' ? true : undefined;
   g.checkpoint = validCheckpoint(progress?.checkpoint);
@@ -331,6 +338,53 @@ export function dismissStory(g) {
   g.story = null;
   if (g.intro?.phase === 'story') g.intro.phase = 'gear';
   return true;
+}
+
+function addItem(g, id) {
+  if (typeof id !== 'string' || !Object.hasOwn(ITEMS, id) || g.inventory.has(id)) return false;
+  g.inventory.add(id);
+  return true;
+}
+
+export function giveItem(g, id) {
+  if (!addItem(g, id)) return false;
+  g.onProgress?.(g);
+  return true;
+}
+
+export function removeItem(g, id) {
+  if (!g.inventory.delete(id)) return false;
+  g.onProgress?.(g);
+  return true;
+}
+
+// Future NPC interaction can call this once it has checked dialogue and proximity.
+export function handoffItem(g, npc, id) {
+  return npc?.requestedItem === id && removeItem(g, id);
+}
+
+export function touchesItem(player, { x, y }) {
+  return Math.hypot(player.x - x, player.y - PLAYER_H / 2 - y) < 32;
+}
+
+function collectItem(g) {
+  const item = g.screen.items?.find(item => !g.collectedItems.has(item.id) && touchesItem(g.player, item));
+  if (!item) return false;
+  const { id, x, y, story } = item;
+  // Save the grant, world pickup and story seen flag together.
+  addItem(g, id);
+  g.collectedItems.add(id);
+  if (!g.reducedMotion) {
+    burst(g, x, y, '#ffcf56', 20, 250);
+    burst(g, x, y, '#fff4c2', 10, 150);
+    floatText(g, x, y - 32, ITEMS[id].name, '#ffe27a');
+  }
+  if (story && !g.storiesSeen.has(story.id)) {
+    openStory(g, story);
+    return true;
+  }
+  g.onProgress?.(g);
+  return false;
 }
 
 // Named entries and recorded return positions use the same placement path.
@@ -914,6 +968,7 @@ export function update(g, dt, input) {
     g.toast.t = 0;
     sfx.cleared();
   }
+  if (collectItem(g)) return;
   // An enemy hit even on the last tick interrupts the hold.
   if (g.doorHold && g.doorProgress === 1) {
     const { target } = g.doorHold;
