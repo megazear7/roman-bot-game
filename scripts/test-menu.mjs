@@ -54,7 +54,7 @@ function menuFixture(t, game, reducedMotion = false) {
   };
 }
 
-test('score and coin totals move from the canvas HUD to the pause menu', async t => {
+test('coins appear in the canvas HUD and the pause menu, with score only in the pause menu', async t => {
   const game = createGame({ legacy: false });
   restoreProgress(game, { score: 325, collectedCoins: ['one', 'two'] });
   const labels = [];
@@ -68,8 +68,9 @@ test('score and coin totals move from the canvas HUD to the pause menu', async t
   const img = { coin: {}, heart: {}, idle: {} };
   render(ctx, game, img, { dpr: 1, scale: 1, ox: 0, oy: 0, safe: { top: 0, left: 0 } },
     { joy: { cx: 0, cy: 0, r: 1, dx: 0, dy: 0, knobR: 1 } });
-  assert(!labels.some(label => /score|^2$/i.test(label)));
-  assert.equal(images.filter(image => image === img.coin).length, game.coins.filter(coin => coin.alive).length);
+  assert(labels.includes('2'));
+  assert(!labels.some(label => /score|^325$/i.test(label)));
+  assert.equal(images.filter(image => image === img.coin).length, game.coins.filter(coin => coin.alive).length + 1);
   assert.equal(images.filter(image => image === img.heart).length, game.lives);
 
   const { menu, root, content, escape, finish, events } = menuFixture(t, game);
@@ -78,10 +79,12 @@ test('score and coin totals move from the canvas HUD to the pause menu', async t
   assert(!content.children.some(child => child.className === 'menu-score'));
   root.hidden = true;
   escape();
-  const [stats] = content.children;
+  const [stats, actions] = content.children;
   assert.equal(stats.className, 'menu-score');
   assert.deepEqual(stats.children.map(stat => stat.children.map(child => child.textContent)),
     [['Score', '325'], ['Coins', '2']]);
+  assert.deepEqual(actions.children.map(button => button.textContent),
+    ['Resume', 'Start a New Game', 'Load Game', 'Main Menu']);
   await finish(2);
   escape();
   assert.equal(root.hidden, false);

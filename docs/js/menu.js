@@ -59,12 +59,11 @@ export function createMenu({ saves, actions }) {
       heading.textContent = main ? 'Roman Bot' : 'Game Menu';
       const newGame = button(main ? 'New Game' : 'Start a New Game',
         () => launch(actions.newGame), { primary: main && !latest });
-      const loadGame = button(main ? 'Load Game' : 'Load a Previously Saved Game',
-        () => change('saves'), { disabled: main && !latest });
+      const loadGame = button('Load Game', () => change('saves'), { disabled: main && !latest });
       const buttons = main
         ? [latest && button('Continue', () => load(latest), { primary: true }), newGame, loadGame].filter(Boolean)
         : [button('Resume', close, { primary: true }), newGame, loadGame,
-            button('Return to Main Menu', () => change('home', () => {
+            button('Main Menu', () => change('home', () => {
               actions.main();
               mode = 'main';
             }))];

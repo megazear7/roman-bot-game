@@ -68,8 +68,9 @@ to remove it. Deleting the active slot ends that run and returns to the main men
 
 In play, **Menu** or `Escape` pauses the game and cancels any held controls.
 Your current **Score** and **Coins** appear in a marble-and-gold plaque at
-the top of the pause menu. The playfield HUD shows your hearts. Resume with
-**Resume** or `Escape`, return to the main menu, start a new game, or load
+the top of the pause menu. The playfield HUD shows your hearts and coin total.
+Use **Resume** or `Escape` to resume play, **Main Menu** to return to the title
+screen, **Start a New Game** to start a fresh run, or **Load Game** to open
 another slot. Both menus offer controls help and a device-wide sound toggle.
 Menu motion follows the device's reduce-motion setting.
 
@@ -701,8 +702,8 @@ fresh starts, enemy snapshots, autosaving at transitions, and input reset.
 The story tests cover entry and proximity triggers, modal pause, once-per-slot
 persistence, the Story button and its shared control layout, the prologue
 phases, skip, reduced motion and mid-prologue reload.
-The menu tests cover score and coin placement, Journal navigation and focus
-restoration, and reduced motion.
+The menu tests cover score and coin placement, pause menu labels, Journal
+navigation and focus restoration, and reduced motion.
 The inventory tests cover slot isolation, grants and handoffs, the input-driven
 route from Rome to the Grail, once-per-slot pickup and clue stories, Journal
 ordering across slots and older saves, and keyboard focus during the panel
