@@ -14,7 +14,6 @@ html, body {
   color: #fff;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   overscroll-behavior: none;
-  touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -52,6 +51,7 @@ body { position: fixed; inset: 0; }
   display: block;
   touch-action: none;
 }
+#game[hidden] { display: none; }
 
 .overlay {
   position: fixed;
@@ -85,4 +85,176 @@ body { position: fixed; inset: 0; }
 @keyframes tilt { 0%, 30% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }
 @media (orientation: portrait) {
   #rotate { display: flex; }
+}
+
+/* Roman menus sit over the original scenery. The panel is its own scroller. */
+.menu-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  place-items: center;
+  box-sizing: border-box;
+  padding: max(12px, var(--safe-top)) max(16px, var(--safe-right))
+    max(12px, var(--safe-bottom)) max(16px, var(--safe-left));
+  background: radial-gradient(ellipse at 63% 46%, rgba(19, 12, 10, .20), rgba(22, 10, 9, .76));
+}
+.menu-overlay[hidden], #menu-toggle[hidden] { display: none; }
+.menu-overlay[data-mode="main"] {
+  justify-items: start;
+  padding-inline-start: max(clamp(20px, 8vw, 130px), var(--safe-left));
+  background: linear-gradient(90deg, rgba(32, 13, 9, .72), rgba(25, 14, 11, .13) 78%);
+}
+
+.menu-panel {
+  --ink: #372318;
+  --bronze: #895932;
+  box-sizing: border-box;
+  width: min(100%, 440px);
+  max-height: 100%;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: clamp(14px, 4vh, 32px) clamp(16px, 3vw, 34px);
+  border: 1px solid #e9ca8a;
+  outline: 1px solid #694229;
+  outline-offset: 3px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 4px #9e7950, inset 0 0 0 6px #fcdfab,
+    inset 0 0 34px #a57b5369, 0 14px 46px #15090992;
+  color: var(--ink);
+  background:
+    repeating-linear-gradient(153deg, transparent 0 35px, #93695318 39px, #fbf2d6a8 42px, transparent 55px 109px),
+    radial-gradient(ellipse at 24% 14%, #fff7e1, #f0dfbc 65%, #ddbc89);
+  font: 1rem/1.35 Georgia, 'Times New Roman', serif;
+}
+.menu-crest {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .55rem;
+  height: 1.15rem;
+  color: var(--bronze);
+  text-shadow: 0 1px #fff2c7;
+}
+.menu-crest i {
+  position: relative;
+  width: 2rem;
+  height: .55rem;
+  border-bottom: 1px solid #936031;
+  border-radius: 0 0 70% 60%;
+  transform: rotate(13deg);
+}
+.menu-crest i:last-child { transform: scaleX(-1) rotate(13deg); }
+.menu-crest i::before, .menu-crest i::after {
+  position: absolute;
+  top: 0;
+  left: 4px;
+  width: 8px;
+  height: 4px;
+  border-radius: 85% 0;
+  background: #9e6a39;
+  box-shadow: 8px 2px #9e6a39, 16px 3px #9e6a39;
+  transform: rotate(11deg);
+  content: '';
+}
+.menu-crest i::after { top: 7px; transform: scaleY(-1) rotate(11deg); }
+.menu-panel h1 {
+  margin: .1rem 0 clamp(.5rem, 2vh, 1.1rem);
+  text-align: center;
+  color: #4b241b;
+  font-size: clamp(1.65rem, 6.5vh, 3.5rem);
+  letter-spacing: .075em;
+  font-weight: 700;
+  line-height: 1.05;
+  text-transform: uppercase;
+  text-shadow: 0 1px #fff2d5, 0 -1px #bd8f63;
+}
+.menu-panel h1:focus { outline: none; }
+.menu-panel p { margin: .55rem 0; }
+#loading, .menu-status { text-align: center; }
+.menu-status { font-size: .9rem; }
+.menu-actions, .save-list { display: grid; gap: .4rem; }
+.menu-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .5rem;
+  margin-top: .55rem;
+}
+.save-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .4rem; }
+.save-row button:first-child { text-align: start; }
+.save-row small {
+  display: block;
+  font: .76rem/1.3 system-ui, sans-serif;
+  letter-spacing: .015em;
+}
+.menu-panel button, #menu-toggle {
+  min-height: 44px;
+  padding: .35rem .75rem;
+  border: 1px solid #9e7744;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 2px #fff3cc6b, 0 2px 2px #57371d30;
+  background: linear-gradient(#fbefcf, #e5c994);
+  color: var(--ink);
+  cursor: pointer;
+  font: 700 .98rem/1.15 Georgia, 'Times New Roman', serif;
+  transition: transform .15s, filter .15s, box-shadow .15s;
+}
+.menu-panel button.primary, #menu-toggle {
+  border-color: #c79b5a;
+  box-shadow: inset 0 0 0 2px #dfb15c55, 0 3px 5px #3c1e1666;
+  background: linear-gradient(#864237, #54251f);
+  color: #fff1d1;
+  text-shadow: 0 1px #32130d;
+}
+.menu-panel button.quiet { background: transparent; box-shadow: none; }
+.menu-panel button.danger { background: #f4d6bc; color: #79241f; }
+.menu-panel button:disabled { opacity: .52; cursor: default; }
+.menu-panel button:focus-visible, #menu-toggle:focus-visible {
+  outline: 2px solid #744222;
+  outline-offset: 2px;
+}
+#menu-toggle:focus-visible { outline-color: #ffdf96; }
+@media (hover: hover) {
+  .menu-panel button:not(:disabled):hover, #menu-toggle:hover {
+    filter: brightness(1.12);
+    transform: translateY(-1px);
+  }
+}
+.menu-panel button:not(:disabled):active, #menu-toggle:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 2px 5px #32130d59;
+}
+#menu-toggle {
+  position: fixed;
+  top: max(8px, var(--safe-top));
+  right: max(10px, var(--safe-right));
+  z-index: 3;
+  touch-action: manipulation;
+}
+#menu-toggle span { margin-inline-end: .25em; color: #f5d47a; }
+#game:focus { outline: none; }
+
+.menu-actions > *, .menu-footer, .save-row {
+  animation: engraved-in .25s both;
+}
+.menu-actions > :nth-child(2), .save-row:nth-child(2) { animation-delay: .035s; }
+.menu-actions > :nth-child(3), .save-row:nth-child(3) { animation-delay: .07s; }
+.menu-actions > :nth-child(4), .save-row:nth-child(n+4), .menu-footer { animation-delay: .105s; }
+.menu-panel:has(#loading) { animation: engraved-in .32s both; }
+@keyframes engraved-in {
+  from { opacity: 0; transform: translateY(7px); }
+}
+@media (max-height: 400px) {
+  .menu-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .menu-panel { padding-block: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu-panel, .menu-panel *, #menu-toggle, .pulse, #rotate .phone {
+    animation: none !important;
+    transition: none !important;
+  }
 }

@@ -22,9 +22,12 @@ async function setupAudio(t, draws) {
       constructor() { contexts.push(this); }
       async resume() { this.state = 'running'; }
       async decodeAudioData(src) { return src; }
+      createGain() {
+        return this.output = { gain: { value: 1 }, connect: destination => assert.equal(destination, this.destination) };
+      }
       createBufferSource() {
         return {
-          connect: destination => assert.equal(destination, this.destination),
+          connect: destination => assert.equal(destination, this.output),
           start() { played.push(this.buffer); },
         };
       }
@@ -66,4 +69,20 @@ test('swipes play without repeating after resume and context recreation', async 
   assert.equal(contexts.length, 2);
   assert.equal(fetch.mock.callCount(), 5);
   assert.deepEqual(played, [swipe(1), swipe(2), swipe(1), './assets/gain-life.mp3']);
+});
+
+test('pausing and muting independently silence the shared audio output', async t => {
+  const { sfx, setMuted, setAudioPaused, contexts, played } = await setupAudio(t, [0]);
+  setAudioPaused(true);
+  assert.equal(contexts[0].output.gain.value, 0);
+  await sfx.gainLife();
+  setMuted(true);
+  setAudioPaused(false);
+  assert.equal(contexts[0].output.gain.value, 0);
+  await sfx.gainLife();
+  assert.deepEqual(played, []);
+  setMuted(false);
+  assert.equal(contexts[0].output.gain.value, 1);
+  await sfx.slash();
+  assert.deepEqual(played, [swipe(1)]);
 });

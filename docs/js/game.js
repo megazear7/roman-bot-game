@@ -83,27 +83,38 @@ function updatePlayerIdle(g, dt, hasInput) {
   idle.elapsed = 0;
 }
 
-function readStorage(key) {
-  try { return localStorage.getItem(key); } catch { return null; }
+function readStorage(key, storage) {
+  try { return (storage ?? globalThis.localStorage).getItem(key); } catch { return null; }
 }
 
-function readCollectedHearts() {
+function readCollectedHearts(storage) {
   try {
-    const saved = JSON.parse(readStorage(HEARTS_KEY));
-    if (Array.isArray(saved)) return new Set(saved.filter(id => typeof id === 'string'));
+    return pickupKeys(JSON.parse(readStorage(HEARTS_KEY, storage)));
   } catch { /* ignore malformed saves */ }
   return new Set();
 }
 
-function readCheckpoint() {
-  try {
-    const saved = JSON.parse(readStorage(CHECKPOINT_KEY));
-    if (typeof saved?.level !== 'string' || !Object.hasOwn(LEVELS, saved.level)) return null;
-    const level = LEVELS[saved.level];
-    const screen = screenAt(level, level.screens.indexOf(saved.screen));
-    if (screen?.flag && saved.x === screen.flag.x && saved.y === screen.flag.y && canStand(screen, saved)) return saved;
-  } catch { /* ignore malformed saves */ }
+function pickupKeys(values) {
+  return new Set(Array.isArray(values) ? values.filter(id => typeof id === 'string') : []);
+}
+
+function savedScreen(point) {
+  if (typeof point?.level !== 'string' || !Object.hasOwn(LEVELS, point.level)) return null;
+  const level = LEVELS[point.level];
+  return screenAt(level, level.screens.indexOf(point.screen));
+}
+
+function validCheckpoint(saved) {
+  const screen = savedScreen(saved);
+  if (screen?.flag && saved.x === screen.flag.x && saved.y === screen.flag.y && canStand(screen, saved)) return saved;
   return null;
+}
+
+export function readLegacyProgress(storage) {
+  let checkpoint = null;
+  try { checkpoint = validCheckpoint(JSON.parse(readStorage(CHECKPOINT_KEY, storage))); }
+  catch { /* ignore malformed saves */ }
+  return { checkpoint, collectedHearts: [...readCollectedHearts(storage)] };
 }
 
 function startingPoint(checkpoint) {
@@ -114,8 +125,9 @@ function startingPoint(checkpoint) {
   return { level, entry };
 }
 
-export function createGame() {
-  const checkpoint = readCheckpoint();
+export function createGame({ legacy = true } = {}) {
+  const { checkpoint, collectedHearts } = legacy
+    ? readLegacyProgress() : { checkpoint: null, collectedHearts: [] };
   const { level, entry } = startingPoint(checkpoint);
   return {
     state: 'title', // title | playing | over
@@ -127,7 +139,7 @@ export function createGame() {
     lives: MAX_LIVES,
     heartFx: [9, 9, 9], // seconds since each heart slot was lost (drives the one-shot heart-lose animation)
     heartGainAt: [-Infinity, -Infinity, -Infinity],
-    collectedHearts: readCollectedHearts(),
+    collectedHearts: new Set(collectedHearts),
     hearts: [],
     toast: { text: '', t: 9 },
     checkpoint,
@@ -159,24 +171,114 @@ export function createGame() {
     onGameOver: null,
     onSlideStart: null,
     onSlideEnd: null,
+    onProgress: null,
+    legacy,
   };
 }
 
 export function startGame(g) {
   if (g.state === 'over') {
     g.collectedHearts.clear();
-    try { localStorage.removeItem(HEARTS_KEY); } catch { /* storage unavailable */ }
+    if (g.legacy) {
+      try { localStorage.removeItem(HEARTS_KEY); } catch { /* storage unavailable */ }
+    }
   }
-  g.state = 'playing';
-  g.score = 0;
-  g.coinCount = 0;
-  g.collectedCoins.clear();
-  g.lives = MAX_LIVES;
-  g.heartFx.fill(9);
-  g.heartGainAt.fill(-Infinity);
-  g.toast.t = 9;
+  resetRun(g);
   const { level, entry } = startingPoint(g.checkpoint);
   goToLevel(g, level.id, entry);
+}
+
+function count(value) {
+  return Number.isSafeInteger(value) && value >= 0 ? value : 0;
+}
+
+function resetRun(g, progress) {
+  g.state = 'playing';
+  g.time = 0;
+  g.score = count(progress?.score);
+  g.collectedCoins = pickupKeys(progress?.collectedCoins);
+  g.coinCount = g.collectedCoins.size;
+  g.lives = Number.isInteger(progress?.lives) ? Math.max(0, Math.min(MAX_LIVES, progress.lives)) : MAX_LIVES;
+  g.heartFx.fill(9);
+  g.heartGainAt.fill(-Infinity);
+  g.toast.text = '';
+  g.toast.t = 9;
+  g.player.attackId = 0;
+  g.playerIdle.last = -1;
+}
+
+export function captureProgress(g) {
+  const p = g.player;
+  const point = g.slide?.target ?? (!p.dead && canStand(g.screen, p) ? p : g.respawn);
+  return {
+    location: { level: g.level.id, screen: g.screen.id, x: point.x, y: point.y,
+      facing: point.facing ?? (p.dir < 0 ? 'left' : 'right') },
+    respawn: g.respawn,
+    lives: g.lives,
+    score: g.score,
+    collectedCoins: [...g.collectedCoins],
+    collectedHearts: [...g.collectedHearts],
+    checkpoint: g.checkpoint,
+    travelStack: !g.fade?.entered && g.fade?.originStack ? g.fade.originStack : g.travelStack.slice(),
+    enemies: g.enemies.map(e => {
+      if (!e.alive) return null;
+      const { tier, hp, x, y, min, max, dir, speed, phase, spawnT } = e;
+      return { tier, hp, x, y, min, max, dir, speed, phase, spawnT, lane: g.screen.solids.indexOf(e.lane) };
+    }),
+    spawnTimer: g.spawnTimer,
+  };
+}
+
+function progressEntry(progress, checkpoint) {
+  const point = progress?.location;
+  const screen = savedScreen(point);
+  if (!screen || !canStand(screen, point)) return startingPoint(checkpoint);
+  const level = LEVELS[point.level];
+  return { level, entry: { ...point, screen: level.screens.indexOf(point.screen) } };
+}
+
+export function progressScreen(progress) {
+  const { level, entry } = progressEntry(progress, validCheckpoint(progress?.checkpoint));
+  return screenAt(level, entry.screen);
+}
+
+export function restoreProgress(g, progress) {
+  resetRun(g, progress);
+  g.checkpoint = validCheckpoint(progress?.checkpoint);
+  g.collectedHearts = pickupKeys(progress?.collectedHearts);
+  const { level, entry } = progressEntry(progress, g.checkpoint);
+  if (g.lives === 0) g.state = 'over';
+  g.slide = g.fade = null;
+  g.prepareLevel?.(level, entry.screen);
+  g.travelStack = (Array.isArray(progress?.travelStack) ? progress.travelStack.slice(-HISTORY_LIMIT) : [])
+    .filter(origin => {
+      if (!Object.hasOwn(LEVELS, origin?.level) || !origin.entry) return false;
+      const screen = screenAt(LEVELS[origin.level], origin.entry.screen);
+      return screen && canStand(screen, origin.entry);
+    });
+  const sameScreen = screenAt(level, entry.screen) === savedScreen(progress?.location);
+  enterScreen(g, level, entry, sameScreen ? progress : null);
+  g.player.dead = g.state === 'over';
+}
+
+function restoreEnemies(screen, saved) {
+  if (!Array.isArray(saved) || saved.length !== screen.enemies.max) return null;
+  const enemies = saved.map(e => {
+    if (e === null) return { alive: false };
+    const lane = screen.solids[e?.lane];
+    if (!lane || !Object.hasOwn(ENEMY_TIERS, e.tier) || e.y !== lane.top ||
+        ![e.min, e.max, e.x, e.speed, e.phase, e.spawnT].every(Number.isFinite) ||
+        !(lane.x0 <= e.min && e.min <= e.x && e.x <= e.max && e.max <= lane.x1) ||
+        !(e.hp > 0 && e.hp <= ENEMY_TIERS[e.tier].hp) || ![-1, 1].includes(e.dir)) return null;
+    return { ...e, lane, alive: true, swordHit: null, flashUntil: 0, woundedUntil: 0, spawnedAt: -e.spawnT };
+  });
+  return enemies.every(Boolean) ? enemies : null;
+}
+
+export function cancelGameplayInput(g) {
+  g.doorHold = null;
+  g.doorProgress = g.edgeT = g.player.attackBuffer = 0;
+  g.doorBlocked = false;
 }
 
 // Named entries and recorded return positions use the same placement path.
@@ -193,13 +295,15 @@ export function goToLevel(g, levelId, entryId, { via, door } = {}) {
     g.travelStack.length = 0;
     g.slide = g.fade = null;
     enterScreen(g, level, entry);
+    g.onProgress?.(g);
   } else {
+    const originStack = g.travelStack.slice();
     if (via === 'return') g.travelStack.pop();
     else {
       g.travelStack.push({ level: g.level.id, entry: { screen: g.screenIndex, ...via } });
       if (g.travelStack.length > HISTORY_LIMIT) g.travelStack.shift();
     }
-    g.fade = { t: 0, half: FADE_HALF, level, entry };
+    g.fade = { t: 0, half: FADE_HALF, level, entry, originStack };
     if (door) {
       g.fade.door = door;
       g.fade.walk = 0;
@@ -214,7 +318,7 @@ export function goToLevel(g, levelId, entryId, { via, door } = {}) {
   return true;
 }
 
-function enterScreen(g, level, entry) {
+function enterScreen(g, level, entry, progress) {
   g.level = level;
   g.screenIndex = entry.screen;
   g.screen = screenAt(level, entry.screen);
@@ -226,12 +330,16 @@ function enterScreen(g, level, entry) {
   g.doorBlocked = false;
   const { left, right } = g.screen.respawn;
   g.respawn = Math.abs(entry.x - right.x) < Math.abs(entry.x - left.x) ? right : left;
+  if (progress?.respawn && canStand(g.screen, progress.respawn)) g.respawn = progress.respawn;
   placePlayer(g, entry, 0.8);
   // Place first so the spawn exclusion zone surrounds the landing point.
   const sc = g.screen;
-  g.enemies = Array.from({ length: sc.enemies.max }, () => ({ alive: false }));
-  for (let i = 0; i < Math.min(3, sc.enemies.max); i++) spawnEnemy(g, ENEMY_SPAWN_RADIUS);
-  g.spawnTimer = -1;
+  const roster = restoreEnemies(sc, progress?.enemies);
+  g.enemies = roster ?? Array.from({ length: sc.enemies.max }, () => ({ alive: false }));
+  g.spawnTimer = roster && Number.isFinite(progress.spawnTimer) ? progress.spawnTimer : -1;
+  if (!roster) {
+    for (let i = 0; i < Math.min(3, sc.enemies.max); i++) spawnEnemy(g, ENEMY_SPAWN_RADIUS);
+  }
   g.coins = sc.coins.map(({ x, y }, i) => {
     const key = JSON.stringify([level.id, sc.id, i]);
     return { x, y, key, alive: !g.collectedCoins.has(key), phase: (i * 0.37) % 1 };
@@ -383,10 +491,13 @@ function collectHeart(g) {
     heart.collectedAt = g.time;
     heart.pickupY = y;
     g.collectedHearts.add(heart.key);
-    try { localStorage.setItem(HEARTS_KEY, JSON.stringify([...g.collectedHearts])); } catch { /* storage unavailable */ }
     g.heartFx[g.lives] = 9;
     g.heartGainAt[g.lives] = g.time;
     g.lives++;
+    if (g.legacy) {
+      try { localStorage.setItem(HEARTS_KEY, JSON.stringify([...g.collectedHearts])); } catch { /* storage unavailable */ }
+    }
+    g.onProgress?.(g);
     sfx.gainLife();
     break;
   }
@@ -394,11 +505,13 @@ function collectHeart(g) {
 
 function saveCheckpoint(g, flag) {
   g.checkpoint = { level: g.level.id, screen: g.screen.id, x: flag.x, y: flag.y };
-  try {
-    localStorage.setItem(CHECKPOINT_KEY, JSON.stringify(g.checkpoint));
-    g.toast.text = 'Checkpoint saved';
-    g.toast.t = 0;
-  } catch { /* the checkpoint is still available for this session */ }
+  let saved = g.onProgress?.(g);
+  if (g.legacy) {
+    try { localStorage.setItem(CHECKPOINT_KEY, JSON.stringify(g.checkpoint)); saved = true; }
+    catch { /* the checkpoint is still available for this session */ }
+  }
+  g.toast.text = saved ? 'Checkpoint saved' : 'Checkpoint set for this session';
+  g.toast.t = 0;
 }
 
 function hurtPlayer(g, fromX, damage) {
@@ -426,6 +539,7 @@ function gameOver(g) {
     try { localStorage.setItem(BEST_KEY, String(g.best)); } catch { /* storage unavailable */ }
   }
   sfx.over();
+  g.onProgress?.(g);
   if (g.onGameOver) g.onGameOver(g);
 }
 
@@ -532,6 +646,7 @@ function startSlide(g, next, dir) {
   g.player.x = fromX;
   g.player.y = fromY;
   g.player.invuln = SLIDE_DUR + 0.3;
+  g.onProgress?.(g);
   sfx.slide();
   if (g.onSlideStart) g.onSlideStart(g);
 }
@@ -564,6 +679,7 @@ function updateFade(g, dt) {
     enterScreen(g, f.level, f.entry);
     f.entered = true;
     f.wait = 0;
+    g.onProgress?.(g);
   }
   if (f.t >= 2 * f.half) g.fade = null;
 }

@@ -17,6 +17,7 @@ but also playable with keyboard/mouse on desktop.
 | Wall jump | Push the joystick away from the wall while touching it in midair | Press the direction away from the wall with `A`/`D` or `←`/`→` |
 | Sword attack | Tap anywhere else (works with a second finger while moving) | `J` or left click |
 | Enter a door | Stand at the door and hold the sprite, its ring or the right half of the screen for about a second | Hold `E`, `↓` or `S`, or click and hold |
+| Open the menu | Tap **Menu** in the top-right | Press `Escape` |
 
 A wall jump sends you back away from a solid ledge and a little higher than a
 regular jump. Land before you can wall jump again.
@@ -44,20 +45,44 @@ Floating hearts sit along some routes and take a jump to reach. Touch one with f
 than three lives to restore a life. At three lives it looks dimmer and stays
 available for later.
 
-Collected hearts stay gone when you revisit a screen or reload the page. The game
-saves them by level, screen and heart ID in `localStorage` under
-`romanBot.collectedHearts`. After game over, **Tap to restart** clears those
-pickups for the next run.
+Collected hearts stay gone when you revisit a screen or load the same save.
+After game over, **Tap to restart** clears those pickups for the next run.
 
 ### Victory flags
 
 Stand at the flag on a level's last screen and use the door controls.
 Hold `E`, `↓` or `S`, or press and hold the flag, its ring or the right half of
 the screen. Hold for about a second until the ring fills and **Checkpoint saved**
-appears. The last flag you saved becomes your starting point after
-**Tap to restart** or when you reopen the game. The checkpoint stores the level,
-screen and flag position in `localStorage` under `romanBot.checkpoint`. With no
-checkpoint, you start at `rome.start` as usual.
+appears. After game over, **Tap to restart** takes you to that slot's last
+flag and resets its lives, pickups, and score for the next run. Without a
+saved flag, it takes you to Rome.
+
+### Menus and saved games
+
+Roman Bot opens to the main menu over the original Rome scenery. **New Game**
+creates a fresh slot in Rome. **Continue** opens the most recently saved slot
+and **Load Game** lists all slots. Each slot gets a unique Roman-themed name
+drawn from 48 adjectives and 48 nouns. Use **Delete** beside a slot and confirm
+to remove it. Deleting the active slot ends that run and returns to the main menu.
+
+In play, **Menu** or `Escape` pauses the game and cancels any held controls.
+Resume with **Resume** or `Escape`, return to the main menu, start a new game,
+or load another slot. Both menus offer controls help and a device-wide sound
+toggle. Menu motion follows the device's reduce-motion setting.
+
+The game autosaves on arrival after a screen transition, when you claim a flag
+or heart pickup, at game over, when you open the pause menu, and when the page
+goes into the background. Each slot in `localStorage` (`romanBot.saves.v1`)
+holds the level and screen, a safe landing position and facing, respawn point,
+lives, score, coin and heart pickups, the last flag, return route history, and
+the current screen's enemy roster and respawn timer. Airborne saves load at the
+screen's respawn point. Enemies on other screens still spawn as you enter.
+Saves belong to the current browser and site. If storage is unavailable,
+changes last for the current session.
+
+The first launch imports the old checkpoint and collected-heart keys into a
+named slot if either contains progress. The old global best score still applies
+across slots.
 
 ## Run locally
 
@@ -590,6 +615,8 @@ The enemy tier tests cover spawn rules, patrols, chasing, multi-hit combat,
 contact damage, sprite facing and skeleton scaling.
 The sword sound tests cover random selection without repeats and playback after audio recovery.
 The wall jump tests cover keyboard and joystick controls, solid faces, and the landing reset.
+The save tests cover unique names, slot isolation, deletion, legacy migration,
+fresh starts, enemy snapshots, autosaving at transitions, and input reset.
 
 ```sh
 npm run test:node

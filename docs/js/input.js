@@ -26,11 +26,15 @@ export function createInput(canvas, game, view) {
 
   function reset() {
     for (const k in keys) keys[k] = false;
+    const pointers = [joy.id, press?.id];
     joy.id = -1;
     joy.dx = joy.dy = 0;
     press = null;
     state.active = state.doorHeld = state.attack = state.jumpHeld = false;
     state.doorLead = state.moveX = 0;
+    for (const id of pointers) {
+      if (id >= 0 && canvas.hasPointerCapture?.(id)) canvas.releasePointerCapture(id);
+    }
   }
 
   function setKnob(e) {
@@ -44,7 +48,7 @@ export function createInput(canvas, game, view) {
 
   function release(e) {
     if (press?.id === e.pointerId) {
-      if (e.type === 'pointerup' && e.timeStamp - press.start < TAP_MS && !game.fade && !game.slide) {
+      if (state.enabled && e.type === 'pointerup' && e.timeStamp - press.start < TAP_MS && !game.fade && !game.slide) {
         state.attack = true;
       }
       press = null;
@@ -78,11 +82,12 @@ export function createInput(canvas, game, view) {
   canvas.addEventListener('lostpointercapture', release);
 
   addEventListener('keydown', (e) => {
+    if (!state.enabled || e.target?.closest?.('button')) return;
     if (GAME_KEYS.includes(e.code)) e.preventDefault();
     if (e.repeat || game.fade) return;
     keys[e.code] = true;
-    if (state.enabled && CONTROL_KEYS.includes(e.code)) cancelPlayerIdle(game);
-    if ((e.code === 'KeyJ' || e.code === 'KeyV') && state.enabled) state.attack = true;
+    if (CONTROL_KEYS.includes(e.code)) cancelPlayerIdle(game);
+    if (e.code === 'KeyJ' || e.code === 'KeyV') state.attack = true;
   });
   addEventListener('keyup', (e) => { keys[e.code] = false; });
   addEventListener('blur', reset);
@@ -97,7 +102,7 @@ export function createInput(canvas, game, view) {
     },
     reset,
     poll() {
-      if (game.fade) { reset(); return; }
+      if (!state.enabled || game.fade) { reset(); return; }
       state.active = joy.id !== -1 || !!press || CONTROL_KEYS.some(code => keys[code]);
       // A pointer belongs to the target where it went down. It cannot
       // re-engage after a jump, knockback, slide or walk away.

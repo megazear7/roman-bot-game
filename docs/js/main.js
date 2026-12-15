@@ -1,8 +1,11 @@
 import M from './asset-manifest.js';
 import { createInput } from './input.js';
-import { cancelPlayerIdle, createGame, startGame, update, goToLevel, travelDoor, travelEdge, W, H } from './game.js';
+import { cancelGameplayInput, cancelPlayerIdle, captureProgress, createGame, progressScreen,
+  readLegacyProgress, restoreProgress, startGame, update, goToLevel, travelDoor, travelEdge, W, H } from './game.js';
 import { render } from './render.js';
-import { unlockAudio, resumeAudio } from './audio.js';
+import { unlockAudio, resumeAudio, setAudioPaused, setMuted } from './audio.js';
+import { createSaveStore } from './saves.js';
+import { createMenu } from './menu.js';
 import { STEP } from './world.js';
 import { LEVELS, SCREENS, screenAt } from './screens.js';
 import { ENEMY_TIERS, enemySpawn } from './enemy-tiers.js';
@@ -10,9 +13,21 @@ import { ENEMY_TIERS, enemySpawn } from './enemy-tiers.js';
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
 const ctx = canvas.getContext('2d');
-const titleEl = $('title');
 const overEl = $('gameover');
-const game = createGame();
+const menuEl = $('menu');
+const menuToggle = $('menu-toggle');
+const game = createGame({ legacy: false });
+const startScreen = game.screen;
+let storage;
+try { storage = window.localStorage; } catch { /* allow a session without device storage */ }
+const saves = createSaveStore(storage);
+let activeId = null;
+let mainBackdrop = true;
+let muted = false;
+try { muted = storage?.getItem('romanBot.muted') === 'true'; } catch { /* use the default */ }
+setMuted(muted);
+setAudioPaused(true);
+canvas.hidden = true;
 const view = { dpr: 1, scale: 1, ox: 0, oy: 0, vw: 0, vh: 0, safe: { top: 0, right: 0, bottom: 0, left: 0 } };
 const input = createInput(canvas, game, view);
 const img = {};
@@ -54,6 +69,7 @@ let backgroundsDirty = true;
 let visibleScreen;
 let contextLost = false;
 const paused = () => portrait.matches || document.hidden || contextLost;
+const menuOpen = () => !menuEl.hidden;
 
 // Measure the OS safe-area insets (camera cutout / rounded corners) via a
 // hidden probe element; env() resolves to 0 where there is no safe area.
@@ -187,12 +203,12 @@ async function preload() {
   const tick = () => { $('pct').textContent = `${Math.round((++done / total) * 100)}%`; };
   await Promise.all([
     ...jobs.map(([key, src]) => loadImage(src).then((im) => { img[key] = im; tick(); })),
-    loadBackground(game.screen).then(tick),
+    loadBackground(startScreen).then(tick),
   ]);
   ready = true;
   syncBackgrounds(); // show the starting screen's background before the first frame
-  $('loading').hidden = true;
-  $('tap-start').hidden = false;
+  saves.migrate(readLegacyProgress(storage));
+  menu.showMain();
   game.prepareLevel(game.level, game.screenIndex);
   Promise.all(M.idleAnimations.map(({ src }) => loadImage(src, 'low'))).then(sheets => {
     img.idleAnimations = sheets;
@@ -201,7 +217,7 @@ async function preload() {
 }
 
 async function playVideo(v) {
-  if (!(v instanceof HTMLVideoElement) || v.error || !v.paused || paused()) return;
+  if (!(v instanceof HTMLVideoElement) || v.error || !v.paused || paused() || menuOpen()) return;
   try { await v.play(); } catch { /* leave the poster visible */ }
 }
 
@@ -215,8 +231,8 @@ game.onSlideStart = ({ screen, slide }) => {
 };
 
 function syncBackgrounds() {
-  visibleScreen = game.screen;
-  const slide = game.slide;
+  visibleScreen = mainBackdrop ? startScreen : game.screen;
+  const slide = mainBackdrop ? null : game.slide;
   const q = slide?.progress ?? 1;
   for (let i = 0; i < bgs.length; i++) {
     const v = bgs[i], backdrop = backdrops[i];
@@ -266,11 +282,15 @@ function onGesture() {
   if (!document.fullscreenElement && !document.webkitFullscreenElement) tryFullscreen();
 }
 document.addEventListener('pointerdown', (e) => {
-  if (e.pointerType === 'mouse') onGesture();
+  if (e.pointerType === 'mouse' && !menuOpen()) onGesture();
   else if (ready) unlockAudio();
 }, true);
 document.addEventListener('pointerup', (e) => {
-  if (e.pointerType !== 'mouse') onGesture();
+  if (e.pointerType !== 'mouse' && !menuOpen()) onGesture();
+}, true);
+document.addEventListener('click', (e) => {
+  // Let a menu button receive its click before a fullscreen resize can move it.
+  if (menuOpen() && e.target.closest?.('#menu button')) onGesture();
 }, true);
 document.addEventListener('keydown', (e) => {
   if (ready && !e.repeat) unlockAudio();
@@ -290,19 +310,89 @@ async function checkForUpdate() {
 }
 addEventListener('load', checkForUpdate);
 
-titleEl.addEventListener('pointerdown', (e) => {
-  e.preventDefault();
-  if (!ready) return;
-  playVideo(bgs[SCREENS.indexOf(game.screen)]);
-  titleEl.hidden = true;
-  input.reset();
-  input.state.enabled = true;
-  startGame(game);
-});
+function autosave() {
+  if (activeId === null) return false;
+  return saves.update(activeId, captureProgress(game)) && saves.persistent;
+}
+game.onProgress = autosave;
 
-overEl.addEventListener('pointerdown', (e) => {
+function pauseForMenu() {
+  autosave();
+  input.state.enabled = false;
+  input.reset();
+  cancelGameplayInput(game);
+  setAudioPaused(true);
+  for (const v of bgs) v.pause?.();
+  canvas.inert = overEl.inert = true;
+  menuToggle.hidden = true;
+}
+
+function resumeFromMenu() {
+  canvas.inert = overEl.inert = false;
+  input.state.enabled = game.state === 'playing';
+  menuToggle.hidden = false;
+  canvas.focus({ preventScroll: true });
+  restoreMedia();
+}
+
+function returnToMain() {
+  activeId = null;
+  mainBackdrop = true;
+  canvas.hidden = overEl.hidden = true;
+  syncBackgrounds();
+}
+
+function activateSlot(slot) {
+  activeId = slot.id;
+  restoreProgress(game, slot.progress);
+  autosave();
+  mainBackdrop = false;
+  canvas.hidden = false;
+  overEl.hidden = true;
+  if (game.state === 'over') showGameOver(game);
+  syncBackgrounds();
+  render(ctx, game, img, view, input.state);
+}
+
+const menu = createMenu({ saves, actions: {
+  ready: () => ready && !paused(),
+  activeId: () => activeId,
+  pause: pauseForMenu,
+  resume: resumeFromMenu,
+  main: returnToMain,
+  muted: () => muted,
+  setMuted(value) {
+    muted = value;
+    setMuted(value);
+    try { storage?.setItem('romanBot.muted', String(value)); } catch { /* applies for this session */ }
+  },
+  newGame() {
+    const id = saves.create({});
+    if (id === null) return 'All save names are in use. Delete a save to start another.';
+    activateSlot(saves.load(id));
+  },
+  async load(id) {
+    const slot = saves.load(id);
+    if (!slot) return 'This save is no longer available.';
+    const screen = progressScreen(slot.progress);
+    await loadBackground(screen);
+    if (!decoded.has(screen)) return 'Could not load the saved area. Please try again.';
+    if (!saves.load(id)) return 'This save is no longer available.';
+    activateSlot(slot);
+  },
+} });
+menuToggle.addEventListener('click', () => { if (!paused()) menu.openPause(); });
+
+let restarting = false;
+overEl.addEventListener('pointerdown', async (e) => {
   e.preventDefault();
-  if (performance.now() - overShownAt < 700) return; // avoid instant restart from a frantic tap
+  if (restarting || menuOpen() || performance.now() - overShownAt < 700) return;
+  const id = activeId;
+  const screen = progressScreen({ checkpoint: game.checkpoint });
+  restarting = true;
+  await loadBackground(screen);
+  restarting = false;
+  if (menuOpen() || activeId !== id || game.state !== 'over' || !decoded.has(screen)) return;
   overEl.hidden = true;
   input.reset();
   input.state.enabled = true;
@@ -310,7 +400,7 @@ overEl.addEventListener('pointerdown', (e) => {
   startGame(game);
 });
 
-game.onGameOver = (g) => {
+function showGameOver(g) {
   input.state.enabled = false;
   input.reset();
   $('go-score').textContent = g.score;
@@ -318,32 +408,39 @@ game.onGameOver = (g) => {
   $('go-best').textContent = g.best;
   overShownAt = performance.now();
   overEl.hidden = false;
-};
+}
+game.onGameOver = showGameOver;
 
 for (const ev of ['contextmenu', 'selectstart', 'dblclick', 'gesturestart']) {
   document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
 }
-document.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', (e) => {
+  if (!e.target.closest?.('#menu-panel')) e.preventDefault();
+}, { passive: false });
 
 let last = performance.now();
 let acc = 0;
 function pauseMedia() {
   cancelPlayerIdle(game);
   input.reset();
+  cancelGameplayInput(game);
+  setAudioPaused(true);
   for (const v of bgs) v.pause?.();
 }
 function restoreMedia() {
-  if (paused()) return;
+  if (paused() || menuOpen()) return;
   last = performance.now();
   acc = 0;
+  input.reset();
+  setAudioPaused(false);
   resumeAudio();
   for (const v of bgs) if (v.style.visibility === 'visible') playVideo(v);
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) pauseMedia();
+  if (document.hidden) { autosave(); pauseMedia(); }
   else { restoreMedia(); checkForUpdate(); }
 });
-addEventListener('pagehide', pauseMedia);
+addEventListener('pagehide', () => { autosave(); pauseMedia(); });
 addEventListener('pageshow', (e) => {
   if (e.persisted) { restoreMedia(); checkForUpdate(); }
 });
@@ -362,15 +459,20 @@ function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   if (paused()) { acc = 0; return; }
-  acc += dt;
-  while (acc >= STEP) {
-    input.poll();
-    update(game, STEP, input.state);
-    acc -= STEP;
+  if (menuOpen()) acc = 0;
+  else {
+    acc += dt;
+    while (acc >= STEP) {
+      input.poll();
+      update(game, STEP, input.state);
+      acc -= STEP;
+    }
   }
-  if (ready) {
+  if (ready && !mainBackdrop) {
     if (backgroundsDirty || game.slide || visibleScreen !== game.screen) syncBackgrounds();
     render(ctx, game, img, view, input.state);
+  } else if (ready && backgroundsDirty) {
+    syncBackgrounds();
   }
 }
 requestAnimationFrame(frame);
