@@ -2,9 +2,26 @@ import M from './asset-manifest.js';
 
 // Synthesized blips and recorded effects share one Web Audio context.
 let ac = null;
+let output;
+let muted = false;
+let paused = false;
 const gainLife = { ...M.gainLife };
 const swordSwipes = M.swordSwipes.map(src => ({ src }));
 let lastSwipe;
+
+function syncVolume() {
+  if (output) output.gain.value = muted || paused ? 0 : 1;
+}
+
+export function setMuted(value) {
+  muted = value;
+  syncVolume();
+}
+
+export function setAudioPaused(value) {
+  paused = value;
+  syncVolume();
+}
 
 function loadSample(context, sample) {
   if (sample.buffer) return;
@@ -18,10 +35,10 @@ function loadSample(context, sample) {
 }
 
 function playSample(context, sample) {
-  if (!sample.buffer || context !== ac || context.state !== 'running') return false;
+  if (!sample.buffer || context !== ac || context.state !== 'running' || muted || paused) return false;
   const source = context.createBufferSource();
   source.buffer = sample.buffer;
-  source.connect(context.destination);
+  source.connect(output);
   source.start();
   return true;
 }
@@ -55,6 +72,9 @@ export function unlockAudio() {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return;
     try { ac = new Ctx(); } catch { return; }
+    output = ac.createGain();
+    output.connect(ac.destination);
+    syncVolume();
     ac.onstatechange = () => {
       if (!document.hidden) resumeAudio();
     };
@@ -71,7 +91,7 @@ export async function resumeAudio() {
 }
 
 function blip(freq, dur, type, vol, slideTo, delay = 0) {
-  if (!ac || ac.state !== 'running') return;
+  if (!ac || ac.state !== 'running' || muted || paused) return;
   const t = ac.currentTime + delay;
   const osc = ac.createOscillator();
   const gain = ac.createGain();
@@ -80,7 +100,7 @@ function blip(freq, dur, type, vol, slideTo, delay = 0) {
   if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
   gain.gain.setValueAtTime(vol, t);
   gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  osc.connect(gain).connect(ac.destination);
+  osc.connect(gain).connect(output);
   osc.start(t);
   osc.stop(t + dur + 0.02);
 }
