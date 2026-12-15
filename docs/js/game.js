@@ -155,6 +155,7 @@ export function createGame({ legacy = true } = {}) {
     storiesSeen: new Set(),
     inventory: new Set(),
     collectedItems: new Set(),
+    unlockedRoutes: new Set(),
     intro: null,
     introDone: undefined, // older slots have no intro or cosmetic shield
     edgeT: 0,
@@ -230,6 +231,7 @@ export function captureProgress(g) {
     storiesSeen: [...g.storiesSeen],
     inventory: [...g.inventory],
     collectedItems: [...g.collectedItems],
+    unlockedRoutes: [...g.unlockedRoutes],
     introDone: g.introDone,
     travelStack: !g.fade?.entered && g.fade?.originStack ? g.fade.originStack : g.travelStack.slice(),
     enemies: g.enemies.map(e => {
@@ -260,6 +262,7 @@ export function restoreProgress(g, progress) {
   g.storiesSeen = pickupKeys(progress?.storiesSeen);
   g.inventory = pickupKeys(progress?.inventory);
   g.collectedItems = pickupKeys(progress?.collectedItems);
+  g.unlockedRoutes = pickupKeys(progress?.unlockedRoutes);
   // Loading an unfinished prologue resumes at the normal, equipped start.
   g.introDone = typeof progress?.introDone === 'boolean' ? true : undefined;
   g.checkpoint = validCheckpoint(progress?.checkpoint);
@@ -281,14 +284,18 @@ export function restoreProgress(g, progress) {
 
 function restoreEnemies(screen, saved) {
   if (!Array.isArray(saved) || saved.length !== screen.enemies.max) return null;
-  const enemies = saved.map(e => {
+  const enemies = saved.map((e, index) => {
     if (e === null) return { alive: false };
     const lane = screen.solids[e?.lane];
-    if (!lane || !Object.hasOwn(ENEMY_TIERS, e.tier) || e.y !== lane.top ||
+    if (!lane || !Object.hasOwn(ENEMY_TIERS, e.tier)) return null;
+    const configured = screen.enemies.fixedRoster && ENEMY_TIERS[enemySpawn(screen.enemies.lanes[index]).tier];
+    // Preserve the wounds, patrol and defeated slots when replacing old enemies.
+    const tier = configured?.replacesTier === e.tier ? configured.id : e.tier;
+    if (e.y !== lane.top ||
         ![e.min, e.max, e.x, e.speed, e.phase, e.spawnT].every(Number.isFinite) ||
         !(lane.x0 <= e.min && e.min <= e.x && e.x <= e.max && e.max <= lane.x1) ||
-        !(e.hp > 0 && e.hp <= ENEMY_TIERS[e.tier].hp) || ![-1, 1].includes(e.dir)) return null;
-    return { ...e, lane, alive: true, swordHit: null, flashUntil: 0, woundedUntil: 0, spawnedAt: -e.spawnT };
+        !(e.hp > 0 && e.hp <= ENEMY_TIERS[tier].hp) || ![-1, 1].includes(e.dir)) return null;
+    return { ...e, tier, lane, alive: true, swordHit: null, flashUntil: 0, woundedUntil: 0, spawnedAt: -e.spawnT };
   });
   return enemies.every(Boolean) ? enemies : null;
 }
@@ -371,9 +378,13 @@ export function removeItem(g, id) {
   return true;
 }
 
-// Future NPC interaction can call this once it has checked dialogue and proximity.
 export function handoffItem(g, npc, id) {
-  return npc?.requestedItem === id && removeItem(g, id);
+  if (!npc || npc.requestedItem !== id || !g.inventory.has(id)) return false;
+  if (npc.unlocks) {
+    if (g.unlockedRoutes.has(npc.unlocks)) return false;
+    g.unlockedRoutes.add(npc.unlocks);
+  }
+  return removeItem(g, id);
 }
 
 export function touchesItem(player, { x, y }) {
@@ -425,8 +436,10 @@ export function goToLevel(g, levelId, entryId, { via, door } = {}) {
     }
     g.fade = { t: 0, half: FADE_HALF, level, entry, originStack };
     if (door) {
-      g.fade.door = door;
-      g.fade.walk = 0;
+      if (!g.reducedMotion) {
+        g.fade.door = door;
+        g.fade.walk = 0;
+      }
       if (door.x !== g.player.x) g.player.dir = Math.sign(door.x - g.player.x);
       g.player.attackT = 9;
       sfx.door();
@@ -576,7 +589,8 @@ function hitEnemy(g, e, tier) {
     e.woundedUntil = g.time + WOUNDED_DURATION;
     e.knockbackDir = Math.sign(e.x - g.player.x) || g.player.dir;
     const { color, shape } = tier.woundChip ?? { color: tier.hitFlash.color, shape: 'chip' };
-    const bodyHeight = tier.sprite.kind === 'sheet' ? PLAYER_H * (tier.spriteScale ?? 1) : tier.height;
+    const bodyHeight = tier.spriteScale ? PLAYER_H * tier.spriteScale :
+      tier.sprite.kind === 'sheet' ? PLAYER_H : tier.height;
     burst(g, e.x, e.y - bodyHeight / 2, color, 6, 150, shape);
     return;
   }
@@ -673,10 +687,24 @@ export function nearbyDoor(g) {
   return g.screen.doors.find(d => Math.abs(p.x - d.x) < (p.w + d.w) / 2 && p.y === d.y);
 }
 
+function routeIsUnlocked(g, door) {
+  return !door.requires || g.unlockedRoutes.has(door.requires);
+}
+
+export function doorPromptLabel(g, door) {
+  if (!routeIsUnlocked(g, door)) return door.lockedLabel;
+  if (door.requestedItem) {
+    if (g.unlockedRoutes.has(door.unlocks)) return 'Passage granted';
+    if (g.inventory.has(door.requestedItem)) return 'Give the Holy Grail';
+  }
+  return door.label;
+}
+
 // The same grounded overlap controls the prompt, pointer routing and hold.
 export function nearbyHoldTarget(g) {
   const door = nearbyDoor(g);
-  if (door?.target) return door;
+  if (door && ((door.target && routeIsUnlocked(g, door)) ||
+      (door.requestedItem && !g.unlockedRoutes.has(door.unlocks)))) return door;
   const { flag, id } = g.screen;
   const p = g.player;
   if (!flag || !canTravel(g) || !p.onGround || p.stun > 0) return;
@@ -712,7 +740,7 @@ function updateHold(g, dt, input) {
 export function travelDoor(g, id) {
   if (!canTravel(g)) return false;
   const door = g.screen.doors.find(d => d.id === id);
-  if (!door?.target) return false;
+  if (!door?.target || !routeIsUnlocked(g, door)) return false;
   const via = besideDoor(g.screen, door, g.player.x);
   return !!via && goToLevel(g, door.target.level, door.target.entry, { via, door });
 }
@@ -762,6 +790,11 @@ function startSlide(g, next, dir) {
   const fromX = g.player.x, fromY = g.player.y;
   const target = edgePoint(screenAt(g.level, next), dir > 0 ? 'left' : 'right');
   enterScreen(g, g.level, { screen: next, ...target });
+  if (g.reducedMotion) {
+    g.onProgress?.(g);
+    sfx.slide();
+    return;
+  }
   g.slide = { out, fromX, fromY, target, dir, t: 0, dur: SLIDE_DUR, progress: 0 };
   g.player.x = fromX;
   g.player.y = fromY;
@@ -985,8 +1018,14 @@ export function update(g, dt, input) {
   // An enemy hit even on the last tick interrupts the hold.
   if (g.doorHold && g.doorProgress === 1) {
     const { target } = g.doorHold;
-    if (target === g.screen.flag) {
-      if (nearbyHoldTarget(g) === target) saveCheckpoint(g, target);
+    if (target === g.screen.flag || target.requestedItem) {
+      if (nearbyHoldTarget(g) === target) {
+        if (target === g.screen.flag) saveCheckpoint(g, target);
+        else if (handoffItem(g, target, target.requestedItem)) {
+          g.toast.text = 'Passage granted. The trireme is ready.';
+          g.toast.t = 0;
+        } else openStory(g, target.story);
+      }
       g.doorHold = null;
       g.doorProgress = 0;
       g.doorBlocked = true;

@@ -3,7 +3,7 @@ import { accessSync } from 'node:fs';
 import test from 'node:test';
 import M from '../docs/js/asset-manifest.js';
 import { DEFAULT_ENEMY_TIER, ENEMY_TIERS, ENEMY_W, ENEMY_H, enemyDamageState, enemySpawn } from '../docs/js/enemy-tiers.js';
-import { ATTACK, PLAYER_H, WOUNDED_DURATION, createGame, goToLevel, startGame, update } from '../docs/js/game.js';
+import { ATTACK, PLAYER_H, WOUNDED_DURATION, captureProgress, createGame, goToLevel, restoreProgress, startGame, update } from '../docs/js/game.js';
 import { render } from '../docs/js/render.js';
 import { LEVELS, screenAt } from '../docs/js/screens.js';
 import { STEP } from '../docs/js/world.js';
@@ -46,7 +46,8 @@ function renderedEnemy(g, sprite) {
     stroke() { if (this.strokeStyle === '#421e2d') cracks = true; },
     drawImage(image, ...args) {
       if (image !== sheet) return;
-      drawn = { facing, frameX: args[0], height: sprite.kind === 'image' ? args[3] : args[7] * sprite.bodyH / sprite.h };
+      drawn = { facing, frameX: args[0], y: args[1], width: args[2],
+        height: sprite.kind === 'image' ? args[3] : args[7] * sprite.bodyH / sprite.h };
     },
   }, { get: (target, name) => target[name] ?? (() => {}) });
   const view = { scale: 1, dpr: 1, ox: 0, oy: 0, vw: 1024, vh: 576, safe: { top: 0, left: 0, right: 0 } };
@@ -261,7 +262,7 @@ test('missing damage art selects an overlay for each surviving hit', () => {
   assert.equal(enemyDamageState(noArt, { alive: false, hp: 1 }), null);
 });
 
-test('a scarab scuttles, faces both ways and uses the wounded reaction and cracks after the first hit', t => {
+test('a scarab scuttles, faces both ways and uses the aligned wounded sprite after the first hit', t => {
   const { g, e, p } = combat(t, 'scarab-bot');
   const tier = ENEMY_TIERS['scarab-bot'];
   assert(e.hp === 2 && tier.speed[0] > ENEMY_TIERS.slime.speed[1]);
@@ -279,7 +280,12 @@ test('a scarab scuttles, faces both ways and uses the wounded reaction and crack
   while (e.hp === 2 && p.attackT < ATTACK.hitTo) tick(g);
   assert.equal(e.hp, 1);
   assert.equal(e.woundedUntil, g.time + WOUNDED_DURATION);
-  assert.deepEqual(enemyDamageState(tier, e), { hitsTaken: 1, sprite: null });
+  const damage = enemyDamageState(tier, e);
+  assert.equal(damage.hitsTaken, 1);
+  assert.equal(damage.sprite.src, './assets/scarab-bot-dmg1.webp');
+  accessSync(new URL(damage.sprite.src, new URL('../docs/', import.meta.url)));
+  const intact = renderedEnemy(g, tier.sprite);
+  assert.deepEqual(renderedEnemy(g, damage.sprite), { ...intact, cracks: false });
   assert(renderedEnemy(g, tier.sprite).cracks);
   tick(g);
   assert(e.x > before);
@@ -287,6 +293,64 @@ test('a scarab scuttles, faces both ways and uses the wounded reaction and crack
   swing(g);
   assert.equal(e.alive, false);
   assert.equal(g.score, tier.score);
+});
+
+test('mummy hits keep the pose registered while selecting both wound stages', t => {
+  const { g, e } = combat(t, 'mummy-bot-elite');
+  const tier = ENEMY_TIERS[e.tier];
+  e.spawnedAt = g.time - 1;
+  const intact = renderedEnemy(g, tier.sprite);
+  for (const hits of [1, 2]) {
+    swing(g);
+    const damage = enemyDamageState(tier, e);
+    assert.equal(damage.hitsTaken, hits);
+    assert.equal(damage.sprite.src, `./assets/mummy-bot-dmg${hits}.webp`);
+    accessSync(new URL(damage.sprite.src, new URL('../docs/', import.meta.url)));
+    const pose = renderedEnemy(g, damage.sprite);
+    assert.equal(pose.facing, e.dir * tier.sprite.facing);
+    assert.equal(pose.cracks, false);
+    assert(Math.abs(pose.height * damage.sprite.bodyH / damage.sprite.h - intact.height) < 1e-9);
+    assert(Math.abs(pose.y + damage.sprite.anchorY * intact.height / damage.sprite.bodyH) < 1e-9);
+  }
+  swing(g);
+  assert.equal(e.alive, false);
+  assert.equal(g.score, 35);
+});
+
+test('a Rhine bot shows a crack after a hit without a replacement image', t => {
+  const { g, e } = combat(t, 'rhine-bot');
+  const tier = ENEMY_TIERS[e.tier];
+  e.spawnedAt = g.time - 1;
+  assert.equal(tier.sprite.src, './assets/rhine-bot.webp');
+  accessSync(new URL(tier.sprite.src, new URL('../docs/', import.meta.url)));
+  assert.equal(renderedEnemy(g, tier.sprite).cracks, false);
+  swing(g);
+  assert.deepEqual(enemyDamageState(tier, e), { hitsTaken: 1, sprite: null });
+  assert(renderedEnemy(g, tier.sprite).cracks);
+});
+
+test('older fixed-roster saves keep enemy wounds and defeated slots through the art swap', () => {
+  const g = createGame({ legacy: false });
+  startGame(g);
+  for (const [level, index, legacy, replacement] of [
+    [LEVELS.rhine, 2, 'skeleton', 'rhine-bot'],
+    [LEVELS['pyramid-d1'], 0, 'skeleton', 'mummy-bot'],
+    [LEVELS['pyramid-d3'], 0, 'skeleton-elite', 'mummy-bot-elite'],
+  ]) {
+    const screen = screenAt(level, index);
+    assert(goToLevel(g, level.id, { screen: index, ...screen.respawn.left }));
+    const slot = screen.enemies.lanes.findIndex(entry => entry.tier === replacement);
+    const { lane, patrol: [left, right] } = screen.enemies.lanes[slot];
+    const y = screen.solids[lane].top;
+    const saved = captureProgress(g);
+    saved.enemies.fill(null);
+    const enemy = { tier: legacy, hp: 1, min: left + 18, max: right - 18, x: (left + right) / 2,
+      y, lane, dir: -1, speed: 80, phase: 1, spawnT: 1 };
+    saved.enemies[slot] = enemy;
+    restoreProgress(g, saved);
+    assert.deepEqual(captureProgress(g).enemies,
+      saved.enemies.map(item => item && { ...item, tier: replacement }));
+  }
 });
 
 test('a stomp during sword windup consumes the swing hit on that enemy', t => {

@@ -3,7 +3,7 @@ import { DEFAULT_ENEMY_TIER, ENEMY_TIERS, enemyDamageState } from './enemy-tiers
 import { RUN_SPEED } from './world.js';
 import { ITEMS } from './items.js';
 import { INTRO_FADE, INTRO_GEAR_X, INTRO_IMPACT_X, introAllowsMovement, introSceneVisible } from './intro.js';
-import { W, H, PLAYER_H, MAX_LIVES, floatingHeartY, ATTACK, WOUNDED_DURATION, EDGE_HOLD, FLAG_HEIGHT, nearbyDoor, nearbyHoldTarget, ringY, easeSlide, playerIsStill } from './game.js';
+import { W, H, PLAYER_H, MAX_LIVES, floatingHeartY, ATTACK, WOUNDED_DURATION, EDGE_HOLD, FLAG_HEIGHT, nearbyDoor, nearbyHoldTarget, doorPromptLabel, ringY, easeSlide, playerIsStill } from './game.js';
 
 const COIN_SIZE = 50; // world px
 const HEART_SIZE = 88; // includes room for the pickup animation around the heart
@@ -46,7 +46,7 @@ export function render(ctx, g, img, view, input) {
   }
   const target = nearbyHoldTarget(g);
   const prompt = target || nearbyDoor(g);
-  if (prompt) drawHoldPrompt(ctx, prompt, !!target, g.doorProgress, input.showKeys);
+  if (prompt) drawHoldPrompt(ctx, prompt, !!target, g.doorProgress, input.showKeys, doorPromptLabel(g, prompt));
   ctx.restore();
 
   // ---- screen space (CSS px)
@@ -109,7 +109,7 @@ function drawScreen(ctx, g, img, { screen, coins, hearts, enemies }, offset) {
   for (const item of screen.items ?? []) {
     if (!g.collectedItems.has(item.id)) drawItem(ctx, g, item);
   }
-  for (const e of enemies) if (e.alive) drawEnemy(ctx, e, g.time, img);
+  for (const e of enemies) if (e.alive) drawEnemy(ctx, e, g.time, img, g.reducedMotion);
   ctx.restore();
 }
 
@@ -171,8 +171,8 @@ function drawFlag(ctx, { x, y }, saved) {
   ctx.stroke();
 }
 
-function drawHoldPrompt(ctx, prompt, holdable, progress, showKeys) {
-  const { x, label = 'Set checkpoint' } = prompt;
+function drawHoldPrompt(ctx, prompt, holdable, progress, showKeys, label = 'Set checkpoint') {
+  const { x } = prompt;
   const cy = ringY(prompt);
   ctx.save();
   ctx.font = 'bold 19px system-ui, sans-serif';
@@ -257,7 +257,7 @@ function drawStone(ctx, { x0, x1, top, stoneBase }) {
   ctx.restore();
 }
 
-function drawEnemy(ctx, e, time, img) {
+function drawEnemy(ctx, e, time, img, reducedMotion) {
   const tier = ENEMY_TIERS[e.tier ?? DEFAULT_ENEMY_TIER];
   const damage = enemyDamageState(tier, e);
   const damagedSprite = damage?.sprite && img[damage.sprite.src] ? damage.sprite : null;
@@ -266,10 +266,11 @@ function drawEnemy(ctx, e, time, img) {
   const grow = Math.min(1, age / 0.35);
   const flash = Math.max(0, ((e.flashUntil ?? 0) - time) / tier.hitFlash.duration);
   const remaining = Math.max(0, ((e.woundedUntil ?? 0) - time) / WOUNDED_DURATION);
-  const shake = remaining > 0 ? Math.sin((1 - remaining) * TAU * 6) * 4 * remaining : 0;
-  const bodyHeight = tier.sprite.kind === 'sheet' ? PLAYER_H * (tier.spriteScale ?? 1) : tier.height;
+  const shake = !reducedMotion && remaining > 0 ? Math.sin((1 - remaining) * TAU * 6) * 4 * remaining : 0;
+  const bodyHeight = tier.spriteScale ? PLAYER_H * tier.spriteScale :
+    tier.sprite.kind === 'sheet' ? PLAYER_H : tier.height;
   ctx.save();
-  const bob = sprite.kind === 'image' ? (1 - Math.cos(age * 30 + e.phase)) * 1.5 : 0;
+  const bob = !reducedMotion && sprite.kind === 'image' ? (1 - Math.cos(age * 30 + e.phase)) * 1.5 : 0;
   ctx.translate(e.x + shake, e.y - bob);
   if (tier.sprite.kind === 'slime') {
     drawSlime(ctx, e, tier, age, grow, flash > 0.66 ? '#fff' : tier.fill);
@@ -282,8 +283,10 @@ function drawEnemy(ctx, e, time, img) {
       if (flash > 0.66) ctx.filter = 'brightness(0) invert(1)';
     }
     if (sprite.kind === 'image') {
-      const width = tier.width * grow, height = bodyHeight * grow;
-      ctx.drawImage(img[sprite.src], -width / 2, -height, width, height);
+      const scale = bodyHeight * grow / (sprite.bodyH ?? sprite.h);
+      const width = sprite.bodyH ? sprite.w * scale : tier.width * grow;
+      ctx.drawImage(img[sprite.src], sprite.anchorX == null ? -width / 2 : -sprite.anchorX * scale,
+        -(sprite.anchorY ?? sprite.h) * scale, width, sprite.h * scale);
     } else {
       const frame = Math.floor(age * sprite.fps) % sprite.count;
       frameXY(sprite, frame);
@@ -294,7 +297,8 @@ function drawEnemy(ctx, e, time, img) {
     ctx.restore();
   }
   if (damage && !damagedSprite) {
-    drawDamageCracks(ctx, damage.hitsTaken, tier.hp, e.dir * tier.width * grow, bodyHeight * grow);
+    const width = sprite.bodyH && sprite.kind === 'image' ? sprite.w * bodyHeight / sprite.bodyH : tier.width;
+    drawDamageCracks(ctx, damage.hitsTaken, tier.hp, e.dir * width * grow, bodyHeight * grow);
   }
   ctx.restore();
 }

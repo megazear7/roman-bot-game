@@ -6,7 +6,7 @@ import {
 } from '../docs/js/game.js';
 import { createInventoryDialog } from '../docs/js/inventory.js';
 import { createSaveStore } from '../docs/js/saves.js';
-import { SCREENS } from '../docs/js/screens.js';
+import { LEVELS, SCREENS, screenAt } from '../docs/js/screens.js';
 import { journalEntries } from '../docs/js/story.js';
 import { STEP } from '../docs/js/world.js';
 import { planCrossing } from './screen-crossing.mjs';
@@ -137,7 +137,7 @@ test('real inputs reach the Grail from Rome and pickup is permanent after handof
   assert(g.inventory.has(grailId));
 });
 
-test('all five clues open once per save and the Journal keeps each slot’s discovery order', () => {
+test('all map clues open once per save and the Journal keeps each slot’s discovery order', () => {
   const storage = memoryStorage();
   const saves = createSaveStore(storage);
   const first = saves.create({ storiesSeen: ['dungeon-northbound', 'rome-intro'] });
@@ -149,6 +149,12 @@ test('all five clues open once per save and the Journal keeps each slot’s disc
     ['alexandria', 'carthage-ship', travelEdge, 'right', 'alexandria-6', 'alexandria-gaul-trail'],
     ['alps-heights', 'east', travelEdge, 'right', 'gaul-pass-1', 'gaul-captive-trail'],
     ['alexandria', 'carthage-ship', travelDoor, 'carthage-ship', 'carthage-1', 'carthage-britain-passage'],
+    ['gaul-coast', { screen: 3, ...screenAt(LEVELS['gaul-coast'], 3).respawn.right },
+      travelEdge, 'right', 'gaul-coast-5', 'gaul-general-passage'],
+    ['britain-coast', { screen: 1, ...screenAt(LEVELS['britain-coast'], 1).respawn.left },
+      travelEdge, 'left', 'britain-coast-1', 'britain-captives-north'],
+    ['hadrians-wall', { screen: 3, ...screenAt(LEVELS['hadrians-wall'], 3).respawn.right },
+      travelEdge, 'right', 'hadrians-wall-5', 'wall-captives-beyond'],
   ];
   const triggers = SCREENS.flatMap(screen => (screen.stories ?? []).map(story => `${screen.id}:${story.id}`));
   assert.deepEqual(triggers.sort(), routes.map(([, , , , screen, story]) => `${screen}:${story}`).sort());

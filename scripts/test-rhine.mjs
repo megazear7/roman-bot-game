@@ -120,7 +120,7 @@ test('every Rhine patrol can spawn on ground clear of players, respawns and door
   });
   const g = createGame();
   startGame(g);
-  const slime = 'slime', guard = 'skeleton';
+  const slime = 'slime', guard = 'rhine-bot';
   const rosters = [[slime], [slime, slime], [slime, guard], [guard, guard], [slime, guard]];
   for (const [i, roster] of rosters.entries()) {
     const screen = screenAt(rhine, i);

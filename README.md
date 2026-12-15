@@ -84,8 +84,8 @@ The game autosaves on arrival after a screen transition, when you claim a flag
 or heart pickup, at game over, when you open the pause menu, and when the page
 goes into the background. Each slot in `localStorage` (`romanBot.saves.v1`)
 holds the level and screen, a safe landing position and facing, respawn point,
-lives, score, coin and heart pickups, the last flag, return route history, and
-the current screen's enemy roster and respawn timer. Airborne saves load at the
+lives, score, coin and heart pickups, the last flag, return route history, unlocked
+routes, and the current screen's enemy roster and respawn timer. Airborne saves load at the
 screen's respawn point. Enemies on other screens still spawn as you enter.
 Saves belong to the current browser and site. If storage is unavailable,
 changes last for the current session.
@@ -119,8 +119,7 @@ points north. A rumor at Ostia (`docks-2`) sends the player to Alexandria,
 where the final screen (`alexandria-6`) turns the trail back toward Gaul.
 The mountain pass (`gaul-pass-1`) points to the coast, and a sailor in
 Carthage (`carthage-1`) tells of a ship to Britain and a Roman general
-who can grant passage for a price. The general and the coast of Gaul are
-reserved for a future level.
+who can grant passage for a price. He takes the Grail at the Gaul harbour.
 
 Register items in [docs/js/items.js](docs/js/items.js) and place one-time
 pickups in a screen's `items` array with an item `id`, `x`, `y`, and
@@ -190,6 +189,7 @@ plus `docs/js/asset-manifest.js` for the game.
 ./scripts/optimize-assets --egypt    # Egypt backgrounds, ship, entrances and scarab
 ./scripts/optimize-assets --north-africa  # Carthage backgrounds
 ./scripts/optimize-assets --rhine   # Rhine frontier backgrounds
+./scripts/optimize-assets --coasts  # Gaul and Britain coasts, the Wall and replacement monsters
 ./scripts/optimize-assets --wounded  # wounded enemy sheets and manifest
 ./scripts/optimize-assets --hearts   # collectible heart sprite sheet, sound and manifest
 ./scripts/optimize-assets --coins    # draw and optimize the Roman coin sheet
@@ -230,6 +230,12 @@ Egypt's transparent gangplank sprite. The full build includes Carthage.
 The Rhine rebuild reads `forest-1-raw.jpg` through `forest-5-raw.jpg` from
 `source-assets/rhine/`. It aligns the foreground path, blends all four seams,
 and writes and registers five 960×540 WebPs. The full build includes the Rhine.
+The coast rebuild reads five JPEGs each for `gaul-coast`, `britain-coast`, and
+`hadrians-wall` from `source-assets/coasts/`. It writes fifteen 960×540 WebPs,
+aligns the foreground lips, and blends the seams, including the land route
+from Britain to the Wall. It also trims and scales the three regional enemies
+and Roman general from that folder and the mummy, scarab wound and Rhine sprites
+from `source-assets/monsters/`. The full build includes these assets.
 The wounded rebuild reads five `*-dmgN-raw.png` files from `source-assets/wounded/`
 and writes transparent WebP sheets with the corresponding intact sprite's scale,
 anchor and six-frame bob. This target can run with just the wounded sources and
@@ -342,8 +348,11 @@ black with a loading hint until the destination is ready.
 | The Abyss Crypts (`dungeon3`) | `dungeon3-1` through `dungeon3-6` | `west` | `dungeon2.stairs-down` | wall |
 | Alpine Mountain Caves (`alps`) | `alps-cave-1` through `alps-cave-6` | `west`, `stairs-up` | `fields.stairs-up` | wall |
 | Alpine Heights (`alps-heights`) | `alps-heights-1` through `alps-heights-6` | `west`, `east` | `alps.stairs-up` | `gaul-pass.west` |
-| Mountain Pass to Gaul (`gaul-pass`) | `gaul-pass-1` through `gaul-pass-6` | `west`, `rhine-trail` | `alps-heights.east` | palisade |
+| Mountain Pass to Gaul (`gaul-pass`) | `gaul-pass-1` through `gaul-pass-6` | `west`, `coast-road`, `rhine-trail` | `alps-heights.east` | palisade |
 | Rhine Frontier (`rhine`) | `rhine-1` through `rhine-5` | `gaul-trail` | wall | palisade |
+| Coast of Gaul (`gaul-coast`) | `gaul-coast-1` through `gaul-coast-5` | `mountain-road`, `britain-ship` | wall | wall |
+| Coast of Britain (`britain-coast`) | `britain-coast-1` through `britain-coast-5` | `gaul-ship`, `east` | wall | `hadrians-wall.west` |
+| Hadrian's Wall (`hadrians-wall`) | `hadrians-wall-1` through `hadrians-wall-5` | `west` | `britain-coast.east` | road closed |
 | Alexandria (`alexandria`) | `alexandria-1` through `alexandria-6` | `ship`, `carthage-ship`, `east` | wall | `desert.west` |
 | North Africa · Carthage (`carthage`) | `carthage-1` through `carthage-5` | `ship` | wall | palisade |
 | Egyptian Desert (`desert`) | `desert-1` through `desert-6` | `west`, `east` | `alexandria.east` | `pyramids.west` |
@@ -375,6 +384,10 @@ An arrival inside an edge zone must leave it and come back to cross again.
 | `alps-cave-6` | `stairs-up` | Alpine Heights | `alps-heights.west` |
 | `gaul-pass-6` | `rhine-trail` | Trail to the Rhine Frontier | `rhine.gaul-trail` |
 | `rhine-1` | `gaul-trail` | Trail to the Mountain Pass to Gaul | `gaul-pass.rhine-trail` |
+| `gaul-pass-1` | `coast-road` | Road to the Coast of Gaul | `gaul-coast.mountain-road` |
+| `gaul-coast-1` | `mountain-road` | Road to the Mountain Pass to Gaul | `gaul-pass.coast-road` |
+| `gaul-coast-5` | `britain-ship` | Sail to Britain | `britain-coast.gaul-ship` after the Grail handoff |
+| `britain-coast-1` | `gaul-ship` | Sail back to the Coast of Gaul | `gaul-coast.britain-ship` |
 | `docks-1` | `boat` | Barge up the Tiber to Rome | `rome.tiber` |
 | `docks-2` | `egypt-ship` | Sail to Alexandria | `alexandria.ship` |
 | `alexandria-1` | `ship` | Sail to the Port of Ostia | `docks.egypt-ship` |
@@ -449,13 +462,41 @@ life. Hold at the checkpoint flag on screen 5 just before the palisade.
 | --- | --- | --- |
 | 1 · Oak riverbank | 1 slime | 3, on the approach to the log, above the log, and on the east path |
 | 2 · Stream bridge | 2 slimes | 3, on both banks and above the bridge |
-| 3 · Temple clearing | 1 slime, 1 skeleton | 3, flanking and above the temple dais |
-| 4 · Ruined hut and blue mushrooms | 2 skeletons | 3, on both upper paths and the recessed landing |
-| 5 · Pine foothills | 1 slime, 1 skeleton | 3, along the stone crossing before the flag |
+| 3 · Temple clearing | 1 slime, 1 Rhine bot | 3, flanking and above the temple dais |
+| 4 · Ruined hut and blue mushrooms | 2 Rhine bots | 3, on both upper paths and the recessed landing |
+| 5 · Pine foothills | 1 slime, 1 Rhine bot | 3, along the stone crossing before the flag |
 
-The Rhine's guard role points to the existing two-hit skeleton in
-`RHINE_ENEMY_TIERS` in `docs/js/screens.js`. Each screen defines its own patrol
-lanes and limits.
+The Rhine's two-hit guard is the Rhine bot. It keeps the frontier patrols
+and chase behavior and shows a crack after the first hit.
+
+### Coast of Gaul, Coast of Britain and Hadrian's Wall
+
+From Rome, go right through `screen-1` and `screen-2` to `rome-3`. Hold at
+the **Porta** to enter the Italian Countryside. Go right to `fields-5` and
+hold at the snowy **Alpine Mountain Caves** stairs on the first terrace.
+Cross the caves to `alps-cave-6`, then hold at **Alpine Heights**. Cross
+the Heights and walk right from `alps-heights-6` onto `gaul-pass-1`.
+Hold at **Road to the Coast of Gaul** on the far-right low ledge of that first
+Gaul screen. The sign on the west end of `gaul-coast-1` returns you to it.
+
+Jump the sea ravine on Gaul coast screen 2 and continue to the harbour on
+screen 5. **The General's Price** opens on arrival. Stand next to the general
+in front of the dock and hold the action control with the Holy Grail in your
+inventory. He takes it and opens **Sail to Britain** farther right. The Grail
+pickup and the unlocked passage persist in that save slot. The gangplank on
+Britain's landing beach takes you back to the same harbour.
+
+**Toward the Great Wall** opens on Britain screen 1. Walk right off screen 5
+to enter Hadrian's Wall. Walk left off Wall screen 1 to return to Britain.
+**Beyond the Wall** opens at the north gate on Wall screen 5, where the sign
+marks the current end of the road. Read each parchment again with **Story**
+on its screen or from the pause menu's **Journal**.
+
+| Region | Enemies on screens 1–5 | Coins on screens 1–5 | Heart | Flag |
+| --- | --- | --- | --- | --- |
+| Coast of Gaul | Slime · Gaul bot and slime · Gaul bot and 2 slimes · 2 Gaul bots and slime · 2 Gaul bots and slime | 3, 3, 4, 4, 4 | Screen 4, above the camp road | Screen 5, east of the gangplank |
+| Coast of Britain | Slime · Britain bot and slime · 2 Britain bots and slime · 2 Britain bots and 2 slimes · 3 Britain bots and slime | 3, 3, 4, 4, 5 | Screen 2, above the lookout path | Screen 5, at the east road |
+| Hadrian's Wall | 2, 3, 4, 4, 4 Pict raiders | 3, 4, 4, 5, 5 | Screen 3, below the watchtower | Screen 5, east of the open gate |
 
 ### Egypt
 
@@ -481,13 +522,12 @@ to collect it.
 | Alexandria | 2, 2, 3, 2, 2, 2 slimes |
 | Desert | 2, 2, 2, 2, 3, 3 scarabs |
 | Pyramids | 2, 3, 2, 3, 3, 2 scarabs |
-| Pyramid D1 | 1 scarab + 1 skeleton on screens 1–4 and 6. Screen 5 has 2 scarabs + 1 skeleton. |
-| Pyramid D2 | 1 scarab + 1 elite on screens 2 and 6. Screens 1, 3 and 4 also have 1 skeleton. Screen 5 has 1 scarab + 2 elites. |
-| Pyramid D3 | 1 scarab per room plus 1, 2, 2, 3, 3, 2 elites. |
+| Pyramid D1 | 1 scarab + 1 mummy on screens 1–4 and 6. Screen 5 has 2 scarabs + 1 mummy. |
+| Pyramid D2 | 1 scarab + 1 elite mummy on screens 2 and 6. Screens 1, 3 and 4 also have 1 regular mummy. Screen 5 has 1 scarab + 2 elite mummies. |
+| Pyramid D3 | 1 scarab per room plus 1, 2, 2, 3, 3, 2 elite mummies. |
 
-The D2 and D3 patrols move 5% and 15% faster. The skeleton tiers are temporary
-pyramid enemies. The role mapping in `docs/js/screens.js` sets their tiers for
-all Egypt room rosters.
+The D2 and D3 patrols move 5% and 15% faster. The pyramid guard roles use
+two-hit and three-hit mummies with wounded poses aligned to their intact body.
 
 ### North Africa · Carthage
 
@@ -520,7 +560,8 @@ and two outer `edges`. The screen index in an entry starts at zero within that
 level. Both doors and static edge links point to a named entry with
 `{ level: 'rome', entry: 'gate' }`.
 
-1. An interior edge slides to its neighbour. At either end of the level, a
+1. An interior edge slides to its neighbour, or cuts directly with Reduce
+   Motion enabled. At either end of the level, a
    static edge link takes priority.
 2. Using a door or static link saves the origin on a stack of up to 16 visits.
    A level change fades to black for 0.4 s and back for 0.4 s with the
@@ -622,6 +663,11 @@ romanBot.travelEdge('left')  // return to rome.gate
 | `skeleton-elite` | 100–125 | 3 | 2 | Chases within 260 px at 1.5× speed | 35 |
 | `frost-bot` | 50–82 | 3 | 1 | Patrol only | 30 |
 | `scarab-bot` | 126–158 | 2 | 1 | Patrol only | 25 |
+| `mummy-bot`, `rhine-bot` | 75–95 | 2 | 1 | Chases within 160 px at 1.25× speed | 20 |
+| `mummy-bot-elite` | 100–125 | 3 | 2 | Chases within 260 px at 1.5× speed | 35 |
+| `gaul-coast-bot` | 72–96 | 2 | 1 | Chases within 155 px at 1.18× speed | 25 |
+| `britain-bot` | 88–112 | 2 | 1 | Chases within 205 px at 1.32× speed | 30 |
+| `wall-bot` | 105–132 (8% faster at the Wall) | 3 | 2 | Chases within 260 px at 1.45× speed | 40 |
 
 Enemies stay on their spawn ledge. Each sword swing can hit an enemy once, and
 a stomp during the windup or hit window consumes that swing's hit on the
@@ -630,8 +676,9 @@ A surviving enemy reacts for 320 ms with a brief white flash, a decaying shake,
 and chips or shards. It recoils up to 16 px away from the hero within
 its patrol bounds and resumes walking after the first 100 ms.
 Slimes are the default tier and patrol Alexandria. Desert and Giza patrols
-use scarab bots, which bob and turn with their movement and show the crack
-overlay after a surviving hit.
+use scarab bots, which bob and turn with their movement and show their aligned
+wounded sprite after the first hit. Mummies use the first wounded pose after
+one hit, and elite mummies use the second pose after two hits.
 Regular skeletons use the bare-headed `skeleton-2hp.webp` sheet. Elite skeletons
 use the crested `skeleton-3hp.webp` sheet. Both bob and face their movement direction.
 Their sprites and collision boxes use two thirds of their original width and
@@ -667,7 +714,7 @@ for each release).
 ## Tests
 
 The Node checks need no installed packages. The travel test drives the
-engine through all 97 screens in both directions and checks enemy spawn
+engine through all 112 screens in both directions and checks enemy spawn
 clearance at arrivals and after heart loss. It covers held doors, the
 Rome–countryside–Ostia loop, the dungeon and Alpine round trips, the hold at
 cave six, both deeper dungeon stairs, every edge link and nested returns
@@ -682,6 +729,10 @@ persistence on re-entry for all 13 Roman coins.
 Rhine coverage includes both held trail signs, the five two-way crossings,
 all 15 coins, the jump for the temple heart, the last-screen checkpoint,
 the palisade, and ground and door clearance for every patrol.
+The coast tests cover the input-driven route from Rome to the Gaul sign, the
+return sign, the saved Grail handoff and ship round trip, the Britain–Wall
+crossing and closed north road, all fifteen screen crossings and patrol
+rosters, and the three new Journal clues.
 The deeper dungeon tests cover walking into pits, respawning on the arrival bank,
 preserving checkpoints and pickups, game over, and ground and stair clearance
 for both skeleton rosters. The level checker verifies the westbound wall-jump

@@ -332,6 +332,51 @@ export default {
     },
     "rhine-5": {
       "image": "./assets/rhine-5.webp"
+    },
+    "gaul-coast-1": {
+      "image": "./assets/gaul-coast-1.webp"
+    },
+    "gaul-coast-2": {
+      "image": "./assets/gaul-coast-2.webp"
+    },
+    "gaul-coast-3": {
+      "image": "./assets/gaul-coast-3.webp"
+    },
+    "gaul-coast-4": {
+      "image": "./assets/gaul-coast-4.webp"
+    },
+    "gaul-coast-5": {
+      "image": "./assets/gaul-coast-5.webp"
+    },
+    "britain-coast-1": {
+      "image": "./assets/britain-coast-1.webp"
+    },
+    "britain-coast-2": {
+      "image": "./assets/britain-coast-2.webp"
+    },
+    "britain-coast-3": {
+      "image": "./assets/britain-coast-3.webp"
+    },
+    "britain-coast-4": {
+      "image": "./assets/britain-coast-4.webp"
+    },
+    "britain-coast-5": {
+      "image": "./assets/britain-coast-5.webp"
+    },
+    "hadrians-wall-1": {
+      "image": "./assets/hadrians-wall-1.webp"
+    },
+    "hadrians-wall-2": {
+      "image": "./assets/hadrians-wall-2.webp"
+    },
+    "hadrians-wall-3": {
+      "image": "./assets/hadrians-wall-3.webp"
+    },
+    "hadrians-wall-4": {
+      "image": "./assets/hadrians-wall-4.webp"
+    },
+    "hadrians-wall-5": {
+      "image": "./assets/hadrians-wall-5.webp"
     }
   },
   "doors": {
@@ -374,6 +419,11 @@ export default {
       "src": "./assets/door-stairs-down-sand.webp",
       "w": 288,
       "h": 269
+    },
+    "roman-general": {
+      "src": "./assets/roman-general.webp",
+      "w": 164,
+      "h": 192
     }
   },
   "floatingHeart": {
@@ -762,11 +812,66 @@ export default {
         "bodyH": 191.05,
         "facing": 1
       }
+    ],
+    "mummy-bot": [
+      {
+        "src": "./assets/mummy-bot-dmg1.webp",
+        "w": 171,
+        "h": 161,
+        "anchorX": 85.22,
+        "anchorY": 160.67,
+        "bodyH": 160
+      },
+      {
+        "src": "./assets/mummy-bot-dmg2.webp",
+        "w": 180,
+        "h": 182,
+        "anchorX": 86.06,
+        "anchorY": 169.26,
+        "bodyH": 160
+      }
+    ],
+    "scarab-bot": [
+      {
+        "src": "./assets/scarab-bot-dmg1.webp",
+        "w": 143,
+        "h": 160
+      }
     ]
   },
   "scarabBot": {
     "src": "./assets/scarab-bot.webp",
     "w": 143,
     "h": 160
+  },
+  "bots": {
+    "mummy-bot": {
+      "src": "./assets/mummy-bot.webp",
+      "w": 168,
+      "h": 160,
+      "anchorX": 84.21,
+      "anchorY": 160.0,
+      "bodyH": 160
+    },
+    "rhine-bot": {
+      "src": "./assets/rhine-bot.webp",
+      "w": 192,
+      "h": 185
+    },
+    "gaul-coast-bot": {
+      "src": "./assets/gaul-coast-bot.webp",
+      "w": 171,
+      "h": 192
+    },
+    "britain-bot": {
+      "src": "./assets/britain-bot.webp",
+      "w": 190,
+      "h": 192
+    },
+    "wall-bot": {
+      "src": "./assets/wall-bot.webp",
+      "w": 177,
+      "h": 192
+    }
   }
 };
