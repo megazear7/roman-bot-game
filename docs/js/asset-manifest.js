@@ -302,6 +302,21 @@ export default {
     },
     "pyramid-d3-6": {
       "image": "./assets/pyramid-d3-6.webp"
+    },
+    "carthage-1": {
+      "image": "./assets/carthage-1.webp"
+    },
+    "carthage-2": {
+      "image": "./assets/carthage-2.webp"
+    },
+    "carthage-3": {
+      "image": "./assets/carthage-3.webp"
+    },
+    "carthage-4": {
+      "image": "./assets/carthage-4.webp"
+    },
+    "carthage-5": {
+      "image": "./assets/carthage-5.webp"
     }
   },
   "doors": {

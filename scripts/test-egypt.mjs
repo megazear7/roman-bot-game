@@ -5,7 +5,7 @@ import M from '../docs/js/asset-manifest.js';
 import { ENEMY_TIERS } from '../docs/js/enemy-tiers.js';
 import { createGame, goToLevel, startGame, update } from '../docs/js/game.js';
 import { LEVELS, screenAt } from '../docs/js/screens.js';
-import { STEP, edgePoint } from '../docs/js/world.js';
+import { STEP, besideDoor, edgePoint } from '../docs/js/world.js';
 import { planCrossing } from './screen-crossing.mjs';
 
 const tick = (g, input) => update(g, STEP, { moveX: 0, ...input });
@@ -34,6 +34,7 @@ const rosters = {
   'pyramid-d3': [[scarab, elite], [elite, scarab, elite], [elite, scarab, elite],
     [elite, scarab, elite, elite], [elite, scarab, elite, elite], [scarab, elite, elite]],
 };
+const carthageRoster = [[slime], [slime, slime], [slime, scarab], [scarab, scarab], [scarab, scarab]];
 
 test('Egypt has 36 rooms with registered relative art and increasing dungeon darkness', () => {
   for (const [id, roster] of Object.entries(rosters)) {
@@ -69,6 +70,76 @@ test('the Alexandria gate and the Giza approach connect in both directions', () 
     assert.deepEqual(LEVELS[east].edges.left, { level: west, entry: 'east' });
     assert.equal(LEVELS[west].entries.east.screen, 5);
     assert.equal(LEVELS[west].entries.east.y, LEVELS[east].entries.west.y);
+  }
+});
+
+test('Carthage has five registered screens and paired ships on the two quays', () => {
+  const { carthage, alexandria } = LEVELS;
+  assert.deepEqual(carthage.screens, carthageRoster.map((_, i) => `carthage-${i + 1}`));
+  assert.deepEqual(carthage.edges, { left: 'wall', right: 'wall' });
+  for (const [i, id] of carthage.screens.entries()) {
+    const sc = screenAt(carthage, i);
+    assert.equal(sc.background.image, `./assets/${id}.webp`);
+    accessSync(new URL(`../docs/${sc.background.image.slice(2)}`, import.meta.url));
+    assert.equal(sc.doors.length, i === 0 ? 1 : 0, id);
+    assert.equal(!!sc.flag, i === 4, id);
+  }
+  const end = screenAt(carthage, 4);
+  assert(end.palisade && end.flag.x < end.bounds.right, 'the east barricade sits past the flag');
+
+  for (const [from, index, id, to, entry] of [
+    [alexandria, 4, 'carthage-ship', carthage, 'ship'],
+    [carthage, 0, 'ship', alexandria, 'carthage-ship'],
+  ]) {
+    const sc = screenAt(from, index);
+    const [door] = sc.doors;
+    assert.equal(door.id, id);
+    assert.equal(door.kind, 'ship');
+    assert.deepEqual(door.target, { level: to.id, entry });
+    assert.deepEqual(from.entries[id], { screen: index, ...besideDoor(sc, door, door.x) });
+  }
+});
+
+test('all 13 Carthage coins can be collected for points and stay collected on re-entry', () => {
+  const g = createGame();
+  startGame(g);
+
+  for (const [index, count] of [2, 3, 2, 3, 3].entries()) {
+    const sc = screenAt(LEVELS.carthage, index);
+    assert.equal(sc.coins.length, count, sc.id);
+    const scoreBefore = g.score;
+    const coinsBefore = g.coinCount;
+
+    for (const [slot, { x }] of sc.coins.entries()) {
+      enter(g, 'carthage', index, 'left');
+      peaceful(g);
+      const coin = g.coins[slot];
+      const label = `${sc.id} coin ${slot + 1}`;
+      assert(sc.doors.every(door => Math.abs(x - door.x) > door.w / 2), `${label}: overlaps a door`);
+      const ground = sc.solids.find(solid => solid.x0 < x && x < solid.x1);
+      assert(ground, `${label}: needs ground below it`);
+      const standingOnGround = () => g.player.onGround && g.player.y === ground.top &&
+        ground.x0 < g.player.x && g.player.x < ground.x1;
+
+      if (coin.alive && !standingOnGround()) {
+        for (const input of planCrossing(sc, g.player, 1)) {
+          tick(g, input);
+          if (!coin.alive || standingOnGround()) break;
+        }
+      }
+      if (coin.alive) {
+        assert(standingOnGround(), `${label}: could not reach its platform`);
+        for (let i = 0; coin.alive && i < 5 / STEP; i++) {
+          tick(g, { moveX: Math.sign(x - g.player.x) });
+        }
+      }
+      assert.equal(coin.alive, false, `${label}: could not collect it`);
+    }
+
+    assert.equal(g.coinCount - coinsBefore, count, sc.id);
+    assert.equal(g.score - scoreBefore, 25 * count, sc.id);
+    enter(g, 'carthage', index, 'right');
+    assert(g.coins.every(coin => !coin.alive), `${sc.id}: coins respawned`);
   }
 });
 
@@ -142,7 +213,7 @@ test('the oasis crossing and a jump from the tomb shelf collect their hearts', (
   assert.deepEqual(g.hearts, []);
 });
 
-test('every Egypt roster slot spawns on solid ground with clearance and patrols its own bank', t => {
+test('every Egypt and Carthage roster slot spawns on solid ground and stays clear of doors', t => {
   let seed = 103;
   t.mock.method(Math, 'random', () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -150,7 +221,7 @@ test('every Egypt roster slot spawns on solid ground with clearance and patrols 
   });
   const g = createGame();
   startGame(g);
-  for (const [level, rooms] of Object.entries(rosters)) {
+  for (const [level, rooms] of Object.entries({ ...rosters, carthage: carthageRoster })) {
     for (const [index, roster] of rooms.entries()) {
       const sc = screenAt(LEVELS[level], index);
       const { lanes, max, fixedRoster } = sc.enemies;
@@ -189,4 +260,32 @@ test('every Egypt roster slot spawns on solid ground with clearance and patrols 
       assert.equal(spawned.size, roster.length, `${sc.id}: missing roster slot`);
     }
   }
+});
+
+test('the Carthage heart is reachable by jumping from the aqueduct overlook', () => {
+  const g = createGame();
+  startGame(g);
+  enter(g, 'carthage', 3, 'left');
+  peaceful(g);
+  g.lives = 2;
+  const [heart] = g.hearts;
+  assert.equal(heart.id, 'aqueduct-overlook');
+  const overlook = g.screen.solids.find(s => s.x0 < heart.x && heart.x < s.x1);
+  for (const input of planCrossing(g.screen, g.player, 1)) {
+    tick(g, input);
+    if (g.player.onGround && g.player.y === overlook.top && Math.abs(g.player.vx) < 1) break;
+  }
+  assert(g.player.onGround && g.player.y === overlook.top);
+  for (let i = 0; i < 1 / STEP; i++) {
+    const offset = (heart.x - g.player.x) / 55;
+    tick(g, { moveX: Math.max(-1, Math.min(1, offset)) });
+  }
+  assert(Math.abs(g.player.x - heart.x) < 5);
+  assert.equal(g.lives, 2);
+  tick(g, { jumpHeld: true });
+  for (let i = 0; i < 1 / STEP; i++) tick(g);
+  assert.equal(g.lives, 3);
+  assert(Number.isFinite(heart.collectedAt));
+  enter(g, 'carthage', 3, 'right');
+  assert.deepEqual(g.hearts, []);
 });
