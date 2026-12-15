@@ -86,13 +86,14 @@ across slots.
 
 ### The Sack of Rome
 
-**New Game** opens on the starting ledge with the unhelmeted bot, his wife and
-their two kids. Purple slimes knock him down and drag his family away. When the
-bot stands, a parchment explains what happened. Tap **Continue** or press
-`Enter` or `Space`, then walk right to collect the helmet and shield and
-reach the arch marked **To Rome**. The arch leads into the normal Rome start.
-The prologue has no active enemies, pickups or pits. The shield is cosmetic.
-**Skip Intro** takes you straight to Rome with the same equipment.
+**New Game** opens on a flat street with the backdrop from Rome's third screen.
+Purple slimes knock down the unhelmeted bot and drag his wife and two kids off
+to the right. When the bot stands, a parchment explains what happened. Tap
+**Continue** or press `Enter` or `Space`, then walk right to collect the helmet
+and shield. Follow **Find your family →** and walk off the right edge to begin
+normal play at the usual Rome starting point. The prologue has no active
+enemies or pits. The shield is cosmetic. **Skip Intro** starts normal play
+with the same equipment.
 
 The slot stores `introDone: false` during the prologue and switches it to
 `true` once you finish or skip. **Continue** and **Load Game** resume an

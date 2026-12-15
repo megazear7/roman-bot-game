@@ -2,7 +2,7 @@ import M from './asset-manifest.js';
 import { createInput } from './input.js';
 import { beginIntro, cancelGameplayInput, cancelPlayerIdle, captureProgress, createGame, dismissStory, progressScreen,
   readLegacyProgress, restoreProgress, skipIntro, startGame, update, goToLevel, travelDoor, travelEdge, W, H } from './game.js';
-import { introAllowsMovement } from './intro.js';
+import { INTRO_BACKGROUND_SCREEN, introAllowsMovement, introSceneVisible } from './intro.js';
 import { render } from './render.js';
 import { unlockAudio, resumeAudio, setAudioPaused, setMuted } from './audio.js';
 import { createSaveStore } from './saves.js';
@@ -246,8 +246,13 @@ game.onSlideStart = ({ screen, slide }) => {
   }
 };
 
+function backgroundScreen() {
+  if (mainBackdrop) return startScreen;
+  return introSceneVisible(game.intro) ? INTRO_BACKGROUND_SCREEN : game.screen;
+}
+
 function syncBackgrounds() {
-  visibleScreen = mainBackdrop ? startScreen : game.screen;
+  visibleScreen = backgroundScreen();
   const slide = mainBackdrop ? null : game.slide;
   const q = slide?.progress ?? 1;
   for (let i = 0; i < bgs.length; i++) {
@@ -399,7 +404,9 @@ const menu = createMenu({ saves, actions: {
     setMuted(value);
     try { storage?.setItem('romanBot.muted', String(value)); } catch { /* applies for this session */ }
   },
-  newGame() {
+  async newGame() {
+    await loadBackground(INTRO_BACKGROUND_SCREEN);
+    if (!decoded.has(INTRO_BACKGROUND_SCREEN)) return 'Could not load the opening scene. Please try again.';
     const id = saves.create({ introDone: false });
     if (id === null) return 'All save names are in use. Delete a save to start another.';
     activateSlot(saves.load(id), true);
@@ -506,7 +513,7 @@ function frame(now) {
     }
   }
   if (ready && !mainBackdrop) {
-    if (backgroundsDirty || game.slide || visibleScreen !== game.screen) syncBackgrounds();
+    if (backgroundsDirty || game.slide || visibleScreen !== backgroundScreen()) syncBackgrounds();
     render(ctx, game, img, view, input.state);
   } else if (ready && backgroundsDirty) {
     syncBackgrounds();

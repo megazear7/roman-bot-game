@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  beginIntro, captureProgress, createGame, dismissStory, goToLevel, restoreProgress, skipIntro, startGame,
+  beginIntro, captureProgress, createGame, dismissStory, goToLevel, nearbyHoldTarget, restoreProgress, skipIntro, startGame,
   travelEdge, update,
 } from '../docs/js/game.js';
-import { INTRO_GEAR_X, INTRO_EXIT_X } from '../docs/js/intro.js';
+import { INTRO_BACKGROUND_SCREEN, INTRO_GEAR_X, introSceneVisible } from '../docs/js/intro.js';
+import { render } from '../docs/js/render.js';
 import { createSaveStore } from '../docs/js/saves.js';
-import { LEVELS, START, screenAt } from '../docs/js/screens.js';
+import { H, LEVELS, START, W, screenAt } from '../docs/js/screens.js';
 import { createStoryDialog } from '../docs/js/story.js';
 import { STEP } from '../docs/js/world.js';
 
@@ -31,6 +32,30 @@ function store() {
     getItem: () => data,
     setItem: (_key, value) => { data = value; },
   });
+}
+
+function drawIntroFrame(game) {
+  const frame = { bots: [], slimes: [], eyes: [], labels: [] };
+  const origins = [];
+  let x = 0;
+  const ctx = new Proxy({
+    canvas: { width: W, height: H },
+    save() { origins.push(x); },
+    restore() { x = origins.pop(); },
+    translate(dx) { x += dx; },
+    fill() {
+      if (this.fillStyle === '#ff620e') frame.bots.push(x);
+      if (this.fillStyle === '#9850bb') frame.slimes.push(x);
+    },
+    ellipse(eyeX, _y, radiusX, radiusY) {
+      if (this.fillStyle === '#251820') frame.eyes.push({ x: eyeX, radiusX, radiusY });
+    },
+    fillText(label, x) { frame.labels.push({ label, x }); },
+    createRadialGradient() { return { addColorStop() {} }; },
+  }, { get: (target, name) => target[name] ?? (() => {}) });
+  const view = { scale: 1, dpr: 1, ox: 0, oy: 0, vw: W, vh: H };
+  render(ctx, game, { idle: {} }, view, { joy: { cx: 0, cy: 0, r: 1, dx: 0, dy: 0, knobR: 1 } });
+  return frame;
 }
 
 test('entry stories pause the run and autosave once per slot across re-entry, reload and restart', t => {
@@ -135,15 +160,21 @@ test('the parchment keeps keyboard input and focus until its closing animation f
   assert.deepEqual(events, ['pause', 'dismiss', 'resume', 'gameplay']);
 });
 
-test('the prologue plays in order and freezes normal hazards until the gear and exit', () => {
+test('the prologue uses Rome’s third background and walking across the flat street starts normal play', () => {
   const game = gameWithProgress({ introDone: false });
   assert(beginIntro(game));
   assert(!beginIntro(game));
+  const thirdRomeScreen = screenAt(LEVELS.rome, 2);
+  assert.equal(INTRO_BACKGROUND_SCREEN, thirdRomeScreen);
+  assert.equal(game.screen, startingScreen);
+  const streetY = thirdRomeScreen.solids.at(-1).top;
+  assert(introSceneVisible(game.intro));
   const before = captureProgress(game);
   const input = { moveX: 1, jumpHeld: true, attack: true, doorHeld: true };
   for (const phase of ['family', 'approach', 'fall', 'abduction', 'rise', 'story']) {
     tickUntil(game, () => game.intro.phase === phase, input);
     assert.equal(game.intro.x, start.x);
+    assert.equal(game.intro.y, streetY);
     assert.equal(game.lives, 3);
     assert.equal(game.time, 0);
     assert.deepEqual(captureProgress(game).enemies, before.enemies);
@@ -156,18 +187,58 @@ test('the prologue plays in order and freezes normal hazards until the gear and 
   assert.equal(game.intro.phase, 'story');
   assert(dismissStory(game));
   assert.equal(game.intro.phase, 'gear');
-  tickUntil(game, () => game.intro.phase === 'exit', input);
+  const walkUntil = (reached, input) => tickUntil(game, () => {
+    assert.equal(game.intro.y, streetY);
+    return reached();
+  }, input);
+  walkUntil(() => game.intro.x === 0, { moveX: -1 });
+  assert.equal(game.intro.phase, 'gear');
+  walkUntil(() => game.intro.phase === 'exit', input);
   assert(Math.abs(game.intro.x - INTRO_GEAR_X) <= 24);
   assert.equal(game.introDone, false);
-  tickUntil(game, () => game.intro.phase === 'depart', input);
-  assert.equal(game.intro.x, INTRO_EXIT_X);
+  const [exit] = drawIntroFrame(game).labels;
+  assert.equal(exit.label, 'Find your family →');
+  assert(exit.x > W - 100 && exit.x < W);
+  assert.equal(nearbyHoldTarget(game), undefined);
+  walkUntil(() => game.intro.x >= W - 4, { moveX: 1 });
+  assert(game.intro.x < W);
+  update(game, 1, { moveX: 0, doorHeld: true });
+  assert.equal(game.intro.phase, 'exit');
+  assert.equal(game.doorProgress, 0);
+  walkUntil(() => game.intro.phase === 'depart', { moveX: 1 });
+  assert(game.intro.x >= W);
   tickUntil(game, () => game.intro.phase === 'arrival');
+  assert(!introSceneVisible(game.intro));
   tickUntil(game, () => game.intro === null);
   assert.equal(game.introDone, true);
   assert.deepEqual(captureProgress(game).location, before.location);
   assert.equal(game.score, 0);
   update(game, STEP, { moveX: 1 });
   assert(game.player.x > start.x);
+});
+
+test('the slimes pull the whole family past the right edge while the hero looks right with widened eyes', () => {
+  const game = gameWithProgress({ introDone: false });
+  assert(beginIntro(game));
+  const family = drawIntroFrame(game);
+  tickUntil(game, () => game.intro.phase === 'abduction' && game.intro.progress >= .36);
+  const caught = drawIntroFrame(game);
+  tickUntil(game, () => game.intro.progress >= .99);
+  const fleeing = drawIntroFrame(game);
+  assert.equal(fleeing.bots.length, 4);
+  assert.equal(fleeing.slimes.length, 3);
+  for (let i = 0; i < 3; i++) {
+    assert(fleeing.bots[i] > W && fleeing.bots[i] > caught.bots[i]);
+    assert(fleeing.slimes[i] > fleeing.bots[i] && fleeing.slimes[i] > caught.slimes[i]);
+  }
+  const calmEyes = family.eyes.slice(-2);
+  const scaredEyes = fleeing.eyes.slice(-2);
+  assert.equal(scaredEyes.length, 2);
+  for (const [i, eye] of scaredEyes.entries()) {
+    assert(eye.x > calmEyes[i].x);
+    assert(eye.radiusX > calmEyes[i].radiusX);
+    assert(eye.radiusY > calmEyes[i].radiusY);
+  }
 });
 
 test('loading an unfinished prologue resumes equipped at the original start without showing the pop-up', () => {

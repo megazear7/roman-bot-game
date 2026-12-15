@@ -4,7 +4,7 @@ import { accessSync } from 'node:fs';
 import M from '../docs/js/asset-manifest.js';
 import { ENEMY_TIERS, enemySpawn } from '../docs/js/enemy-tiers.js';
 import { HEART_BOB, touchesHeart } from '../docs/js/game.js';
-import { INTRO_EXIT_X, INTRO_GEAR_X } from '../docs/js/intro.js';
+import { INTRO_BACKGROUND_SCREEN, INTRO_GEAR_X, createIntro } from '../docs/js/intro.js';
 import { LEVELS, SCREENS, START, W, H, screenAt } from '../docs/js/screens.js';
 import {
   STEP, GRAVITY, JUMP_V, RUN_SPEED, PLAYER_W, steer, moveBody, canStand, edgePoint, besideDoor,
@@ -53,10 +53,11 @@ checkLink(START, 'start');
 const start = LEVELS[START.level].entries[START.entry];
 const firstScreen = screenAt(LEVELS[START.level], start.screen);
 assert(firstScreen.introStory, 'the start screen needs an intro story');
-assert(start.x < INTRO_GEAR_X && INTRO_GEAR_X < INTRO_EXIT_X, 'prologue gear must precede the exit');
-assert(firstScreen.solids.some(({ x0, x1, top }) =>
-  top === start.y && x0 <= start.x - PLAYER_W / 2 && x1 >= INTRO_EXIT_X + PLAYER_W / 2),
-  'prologue gear and exit must be on the starting ledge');
+assert.equal(INTRO_BACKGROUND_SCREEN, screenAt(LEVELS.rome, 2), 'prologue backdrop must use the third Rome screen');
+const intro = createIntro(start, firstScreen.introStory);
+assert(intro.x >= PLAYER_W / 2 && intro.x < INTRO_GEAR_X && INTRO_GEAR_X < W - PLAYER_W / 2,
+  'prologue spawn and gear must fit on the street before the right edge');
+assert.equal(intro.y, INTRO_BACKGROUND_SCREEN.respawn.right.y, 'intro feet must align with the painted street');
 const storyIds = new Set();
 for (const sc of SCREENS) {
   if (sc.introStory) assert.equal(sc, firstScreen, 'intro story belongs on the start screen');
@@ -74,7 +75,7 @@ for (const sc of SCREENS) {
     }
   }
 }
-console.log('PASS story data and prologue footing');
+console.log('PASS story data, prologue backdrop and street footing');
 const levelsWithoutHearts = new Set(['alexandria', 'pyramids', 'pyramid-d1', 'pyramid-d3']);
 for (const [id, level] of Object.entries(LEVELS)) {
   assert.equal(level.id, id);

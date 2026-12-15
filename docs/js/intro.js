@@ -1,5 +1,11 @@
+import { LEVELS, W, screenAt } from './screens.js';
+
 export const INTRO_GEAR_X = 279;
-export const INTRO_EXIT_X = 424;
+export const INTRO_BACKGROUND_SCREEN = screenAt(LEVELS.rome, 2);
+
+// The street at the foot of the painted steps runs across the whole scene.
+const GROUND_Y = INTRO_BACKGROUND_SCREEN.solids.at(-1).top;
+const WALK_SPEED = 185;
 
 const SCENE = [
   { phase: 'family', seconds: 1.15, reduced: 0.9 },
@@ -10,8 +16,12 @@ const SCENE = [
 ];
 export const INTRO_FADE = 0.45;
 
-export function createIntro({ x, y }, story) {
-  return { x, y, dir: 1, phase: SCENE[0].phase, elapsed: 0, progress: 0, story };
+export function createIntro({ x }, story) {
+  return { x, y: GROUND_Y, dir: 1, phase: SCENE[0].phase, elapsed: 0, progress: 0, story };
+}
+
+export function introSceneVisible(intro) {
+  return !!intro && intro.phase !== 'arrival';
 }
 
 export function introAllowsMovement(intro) {
@@ -31,19 +41,23 @@ export function updateIntro(intro, dt, moveX, reducedMotion) {
     }
   } else if (introAllowsMovement(intro)) {
     intro.walking = Math.abs(moveX) > .05;
-    intro.x = Math.max(40, Math.min(INTRO_EXIT_X, intro.x + moveX * 185 * dt));
+    intro.x = Math.max(0, intro.x + moveX * WALK_SPEED * dt);
     if (moveX) intro.dir = Math.sign(moveX);
     if (intro.phase === 'gear' && Math.abs(intro.x - INTRO_GEAR_X) <= 24) {
       intro.phase = 'exit';
       intro.elapsed = 0;
     }
-    if (intro.phase === 'exit' && intro.x >= INTRO_EXIT_X) {
+    if (intro.phase === 'exit' && intro.x >= W) {
       intro.phase = 'depart';
       intro.elapsed = 0;
     }
-  } else if (intro.phase === 'depart' && (reducedMotion || intro.elapsed >= INTRO_FADE)) {
-    intro.phase = 'arrival';
-    intro.elapsed = 0;
+  } else if (intro.phase === 'depart') {
+    if (reducedMotion || intro.elapsed >= INTRO_FADE) {
+      intro.phase = 'arrival';
+      intro.elapsed = 0;
+    } else {
+      intro.x += WALK_SPEED * dt;
+    }
   } else if (intro.phase === 'arrival' && (reducedMotion || intro.elapsed >= INTRO_FADE)) {
     return 'done';
   }

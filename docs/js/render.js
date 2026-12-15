@@ -1,7 +1,7 @@
 import M from './asset-manifest.js';
 import { DEFAULT_ENEMY_TIER, ENEMY_TIERS, enemyDamageState } from './enemy-tiers.js';
 import { RUN_SPEED } from './world.js';
-import { INTRO_EXIT_X, INTRO_FADE, INTRO_GEAR_X, introAllowsMovement } from './intro.js';
+import { INTRO_FADE, INTRO_GEAR_X, introAllowsMovement, introSceneVisible } from './intro.js';
 import { W, H, PLAYER_H, MAX_LIVES, floatingHeartY, ATTACK, WOUNDED_DURATION, EDGE_HOLD, FLAG_HEIGHT, nearbyDoor, nearbyHoldTarget, ringY, easeSlide, playerIsStill } from './game.js';
 
 const COIN_SIZE = 50; // world px
@@ -27,7 +27,7 @@ export function render(ctx, g, img, view, input) {
   ctx.beginPath();
   ctx.rect(0, 0, W, H);
   ctx.clip();
-  const prologue = g.intro && g.intro.phase !== 'arrival';
+  const prologue = introSceneVisible(g.intro);
   if (prologue) {
     drawIntro(ctx, g.intro, img, g.reducedMotion);
   } else if (g.slide) {
@@ -365,38 +365,35 @@ function drawIntro(ctx, intro, img, reducedMotion) {
   const q = reducedMotion ? 1 : easeSlide(progress);
   const moving = introAllowsMovement(intro);
   const equipped = phase === 'exit' || phase === 'depart';
-  const bob = moving && intro.walking && !reducedMotion ? Math.abs(Math.sin(x * .085)) * 3 : 0;
+  const bob = intro.walking && !reducedMotion ? Math.abs(Math.sin(x * .085)) * 3 : 0;
   let fallen = 0;
   let gaze = 0;
   let fear = 0;
   if (phase === 'approach') gaze = -q;
   if (phase === 'fall' || phase === 'abduction' || phase === 'rise') {
     fallen = phase === 'fall' ? q : phase === 'rise' ? 1 - q : 1;
-    // Follow the raiders past the hero, then back toward the west edge.
-    gaze = -1;
-    if (phase === 'fall') gaze = -1 + 2 * q;
-    else if (phase === 'abduction' && !reducedMotion) gaze = 1 - 2 * Math.min(1, progress * 1.9);
+    gaze = phase === 'fall' ? -1 + 2 * q : 1;
     fear = phase === 'fall' ? q : 1;
   }
-  if (phase === 'story') { gaze = -1; fear = .55; }
+  if (phase === 'story') { gaze = 1; fear = .55; }
 
   if (phase === 'family' || phase === 'approach' || phase === 'fall' || phase === 'abduction') {
     const retreat = phase === 'abduction' ? (reducedMotion ? .55 : Math.max(0, (progress - .36) / .64)) : 0;
     const reach = phase === 'abduction' ? (reducedMotion ? 1 : easeSlide(Math.min(1, progress / .36))) : 0;
     FAMILY.forEach(({ x: home, size, hair }, i) => {
       const carried = retreat > 0;
-      const captiveX = mix(home, -70 - i * 5, retreat);
+      const captiveX = home + retreat * (W + 70 - FAMILY[0].x);
       const lifted = carried ? 4 + (reducedMotion ? 0 : Math.sin(elapsed * 17 + i) * 3) : 0;
       drawBareBot(ctx, img.idle, captiveX, y - lifted, size, hair,
-        phase === 'family' ? 0 : -1, phase === 'abduction' ? .8 : 0, carried ? -.16 : 0);
+        phase === 'family' ? 0 : -1 + 2 * reach, phase === 'abduction' ? .8 : 0, carried ? .16 : 0);
       if (phase === 'family') return;
       const atImpact = 49 - i * 55;
       const slimeX = phase === 'approach' ? mix(-42 - i * 55, atImpact, q) :
-        phase === 'fall' ? atImpact + q * 14 : mix(atImpact + 14, home - 27, reach) + captiveX - home;
+        phase === 'fall' ? atImpact + q * 14 : mix(atImpact + 14, home + 27, reach) + captiveX - home;
       const lunge = phase === 'fall' && i === 0 && !reducedMotion ? Math.sin(progress * Math.PI) * 16 : 0;
       ctx.save();
       ctx.translate(slimeX, y - lunge);
-      drawSlime(ctx, { phase: i * .4, dir: carried ? -1 : 1 }, RAID_SLIME,
+      drawSlime(ctx, { phase: i * .4, dir: 1 }, RAID_SLIME,
         reducedMotion ? 0 : elapsed, 1, RAID_SLIME.fill);
       ctx.restore();
     });
@@ -411,8 +408,6 @@ function drawIntro(ctx, intro, img, reducedMotion) {
     drawShield(ctx, 18, -14, .69);
     ctx.restore();
   }
-  if (equipped) drawIntroExit(ctx, y);
-
   if (phase === 'exit' && elapsed < .55 && !reducedMotion) {
     const glow = ctx.createRadialGradient(x, y - 50, 8, x, y - 50, 72);
     glow.addColorStop(0, `rgba(255, 222, 130, ${.55 * (1 - elapsed / .55)})`);
@@ -437,8 +432,8 @@ function drawIntro(ctx, intro, img, reducedMotion) {
   if (moving) {
     ctx.save();
     ctx.font = 'bold 23px Georgia, serif';
-    ctx.textAlign = 'center';
-    outlinedText(ctx, equipped ? 'To Rome →' : 'Take your gear', equipped ? INTRO_EXIT_X : INTRO_GEAR_X, y - 109, '#ffe6a6');
+    ctx.textAlign = equipped ? 'right' : 'center';
+    outlinedText(ctx, equipped ? 'Find your family →' : 'Take your gear', equipped ? W - 32 : INTRO_GEAR_X, y - 109, '#ffe6a6');
     ctx.restore();
   }
 }
@@ -526,26 +521,6 @@ function drawShield(ctx, x, y, size = 1) {
   ellipse(ctx, 0, 0, 6, 7);
   ctx.fillStyle = '#f8ce85';
   ellipse(ctx, -1, -1, 3, 4);
-  ctx.restore();
-}
-
-function drawIntroExit(ctx, y) {
-  // Bronze threshold on the prologue's west ledge.
-  ctx.save();
-  ctx.translate(INTRO_EXIT_X, y);
-  ctx.fillStyle = '#3e281e';
-  ctx.beginPath();
-  ctx.moveTo(-28, 0);
-  ctx.lineTo(-28, -63);
-  ctx.arc(0, -63, 28, Math.PI, 0);
-  ctx.lineTo(28, 0);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = '#c3874f';
-  ctx.lineWidth = 6;
-  ctx.stroke();
-  ctx.fillStyle = '#f1c77e';
-  ctx.fillRect(-29, -6, 58, 5);
   ctx.restore();
 }
 
