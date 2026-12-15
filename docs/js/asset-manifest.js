@@ -158,6 +158,42 @@ export default {
     },
     "dungeon3-6": {
       "image": "./assets/dungeon3-6.webp"
+    },
+    "alps-heights-1": {
+      "image": "./assets/alps-heights-1.webp"
+    },
+    "alps-heights-2": {
+      "image": "./assets/alps-heights-2.webp"
+    },
+    "alps-heights-3": {
+      "image": "./assets/alps-heights-3.webp"
+    },
+    "alps-heights-4": {
+      "image": "./assets/alps-heights-4.webp"
+    },
+    "alps-heights-5": {
+      "image": "./assets/alps-heights-5.webp"
+    },
+    "alps-heights-6": {
+      "image": "./assets/alps-heights-6.webp"
+    },
+    "gaul-pass-1": {
+      "image": "./assets/gaul-pass-1.webp"
+    },
+    "gaul-pass-2": {
+      "image": "./assets/gaul-pass-2.webp"
+    },
+    "gaul-pass-3": {
+      "image": "./assets/gaul-pass-3.webp"
+    },
+    "gaul-pass-4": {
+      "image": "./assets/gaul-pass-4.webp"
+    },
+    "gaul-pass-5": {
+      "image": "./assets/gaul-pass-5.webp"
+    },
+    "gaul-pass-6": {
+      "image": "./assets/gaul-pass-6.webp"
     }
   },
   "doors": {

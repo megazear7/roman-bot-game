@@ -308,7 +308,7 @@ def skeleton_sheet(raw, name, base_y, intact_box=None):
     return sheet
 
 
-def save_room_backgrounds(prefix, paintings):
+def match_room_seams(paintings):
     # The paintings already tile. Match both outer columns, then fade the
     # per-row correction into the existing artwork over a narrow strip.
     band = 24
@@ -319,6 +319,9 @@ def save_room_backgrounds(prefix, paintings):
         left[:, -band:] += correction * fade[:, ::-1]
         right[:, :band] -= correction * fade
 
+
+def save_room_backgrounds(prefix, paintings):
+    match_room_seams(paintings)
     backgrounds = {}
     for i, painting in enumerate(paintings, 1):
         name = f"{prefix}-{i}"
@@ -476,6 +479,44 @@ def build_alps():
     return save_room_backgrounds("alps-cave", paintings), door_sprite(raw, "stairs-up"), frost_bot_sheet(raw)
 
 
+def build_mountain_trails():
+    # Original and aligned trail heights in the game's 1024 x 576 coordinates.
+    # Ease the shift into each bank without bending the bridge decks.
+    joins = [
+        (184, 188, 186), (186, 138, 164), (304, 330, 316),
+        (349, 347, 348), (348, 351, 350), (456, 460, 458),
+        (496, 457, 475), (459, 460, 460), (478, 470, 474),
+        (259, 253, 256), (213, 217, 215),
+    ]
+    prefixes = ("alps-heights", "gaul-pass")
+    rooms = [room for prefix in prefixes for room in room_paintings(os.path.join(SRC, prefix), prefix)]
+    x = np.arange(960)
+    y = np.arange(540)[:, None]
+    ramp = np.clip((170 - x) / 80, 0, 1)
+    weight = ramp ** 2 * (3 - 2 * ramp)
+    vertical = np.minimum(y / 140, (539 - y) / 54).clip(0, 1)
+    paintings = []
+    for i, room in enumerate(rooms):
+        shift = np.zeros(960)
+        if i:
+            _, original, target = joins[i - 1]
+            shift += (target - original) * weight
+        if i < len(joins):
+            original, _, target = joins[i]
+            shift += (target - original) * weight[::-1]
+        source_y = np.clip(y - shift * (540 / 576) * vertical, 0, 539)
+        low = source_y.astype(int)
+        mix = (source_y - low)[..., None]
+        pixels = np.array(room, dtype=np.float32)
+        paintings.append(pixels[low, x] * (1 - mix) + pixels[np.minimum(low + 1, 539), x] * mix)
+
+    match_room_seams(paintings[5:7])
+    return {
+        **save_room_backgrounds("alps-heights", paintings[:6]),
+        **save_room_backgrounds("gaul-pass", paintings[6:]),
+    }
+
+
 def human(n):
     return f"{n / 1024:,.0f} KB" if n < 1024 * 1024 else f"{n / 1048576:,.2f} MB"
 
@@ -487,6 +528,7 @@ def main():
     mode.add_argument("--dungeon", action="store_true", help="only build dungeon rooms, stairs and skeletons")
     mode.add_argument("--dungeon-depths", action="store_true", help="only build the deeper dungeon rooms")
     mode.add_argument("--alps", action="store_true", help="only build Alpine caves, stairs and frost bot")
+    mode.add_argument("--mountain-trails", action="store_true", help="only build Alpine Heights and Gaul pass art")
     mode.add_argument("--wounded", action="store_true", help="only build wounded enemy sheets")
     mode.add_argument("--hearts", action="store_true", help="only build collectible heart art and sound")
     mode.add_argument("--coins", action="store_true", help="only draw and optimize the Roman coin sheet")
@@ -526,6 +568,8 @@ def main():
         manifest["backgrounds"].update(backgrounds)
         manifest["doors"]["stairs-up"] = stairs
         manifest["frostBot"] = frost_bot
+    if full_build or args.mountain_trails:
+        manifest["backgrounds"].update(build_mountain_trails())
     if full_build or args.wounded:
         manifest["enemyDamage"] = build_wounded()
     if full_build or args.sounds:
@@ -556,6 +600,9 @@ def main():
     if full_build or args.alps:
         pairs += [(f"alps/alps-cave-{i}-raw.png", [f"alps-cave-{i}.webp"]) for i in range(1, 7)]
         pairs += [("alps/stairs-up-raw.png", ["door-stairs-up.webp"]), ("alps/frost-bot-raw.png", ["frost-bot.webp"])]
+    if full_build or args.mountain_trails:
+        pairs += [(f"{prefix}/{prefix}-{i}-raw.png", [f"{prefix}-{i}.webp"])
+                  for prefix in ("alps-heights", "gaul-pass") for i in range(1, 7)]
     if full_build or args.wounded:
         pairs += [(f"wounded/{base}-dmg{hit}-raw.png", [f"{base}-dmg{hit}.webp"])
                   for base, (_, count) in WOUNDED_FRAMES.items() for hit in range(1, count + 1)]

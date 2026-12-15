@@ -79,6 +79,7 @@ plus `docs/js/asset-manifest.js` for the game.
 ./scripts/optimize-assets --dungeon  # dungeon WebP rooms, stairs and skeleton sheets
 ./scripts/optimize-assets --dungeon-depths  # Deep Catacombs and Abyss Crypts WebPs
 ./scripts/optimize-assets --alps     # Alpine cave WebPs, stairs and frost bot sheet
+./scripts/optimize-assets --mountain-trails  # Alpine Heights and Gaul pass WebPs
 ./scripts/optimize-assets --wounded  # wounded enemy sheets and manifest
 ./scripts/optimize-assets --hearts   # collectible heart sprite sheet, sound and manifest
 ./scripts/optimize-assets --coins    # draw and optimize the Roman coin sheet
@@ -102,6 +103,10 @@ The Alpine rebuild uses `alps-cave-1-raw.png` through `alps-cave-6-raw.png`,
 It resizes each cave to 960×540, aligns the shelf between rooms four and five,
 and blends the adjoining edge colours using the same method as the dungeon.
 The full build also runs the Alpine rebuild.
+The mountain trail rebuild reads six PNGs each from `source-assets/alps-heights/`
+and `source-assets/gaul-pass/`, named `<level>-<screen>-raw.png`. It writes twelve
+960×540 WebPs, aligns the trail at screen boundaries and blends adjoining edge
+colours, including the join at the summit col. It also runs as part of a full build.
 The wounded rebuild reads five `*-dmgN-raw.png` files from `source-assets/wounded/`
 and writes transparent WebP sheets with the corresponding intact sprite's scale,
 anchor and six-frame bob. This target can run with just the wounded sources and
@@ -212,7 +217,9 @@ black with a loading hint until the destination is ready.
 | Dungeons under Rome (`dungeon`) | `dungeon-1` through `dungeon-6` | `west`, `stairs-down` | `rome.stairs-down` | wall |
 | Deep Catacombs (`dungeon2`) | `dungeon2-1` through `dungeon2-6` | `west`, `stairs-down` | `dungeon.stairs-down` | wall |
 | The Abyss Crypts (`dungeon3`) | `dungeon3-1` through `dungeon3-6` | `west` | `dungeon2.stairs-down` | wall |
-| Alpine Mountain Caves (`alps`) | `alps-cave-1` through `alps-cave-6` | `west` | `fields.stairs-up` | wall |
+| Alpine Mountain Caves (`alps`) | `alps-cave-1` through `alps-cave-6` | `west`, `stairs-up` | `fields.stairs-up` | wall |
+| Alpine Heights (`alps-heights`) | `alps-heights-1` through `alps-heights-6` | `west`, `east` | `alps.stairs-up` | `gaul-pass.west` |
+| Mountain Pass to Gaul (`gaul-pass`) | `gaul-pass-1` through `gaul-pass-6` | `west` | `alps-heights.east` | palisade |
 
 Stand on the ground at a door to see its destination. Hold
 until the gold ring fills clockwise. A quick tap still swings the sword.
@@ -234,6 +241,7 @@ An arrival inside an edge zone must leave it and come back to cross again.
 | `dungeon2-6` | `stairs-down` | The Abyss Crypts | `dungeon3.west` |
 | `fields-2` | `ostia-path` | Path to the Port of Ostia | `docks.west` |
 | `fields-5` | `stairs-up` | Alpine Mountain Caves | `alps.west` |
+| `alps-cave-6` | `stairs-up` | Alpine Heights | `alps-heights.west` |
 | `docks-1` | `boat` | Barge up the Tiber to Rome | `rome.tiber` |
 
 Hold at the stairs on Rome's fourth screen to enter the catacombs. Walking
@@ -259,14 +267,30 @@ lips and actors drawn above it.
 The snowy stairs on the western terrace of `fields-5` replace the old Alps
 sign. Hold at the arch to climb into the caves. Walk west out of the first
 cave to return beside the stairs. Frost bots patrol the snowy stone path.
-Jump from the high shelf in cave five to collect the floating heart. Cave
-six ends at a checkpoint flag and a wall.
+Jump from the high shelf in cave five to collect the floating heart.
 
-The snowy stairs on the western terrace of `fields-5` replace the old Alps
-sign. Hold at the arch to climb into the caves. Walk west out of the first
-cave to return beside the stairs. Frost bots patrol the snowy stone path.
-Jump from the high shelf in cave five to collect the floating heart. Cave
-six ends at a checkpoint flag and a wall.
+In cave six, hold at the snowy stair arch near the foot of the right-hand
+steps to climb into Alpine Heights. The checkpoint flag is farther right.
+Walk west out of Heights screen one to return beside the arch. From the
+summit col on Heights screen six, walk east to enter the Mountain Pass to Gaul.
+Walk west out of Gaul screen one to return to the col. A foreground palisade
+blocks the path at the end of Gaul screen six.
+
+Alpine Heights has bridges on screens two, three and five. Jump across
+the open chasm on screen four. The floating heart hangs high over the middle
+of the gap. Jump from near the bank's lip with a running start to collect it
+and reach the far side. In Gaul, the bridge decks on screens two, four and
+five support the bot across the ravines and streams. Falls cost one heart
+and return the bot to safe footing on its arrival side of the current screen.
+Pickups, score and saved checkpoints carry through. The final screens of
+both levels have flags, and Gaul's heart floats over the forest path on screen six.
+
+| Trail | Patrol slots on screens 1–6 |
+| --- | --- |
+| Alpine Heights | 1, 2, 2, 2, 2, 2 frost bots |
+| Mountain Pass to Gaul | 2 frost bots, then 2, 3, 3, 2, 2 slimes |
+
+Patrols stay on the banks and spawn when there's room clear of the bot and stairs.
 
 ### Travel rules
 
@@ -420,15 +444,18 @@ for each release).
 ## Tests
 
 The Node checks need no installed packages. The travel test drives the
-engine through all 39 screens in both directions and checks enemy spawn
+engine through all 51 screens in both directions and checks enemy spawn
 clearance at arrivals and after heart loss. It covers held doors, the
-Rome–countryside–Ostia loop, the dungeon and Alpine round trips, both deeper dungeon stairs, every edge link and
-nested returns with temporary map data. It also checks that coins stay
+Rome–countryside–Ostia loop, the dungeon and Alpine round trips, the hold at
+cave six, both deeper dungeon stairs, every edge link and nested returns
+with temporary map data. It also checks that coins stay
 collected until a new run begins.
 The deeper dungeon tests cover walking into pits, respawning on the arrival bank,
 preserving checkpoints and pickups, game over, and ground and stair clearance
 for both skeleton rosters. The level checker verifies the westbound wall-jump
 route through the second Catacombs room from both the edge and respawn points.
+The mountain trail tests cover bridge and edge geometry, the summit chasm from
+both banks, jumping across it to collect the heart, and patrol clearance.
 The heart test covers pickups, the three-life cap, travel, reload and restart.
 The checkpoint tests cover flag holds and cancellation, reload, game-over
 restart and the default start.

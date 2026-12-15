@@ -293,6 +293,15 @@ assert(!nearbyDoor(g));
 checkSpawns();
 console.log('PASS held doors, full surface loop and Alpine round trip');
 
+assert(goToLevel(g, 'alps', 'stairs-up'));
+enter('stairs-up', 'alps-heights', 'west');
+walkOut(-1, 'alps-cave-6');
+landed('alps', 'stairs-up');
+assert(!nearbyDoor(g));
+checkSpawns();
+console.log('PASS held cave 6 exit to Alpine Heights and westbound return beside the stairs');
+
+assert(goToLevel(g, 'fields', 'stairs-up'));
 // Future-route signs still show their label without starting a hold.
 const [stairs] = g.screen.doors;
 const futureDoor = { ...stairs, id: 'future-route', kind: 'sign', target: null };
