@@ -181,7 +181,11 @@ for (const [depth, upperId] of [[2, 'dungeon'], [3, 'dungeon2']]) {
     assert(sc.solids.length > 1 || (depth === 3 && i === 5), `${id}: missing platforms`);
   }
 }
-assert.equal(screenAt(LEVELS.dungeon3, 5).doors.length, 0, 'the sealed crypt has no onward door');
+const sealedCrypt = screenAt(LEVELS.dungeon3, 5);
+assert.equal(sealedCrypt.doors.length, 0, 'the sealed crypt has no onward door');
+assert.equal(sealedCrypt.enemies.max, 0, `${sealedCrypt.id}: expected zero enemy slots`);
+assert.equal(sealedCrypt.enemies.lanes.length, 0, `${sealedCrypt.id}: expected no enemy spawn lanes`);
+console.log(`PASS ${sealedCrypt.id} has no enemy spawns`);
 console.log('PASS deeper dungeon room art, platforms, stairs, return links, hearts and flags');
 
 const { alps, fields } = LEVELS;
@@ -331,10 +335,10 @@ for (const sc of SCREENS) {
   for (const dir of [1, -1]) {
     const path = dir > 0 ? solids : [...solids].reverse();
     const label = `${id} ${dir > 0 ? 'left to right' : 'right to left'}`;
-    // The conservative single-jump limits apply to floor-only routes.
-    // Shelves can overlap or be reached by reversing off a wall face.
-    const floorOnly = solids.every(s => s.bottom == null);
-    for (let i = 1; floorOnly && i < path.length; i++) {
+    // Keep a margin on floor-only routes and the Abyss Crypts return climb.
+    // Other shelves can overlap or be reached by reversing off a wall face.
+    const checkJumpMargin = id === 'dungeon3-5' || solids.every(s => s.bottom == null);
+    for (let i = 1; checkJumpMargin && i < path.length; i++) {
       const from = path[i - 1], to = path[i];
       const rise = from.top - to.top;
       const gap = dir > 0 ? to.x0 - from.x1 : from.x0 - to.x1;

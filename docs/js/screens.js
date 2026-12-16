@@ -411,13 +411,12 @@ const ABYSS_CRYPTS = [
   ], [{ x: 459, y: 285 }], [elite(0), elite(0), skeleton(5), elite(5)]),
   deepRoom('dungeon3-5', [
     { x0: 0, x1: 253, top: 181 },
-    { x0: 371, x1: 431, top: 309, bottom: 359 },
+    { x0: 351, x1: 431, top: 267, bottom: 359, stoneBase: 309 },
     { x0: 555, x1: 609, top: 256, bottom: 308 },
     { x0: 660, x1: W, top: 337 },
   ], [{ x: 582, y: 200 }], [skeleton(0), elite(0), elite(3), elite(3)]),
   deepRoom('dungeon3-6', [{ x0: 0, x1: W, top: 337 }],
-    [{ x: 739, y: 282 }], [elite(0, [0, 250]), elite(0, [250, 500]),
-      skeleton(0, [500, 750]), elite(0, [750, W])],
+    [{ x: 739, y: 282 }], [],
     [], [{ id: 'abyss-end', x: 866, y: 229 }], { x: 967, y: 337 }),
 ];
 ABYSS_CRYPTS.at(-1).items = [{
