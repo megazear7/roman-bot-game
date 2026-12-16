@@ -41,6 +41,14 @@ function patrolBot(id, width, height, hp, contactDamage, speed, score, color) {
 }
 
 export const ENEMY_TIERS = {
+  'arena-champion': {
+    ...patrolBot('arena-champion', 90, 114, 14, 2, [110, 143], 400, '#ffe1a0'),
+    chaseRange: 340, chaseMultiplier: 1.5, defeatUnlock: 'arena-champion-defeated',
+  },
+  'gladiator-bot': patrolBot('gladiator-bot', 64, 81, 4, 1, [95, 125], 55, '#fbb6a1'),
+  'ship-rat-bot': patrolBot('ship-rat-bot', 46, 40, 2, 1, [113, 143], 28, '#afcada'),
+  'meseta-bot': patrolBot('meseta-bot', 65, 81, 4, 1, [100, 131], 55, '#ffce9e'),
+  'pyrenees-bot': patrolBot('pyrenees-bot', 66, 84, 6, 2, [109, 136], 80, '#a9eafa'),
   'caesarea-bot': patrolBot('caesarea-bot', 53, 68, 2, 1, [73, 94], 25, '#f9d693'),
   'judaean-hills-bot': patrolBot('judaean-hills-bot', 59, 73, 3, 1, [88, 112], 35, '#ffcf99'),
   'city-guard-bot': patrolBot('city-guard-bot', 64, 81, 4, 1, [98, 123], 50, '#fbb6a1'),

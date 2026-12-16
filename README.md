@@ -209,6 +209,7 @@ plus `docs/js/asset-manifest.js` for the game.
 ./scripts/optimize-assets --gen4     # armor, shield, merchant, general and soldier WebPs
 ./scripts/optimize-assets --gen5     # northern backgrounds, enemies, quest art and glowing blade sheets
 ./scripts/optimize-assets --gen6     # Judaea backgrounds, sprites and current placeholders
+./scripts/optimize-assets --gen7     # Hispania backgrounds, sprites and current placeholders
 ./scripts/optimize-assets --egypt    # Egypt backgrounds, ship, entrances and scarab
 ./scripts/optimize-assets --north-africa  # Carthage backgrounds
 ./scripts/optimize-assets --rhine   # Rhine frontier backgrounds
@@ -636,10 +637,10 @@ to any booking sign and pay the usual 50 coins to sail to Caesarea.
 Zenon admits he sold the children to Gibuld, king of the Alamanni, and
 signals the city guards. The first capture sets a checkpoint in the
 Praetorium cells. At the cistern outlet, Vandal slavers seize the hero
-and take him in chains to Hispania. After the second capture, play
-resumes at a new checkpoint on the Caesarea docks. Chapter II opens
-in a later update. The prison can then be revisited via its entrance
-on `hierosolyma-5`.
+and take him in chains to Hispania. The second capture starts Chapter II
+at a checkpoint in the slave ship’s hold. Older saves that ended at the
+Caesarea docks can revisit the prison via `hierosolyma-5` and use the
+cistern outlet to board the ship.
 
 Each capture parchment offers **Continue** and **Skip scene**. Reduce
 Motion shows the captors already in position. Reloading after a capture
@@ -651,6 +652,31 @@ The Lorica shields one additional heart, up to three with the two earlier
 armor pieces. Alexandria’s merchant repairs a damaged shield for five
 coins. See [PLACEHOLDERS.md](PLACEHOLDERS.md) for the 35 temporary WebPs
 and the source filenames to use for replacement art.
+
+### Chapter II · Hispania
+
+| Route | Screens | How to proceed |
+| --- | --- | --- |
+| Hold of the Slave Ship | `slave-ship-1` to `slave-ship-3` | Cross the hold and hold the action control at the hatch on the last screen. |
+| Amphitheatre of Augusta Emerita | `emerita-arena-1` | Defeat one gladiator, then two more, then the champion. Hold at the stairs after victory. |
+| Arena cells | `arena-cells-1-1` to `arena-cells-1-3`, then `arena-cells-2-1` to `arena-cells-2-3` | Descend to the lower passage, cross the broken floor, and climb out through the drain. |
+| Augusta Emerita | `emerita-1` to `emerita-5` | Leave the drain and follow the streets east to the north road. |
+| Iter ab Emerita Asturicam | `iter-emerita-1` to `iter-emerita-5` | Follow the road across the high plateau to the mountain approach. |
+| Pyrenaei Montes | `pyrenaei-1` to `pyrenaei-5` | Cross the passes and reach the flag at the Gaul-side watch post. |
+
+In the game’s AD 410 story, the warlords who hold Augusta Emerita revive the
+gladiatorial games after Honorius’s ban around AD 404. The champion stays defeated
+in that save. Victory awards the **rudis**, a wooden sword that marks release from
+the arena. It goes into your inventory while your equipped weapon and armor remain
+available. [The Royal Armouries on the gladiatorial games](https://royalarmouries.org/objects-and-stories/stories/the-world-of-the-gladiators)
+
+The Journal records each new story when its parchment first opens. Use **Story**
+and **Next clue** to reread the chapter’s seen entries. The final crossing
+automatically saves a checkpoint at the enemy-free watch post on `pyrenaei-5`
+before **The Story Continues** opens. You can retrace the route from there.
+All 25 backgrounds and six sprites are temporary. See
+[PLACEHOLDERS.md](PLACEHOLDERS.md#hispania) for their final names, donors, and raw
+replacement paths.
 
 ### Egypt
 
@@ -909,6 +935,9 @@ The Judaea tests cover the deserter’s per-slot unlock, the 50-coin booking,
 both captures and reloads, the prison returns, Journal entries, the Lorica,
 and the 35 placeholder assets. The travel test and level checker exercise
 all 32 Judaea screens in both directions.
+The Hispania tests cover the ship transfer from Judaea, ordered arena waves,
+the champion and rudis award, the escape route in both directions, per-slot
+Journal and reload behavior, the final checkpoint, and all 31 placeholders.
 The deeper dungeon tests cover walking into pits, respawning on the arrival bank,
 preserving checkpoints and pickups, game over, and ground and stair clearance
 for both skeleton rosters. The level checker verifies the westbound wall-jump

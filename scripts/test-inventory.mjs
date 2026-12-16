@@ -162,6 +162,10 @@ test('entry clues open once per save and the Journal keeps each slot’s discove
     .map(story => `${screen.id}:${story.id}`));
   assert.deepEqual(triggers.sort(), [
     ...routes.map(([, , , , screen, story]) => `${screen}:${story}`), 'caesarea-1:caesarea-arrival',
+    // These arrivals are exercised with their preceding scenes in the chapter tests.
+    'slave-ship-1:slave-ship', 'emerita-arena-1:emerita-revived-games',
+    'emerita-1:emerita-cells-escape', 'emerita-1:emerita-streets',
+    'iter-emerita-1:iter-emerita-road-north', 'pyrenaei-1:pyrenaei-passes',
   ].sort());
 
   const reversedRoutes = routes.slice().reverse();

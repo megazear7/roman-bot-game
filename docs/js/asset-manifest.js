@@ -569,6 +569,81 @@ export default {
     },
     "masada-2-3": {
       "image": "./assets/masada-2-3.webp"
+    },
+    "slave-ship-1": {
+      "image": "./assets/slave-ship-1.webp"
+    },
+    "slave-ship-2": {
+      "image": "./assets/slave-ship-2.webp"
+    },
+    "slave-ship-3": {
+      "image": "./assets/slave-ship-3.webp"
+    },
+    "emerita-arena-1": {
+      "image": "./assets/emerita-arena-1.webp"
+    },
+    "arena-cells-1-1": {
+      "image": "./assets/arena-cells-1-1.webp"
+    },
+    "arena-cells-1-2": {
+      "image": "./assets/arena-cells-1-2.webp"
+    },
+    "arena-cells-1-3": {
+      "image": "./assets/arena-cells-1-3.webp"
+    },
+    "arena-cells-2-1": {
+      "image": "./assets/arena-cells-2-1.webp"
+    },
+    "arena-cells-2-2": {
+      "image": "./assets/arena-cells-2-2.webp"
+    },
+    "arena-cells-2-3": {
+      "image": "./assets/arena-cells-2-3.webp"
+    },
+    "emerita-1": {
+      "image": "./assets/emerita-1.webp"
+    },
+    "emerita-2": {
+      "image": "./assets/emerita-2.webp"
+    },
+    "emerita-3": {
+      "image": "./assets/emerita-3.webp"
+    },
+    "emerita-4": {
+      "image": "./assets/emerita-4.webp"
+    },
+    "emerita-5": {
+      "image": "./assets/emerita-5.webp"
+    },
+    "iter-emerita-1": {
+      "image": "./assets/iter-emerita-1.webp"
+    },
+    "iter-emerita-2": {
+      "image": "./assets/iter-emerita-2.webp"
+    },
+    "iter-emerita-3": {
+      "image": "./assets/iter-emerita-3.webp"
+    },
+    "iter-emerita-4": {
+      "image": "./assets/iter-emerita-4.webp"
+    },
+    "iter-emerita-5": {
+      "image": "./assets/iter-emerita-5.webp"
+    },
+    "pyrenaei-1": {
+      "image": "./assets/pyrenaei-1.webp"
+    },
+    "pyrenaei-2": {
+      "image": "./assets/pyrenaei-2.webp"
+    },
+    "pyrenaei-3": {
+      "image": "./assets/pyrenaei-3.webp"
+    },
+    "pyrenaei-4": {
+      "image": "./assets/pyrenaei-4.webp"
+    },
+    "pyrenaei-5": {
+      "image": "./assets/pyrenaei-5.webp"
     }
   },
   "doors": {
@@ -1154,6 +1229,31 @@ export default {
       "src": "./assets/masada-bot.webp",
       "w": 192,
       "h": 186
+    },
+    "arena-champion": {
+      "src": "./assets/arena-champion.webp",
+      "w": 224,
+      "h": 219
+    },
+    "gladiator-bot": {
+      "src": "./assets/gladiator-bot.webp",
+      "w": 185,
+      "h": 192
+    },
+    "ship-rat-bot": {
+      "src": "./assets/ship-rat-bot.webp",
+      "w": 192,
+      "h": 177
+    },
+    "meseta-bot": {
+      "src": "./assets/meseta-bot.webp",
+      "w": 192,
+      "h": 192
+    },
+    "pyrenees-bot": {
+      "src": "./assets/pyrenees-bot.webp",
+      "w": 168,
+      "h": 192
     }
   },
   "equipment": {
@@ -1196,6 +1296,11 @@ export default {
       "src": "./assets/lorica-x-fretensis.webp",
       "w": 192,
       "h": 183
+    },
+    "rudis": {
+      "src": "./assets/rudis.webp",
+      "w": 179,
+      "h": 192
     }
   },
   "magicBlade": {
@@ -1243,6 +1348,37 @@ export default {
     "masada-2-3": "pyramid-d2-3",
     "vandal-slaver": "pict-villager",
     "masada-bot": "barrow-guardian-bot",
-    "lorica-x-fretensis": "pyramid-armor"
+    "lorica-x-fretensis": "pyramid-armor",
+    "slave-ship-1": "dungeon-4",
+    "slave-ship-2": "dungeon-5",
+    "slave-ship-3": "dungeon-6",
+    "emerita-arena-1": "alexandria-3",
+    "arena-cells-1-1": "burial-mounds-1-1",
+    "arena-cells-1-2": "burial-mounds-1-2",
+    "arena-cells-1-3": "burial-mounds-1-3",
+    "arena-cells-2-1": "burial-mounds-3-1",
+    "arena-cells-2-2": "burial-mounds-3-2",
+    "arena-cells-2-3": "burial-mounds-3-3",
+    "emerita-1": "alexandria-2",
+    "emerita-2": "alexandria-3",
+    "emerita-3": "alexandria-4",
+    "emerita-4": "alexandria-5",
+    "emerita-5": "alexandria-6",
+    "iter-emerita-1": "highlands-1",
+    "iter-emerita-2": "highlands-2",
+    "iter-emerita-3": "highlands-3",
+    "iter-emerita-4": "highlands-4",
+    "iter-emerita-5": "highlands-5",
+    "pyrenaei-1": "gaul-pass-1",
+    "pyrenaei-2": "gaul-pass-2",
+    "pyrenaei-3": "gaul-pass-3",
+    "pyrenaei-4": "gaul-pass-4",
+    "pyrenaei-5": "gaul-pass-5",
+    "arena-champion": "nemesis-northman",
+    "gladiator-bot": "city-guard-bot",
+    "ship-rat-bot": "cistern-rat-bot",
+    "meseta-bot": "highlands-bot",
+    "pyrenees-bot": "mountain-bot",
+    "rudis": "magic-sword"
   }
 };

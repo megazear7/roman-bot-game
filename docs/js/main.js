@@ -577,7 +577,7 @@ function frame(now) {
       update(game, STEP, input.state);
       if (game.story && !storyOpen()) {
         const skipLabel = game.intro ? 'Skip Intro' :
-          game.capture && game.story === game.screen.capture.story ? 'Skip scene' : '';
+          (game.story.skippable || (game.capture && game.story === game.screen.capture.story)) ? 'Skip scene' : '';
         storyDialog.show(game.story, skipLabel);
       }
       else if (game.interaction) trade.show(game.interaction);

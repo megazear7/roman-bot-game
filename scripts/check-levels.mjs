@@ -81,11 +81,13 @@ for (const sc of SCREENS) {
     console.log(`PASS ${sc.id} item ${id}, reachable by jumping`);
     if (story) stories.push(story);
   }
-  for (const { id, title, text, at } of stories) {
+  for (const { id, title, text, at, checkpoint, awards } of stories) {
     assert([id, title, text].every(value => typeof value === 'string' && value.trim()),
       `${sc.id}: story needs an id, title and text`);
     assert(!storyIds.has(id), `${sc.id}: duplicate story id ${id}`);
     storyIds.add(id);
+    if (checkpoint) assert(sc.flag && canStand(sc, sc.flag), `${sc.id}: unsafe story checkpoint ${id}`);
+    if (awards) assert(Object.hasOwn(ITEMS, awards), `${sc.id}: invalid story award ${awards}`);
     if (at) {
       const { x, y, radius } = at;
       assert([x, y, radius].every(Number.isFinite) && x >= sc.bounds.left && x <= sc.bounds.right &&
@@ -99,7 +101,7 @@ const levelsWithoutHearts = new Set([
 ]);
 const shortLevels = { 'armor-cave': 1, 'burial-mounds-1': 3, 'burial-mounds-2': 3,
   'burial-mounds-3': 3, 'pict-village': 3, 'praetorium-prison-1': 3, 'praetorium-prison-2': 3,
-  'masada-1': 3, 'masada-2': 3 };
+  'masada-1': 3, 'masada-2': 3, 'slave-ship': 3, 'emerita-arena': 1, 'arena-cells-1': 3, 'arena-cells-2': 3 };
 for (const [id, level] of Object.entries(LEVELS)) {
   assert.equal(level.id, id);
   assert((shortLevels[id] ? level.screens.length === shortLevels[id] : level.screens.length >= 4) && level.name, id);

@@ -1,6 +1,11 @@
 import M from './asset-manifest.js';
 
 export const ITEMS = {
+  rudis: {
+    name: 'Rudis',
+    description: 'The wooden sword of freedom awarded after the games at Augusta Emerita. You carry it as proof of your release.',
+    sprite: M.equipment.rudis,
+  },
   'holy-grail': {
     name: 'Holy Grail',
     description: 'A golden chalice from the Abyss Crypts. A Roman general on the coast of Gaul seeks it.',

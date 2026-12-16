@@ -1276,7 +1276,7 @@ const VANDAL_CAPTURE = judaeaStory('vandal-capture', 'Taken in chains to Hispani
   'Vandal slavers waiting outside the cistern seize you. They bind your wrists and take you to their ship, bound for Hispania.');
 const JUDAEA_EPILOGUE = judaeaStory('judaea-story-continues', 'The Story Continues',
   'Chapter I ends here. Your search will continue in Hispania in a later update. You can keep exploring from the docks of Caesarea Maritima.',
-  { requires: 'judaea-complete' });
+  { onTalk: true }); // Archive the old parchment for saves that already saw it.
 
 const judaeaTiers = {
   slime: 'slime', harbour: 'caesarea-bot', hills: 'judaean-hills-bot', guard: 'city-guard-bot',
@@ -1284,7 +1284,7 @@ const judaeaTiers = {
 };
 
 // Match the walking surfaces and coin trails to the current placeholder paintings.
-function judaeaRooms(prefix, name, models, patrols, heart, { doors = {}, ...options } = {}) {
+function paintedRooms(prefix, name, models, patrols, heart, { doors = {}, ...options } = {}) {
   const layouts = models.map(({ solids, coins }, i) => [
     solids.map(({ x0, x1, top, bottom }) => [x0, x1, top, bottom]),
     patrols[i],
@@ -1295,15 +1295,15 @@ function judaeaRooms(prefix, name, models, patrols, heart, { doors = {}, ...opti
   const [last] = layouts.at(-1);
   const [, , lastY] = last.at(-1);
   return terrainRooms(prefix, layouts, {
-    ...options,
     tiers: judaeaTiers,
+    ...options,
     doors: { ...doors, 0: [roadSign(`${prefix}-sign`, 130, firstY, name), ...(doors[0] ?? [])] },
     hearts: { [heartRoom]: [{ id: `${prefix}-heart`, x, y }] },
     flag: [943, lastY],
   });
 }
 
-const CAESAREA = judaeaRooms('caesarea', 'Caesarea Maritima', CARTHAGE, [
+const CAESAREA = paintedRooms('caesarea', 'Caesarea Maritima', CARTHAGE, [
   [['slime', 2, 766, 955]],
   [['slime', 0, 172, 351], ['harbour', 3, 768, 944]],
   [['harbour', 0, 162, 327], ['slime', 1, 390, 580], ['harbour', 2, 708, 919]],
@@ -1314,7 +1314,7 @@ CAESAREA.at(-1).solids[0].x1 = W;
 CAESAREA[0].stories = [CAESAREA_ARRIVAL, JUDAEA_EPILOGUE];
 CAESAREA[0].flag = { x: 251, y: 432 };
 
-const JUDAEAN_HILLS = judaeaRooms('judaean-hills', 'The Judaean Hills', HIGHLANDS, [
+const JUDAEAN_HILLS = paintedRooms('judaean-hills', 'The Judaean Hills', HIGHLANDS, [
   [['hills', 0, 261, 446], ['hills', 0, 630, 876]],
   [['hills', 0, 161, 347], ['hills', 0, 402, 588], ['hills', 0, 674, 896]],
   [['hills', 0, 187, 420], ['hills', 0, 543, 757], ['hills', 1, 789, 898]],
@@ -1333,7 +1333,7 @@ const PRAETORIUM_GATE = {
   requires: 'judaea-complete',
   lockedLabel: 'The praetorium is closed',
 };
-const HIEROSOLYMA = judaeaRooms('hierosolyma', 'Hierosolyma', GAUL_COAST, [
+const HIEROSOLYMA = paintedRooms('hierosolyma', 'Hierosolyma', GAUL_COAST, [
   [['guard', 0, 180, 340], ['guard', 1, 420, 615]],
   [['guard', 0, 183, 411], ['guard', 1, 625, 874]],
   [['guard', 0, 161, 330], ['guard', 1, 373, 623], ['guard', 2, 691, 904]],
@@ -1356,7 +1356,7 @@ const PRISON_RETURN = {
   requires: 'judaea-complete',
   lockedLabel: 'The cell passage is locked. Find the cisterns.',
 };
-const PRISON_UPPER = judaeaRooms('praetorium-prison-1', 'Prison of the Praetorium · Cells', MOUNDS_D1, [
+const PRISON_UPPER = paintedRooms('praetorium-prison-1', 'Prison of the Praetorium · Cells', MOUNDS_D1, [
   [['prisoner', 0, 535, 716], ['guard', 0, 751, 895]],
   [['prisoner', 0, 164, 347], ['guard', 0, 396, 605], ['prisoner', 0, 664, 904]],
   [['guard', 0, 152, 325], ['prisoner', 0, 360, 536], ['guard', 0, 576, 741]],
@@ -1365,11 +1365,11 @@ PRISON_UPPER[0].flag = { x: 243, y: 462 };
 
 const CISTERN_EXIT = {
   id: 'cistern-exit', kind: 'gate', x: 797, y: 460, w: 108, h: 98,
-  label: 'Return to the docks of Caesarea', target: { level: 'caesarea', entry: 'chapter-end' },
+  label: 'Board the ship for Hispania', target: { level: 'slave-ship', entry: 'hold' },
   story: CISTERN_ESCAPE, requires: 'judaea-complete',
   lockedLabel: 'Slip out through the cistern outlet',
 };
-const PRISON_LOWER = judaeaRooms('praetorium-prison-2', 'Prison of the Praetorium · Cisterns', MOUNDS_D3, [
+const PRISON_LOWER = paintedRooms('praetorium-prison-2', 'Prison of the Praetorium · Cisterns', MOUNDS_D3, [
   [['rat', 0, 183, 328], ['prisoner', 0, 382, 543], ['rat', 0, 569, 732]],
   [['prisoner', 0, 166, 315], ['rat', 0, 340, 443], ['rat', 2, 708, 839], ['guard', 2, 859, 996]],
   [['rat', 0, 169, 338], ['prisoner', 0, 394, 553]],
@@ -1386,7 +1386,7 @@ const MASADA_ENTRANCE = routeDoor('masada-entrance', 'stairs-down-sand', 881, 44
   'Descend into the ruins of Masada', 'masada-1', 'west');
 const MASADA_STAIRS = routeDoor('masada-stairs', 'stairs-down-sand', 919, 427, 104,
   'Descend to the lower ruins', 'masada-2', 'west');
-const WILDERNESS = judaeaRooms('wilderness', 'The Wilderness of Judaea', DESERT.slice(0, 5), [
+const WILDERNESS = paintedRooms('wilderness', 'The Wilderness of Judaea', DESERT.slice(0, 5), [
   [['wild', 0, 206, 375], ['wild', 0, 421, 579]],
   [['wild', 0, 169, 363], ['wild', 3, 797, 971]],
   [['wild', 0, 168, 353], ['wild', 0, 381, 477], ['wild', 3, 767, 968]],
@@ -1394,14 +1394,14 @@ const WILDERNESS = judaeaRooms('wilderness', 'The Wilderness of Judaea', DESERT.
   [['wild', 0, 152, 290], ['wild', 0, 318, 473]],
 ], [2, 617, 229], { doors: { 4: [MASADA_ENTRANCE] } });
 
-const MASADA_UPPER = judaeaRooms('masada-1', 'Masada · Upper Ruins', PYRAMID_D1.slice(0, 3), [
+const MASADA_UPPER = paintedRooms('masada-1', 'Masada · Upper Ruins', PYRAMID_D1.slice(0, 3), [
   [['masada', 0, 208, 455], ['masada', 2, 727, 966]],
   [['masada', 0, 165, 410], ['masada', 2, 698, 968]],
   [['masada', 0, 160, 280], ['masada', 0, 294, 415], ['masada', 2, 690, 824]],
 ], [1, 596, 280], { darkness: .15, doors: { 2: [MASADA_STAIRS] } });
 MASADA_UPPER[2].flag.x = 793;
 
-const MASADA_LOWER = judaeaRooms('masada-2', 'Masada · Lower Ruins', PYRAMID_D2.slice(0, 3), [
+const MASADA_LOWER = paintedRooms('masada-2', 'Masada · Lower Ruins', PYRAMID_D2.slice(0, 3), [
   [['masada', 0, 213, 437], ['masada', 4, 869, 999]],
   [['masada', 0, 21, 147], ['masada', 6, 883, 1000]],
   [['masada', 0, 17, 163], ['masada', 5, 829, 913], ['masada', 5, 922, 1008]],
@@ -1411,6 +1411,130 @@ MASADA_LOWER[2].items = [{
   story: judaeaStory('masada-lorica', 'Lorica of Legio X Fretensis',
     'In the ruins you find the lorica of the legion that took Masada. It shields an additional heart. The merchant in Alexandria can repair it for five coins.'),
 }];
+
+const hispaniaStory = (id, title, text, trigger = {}) =>
+  ({ id, title, text, chapter: 'hispania', ...trigger });
+const hispaniaTiers = {
+  rat: 'ship-rat-bot', gladiator: 'gladiator-bot', champion: 'arena-champion',
+  meseta: 'meseta-bot', mountain: 'pyrenees-bot',
+};
+
+const SHIP_HATCH = routeDoor('ship-hatch', 'stairs-up', 907, 448, 104,
+  'Go ashore with the slavers', 'emerita-arena', 'west');
+const SLAVE_SHIP = paintedRooms('slave-ship', 'Hold of the Slave Ship', [DUNGEON_4, DUNGEON_5, DUNGEON_6], [
+  [['rat', 0, 505, 730]],
+  [['rat', 0, 169, 380], ['rat', 0, 626, 873]],
+  [['rat', 0, 184, 421], ['rat', 0, 497, 741]],
+], [1, 480, 292], { tiers: hispaniaTiers, darkness: .4, doors: { 2: [SHIP_HATCH] } });
+SLAVE_SHIP[0].flag = { x: 245, y: 448 };
+SLAVE_SHIP[0].stories = [hispaniaStory('slave-ship', 'Below Deck',
+  'The slavers unchain you to haul cargo below decks. Rats scatter between the crates. They mean to sell you inland at Augusta Emerita when the ship reaches Hispania.',
+  { checkpoint: true })];
+SLAVE_SHIP[2].flag.x = 773;
+
+const ARENA_CHAMPION_DEFEATED = 'arena-champion-defeated';
+const ARENA_CELLS_DOOR = {
+  ...routeDoor('arena-stairs', 'stairs-down', 939, 475, 98,
+    'Descend to the arena cells', 'arena-cells-1', 'west'),
+  requires: ARENA_CHAMPION_DEFEATED,
+  lockedLabel: 'Defeat the gladiators and the arena champion',
+};
+const EMERITA_ARENA = terrainRooms('emerita-arena', [
+  [[[0, W, 475]], [
+    ['gladiator', 0, 166, 847],
+    ['gladiator', 0, 149, 847], ['gladiator', 0, 167, 852],
+    ['champion', 0, 146, 852],
+  ], [[270, 430], [513, 427], [756, 430]]],
+], {
+  tiers: hispaniaTiers, doors: { 0: [ARENA_CELLS_DOOR] },
+  hearts: { 0: [{ id: 'emerita-arena-heart', x: 508, y: 320 }] }, flag: [107, 475],
+});
+const [arena] = EMERITA_ARENA;
+const firstWave = 'emerita-first-gladiator-defeated';
+const secondWave = ['emerita-second-gladiator-defeated', 'emerita-third-gladiator-defeated'];
+Object.assign(arena.enemies.lanes[0], { defeatUnlock: firstWave });
+for (const [index, defeatUnlock] of secondWave.entries()) {
+  Object.assign(arena.enemies.lanes[index + 1], { requires: [firstWave], defeatUnlock });
+}
+arena.enemies.lanes.at(-1).requires = secondWave;
+arena.stories = [
+  hispaniaStory('emerita-revived-games', 'The Revived Games',
+    'The warlords who seized parts of Hispania after the invasion of AD 409 now hold Augusta Emerita. Honorius officially ended the gladiatorial games around AD 404. The warlords have brought them back, and they drive you into the amphitheatre. Survive two waves of gladiators to face their champion.',
+    { checkpoint: true, skippable: true }),
+  hispaniaStory(ARENA_CHAMPION_DEFEATED, 'The Arena Champion Falls',
+    'The champion falls and the crowd calls for your release. The master of the games yields and places a wooden sword in your hands.',
+    { requires: ARENA_CHAMPION_DEFEATED, awards: 'rudis' }),
+  hispaniaStory('emerita-rudis', 'The Rudis',
+    'The rudis is the wooden sword of freedom. The gaoler opens the stairs beneath the arena to let you out. Keep the rudis and find the passage to the streets.',
+    { requires: ARENA_CHAMPION_DEFEATED }),
+];
+
+const ARENA_CELL_STAIRS = routeDoor('cell-stairs', 'stairs-down', 835, 462, 100,
+  'Descend to the lower cells', 'arena-cells-2', 'west');
+const ARENA_DRAIN = routeDoor('arena-drain', 'stairs-up', 828, 460, 104,
+  'Climb out to Augusta Emerita', 'emerita', 'west');
+const ARENA_CELLS_UPPER = paintedRooms('arena-cells-1', 'Arena Cells · Upper Chambers', MOUNDS_D1, [
+  [['gladiator', 0, 199, 423], ['gladiator', 0, 546, 835]],
+  [['gladiator', 0, 169, 368], ['gladiator', 0, 414, 635], ['gladiator', 0, 704, 923]],
+  [['gladiator', 0, 176, 404], ['gladiator', 0, 446, 703]],
+], [1, 535, 305], { tiers: hispaniaTiers, darkness: .24, doors: { 2: [ARENA_CELL_STAIRS] } });
+const ARENA_CELLS_LOWER = paintedRooms('arena-cells-2', 'Arena Cells · Lower Passage', MOUNDS_D3, [
+  [['rat', 0, 170, 347], ['gladiator', 0, 416, 618], ['rat', 0, 692, 881]],
+  [['rat', 0, 173, 419], ['gladiator', 2, 693, 842], ['rat', 2, 857, 991]],
+  [['gladiator', 0, 192, 423], ['gladiator', 0, 481, 711]],
+], [1, 539, 270], { tiers: hispaniaTiers, darkness: .36, doors: { 2: [ARENA_DRAIN] } });
+
+const EMERITA = paintedRooms('emerita', 'Augusta Emerita', ALEXANDRIA.slice(1), [
+  [],
+  [['gladiator', 0, 172, 400], ['gladiator', 0, 575, 836]],
+  [['gladiator', 0, 170, 353], ['gladiator', 0, 398, 556]],
+  [['gladiator', 1, 215, 421], ['gladiator', 1, 439, 599], ['gladiator', 2, 721, 909]],
+  [['gladiator', 1, 314, 493], ['gladiator', 1, 531, 720], ['gladiator', 1, 757, 914]],
+], [2, 782, 250], { tiers: hispaniaTiers });
+EMERITA[0].flag = { x: 90, y: 477 };
+EMERITA[0].stories = [
+  hispaniaStory('emerita-cells-escape', 'Out of the Arena Cells',
+    'A passage beneath the cells brings you up into daylight. You have escaped the amphitheatre. Take a moment to rest before you cross the city.',
+    { checkpoint: true }),
+  hispaniaStory('emerita-streets', 'The Streets of Augusta Emerita',
+    'A muleteer at the market points out the north road to Asturica. From the high plateau you can turn toward the passes into Gaul and follow the Rhine toward Gibuld’s country.'),
+];
+
+const ITER_EMERITA = paintedRooms('iter-emerita', 'Iter ab Emerita Asturicam', HIGHLANDS, [
+  [['meseta', 0, 200, 398], ['meseta', 0, 565, 819]],
+  [['meseta', 0, 164, 347], ['meseta', 0, 424, 617], ['meseta', 0, 690, 890]],
+  [['meseta', 0, 174, 349], ['meseta', 0, 406, 582], ['meseta', 0, 611, 769]],
+  [['meseta', 0, 159, 333], ['meseta', 0, 377, 558], ['meseta', 0, 652, 876]],
+  [['meseta', 0, 164, 325], ['meseta', 0, 358, 519], ['meseta', 0, 564, 732], ['meseta', 0, 761, 919]],
+], [2, 853, 231], { tiers: hispaniaTiers });
+ITER_EMERITA[0].stories = [hispaniaStory('iter-emerita-road-north', 'The Road North',
+  'You follow the milestones of the Iter ab Emerita Asturicam across the high plateau. Traders warn that bands hold the roads ahead. Keep to the old road before turning toward the mountains.')];
+
+const PYRENAEI = paintedRooms('pyrenaei', 'Pyrenaei Montes', GAUL.slice(0, 5), [
+  [['mountain', 2, 280, 419], ['mountain', 3, 426, 573], ['mountain', 5, 690, 852]],
+  [['mountain', 1, 151, 255], ['mountain', 2, 262, 383], ['mountain', 4, 722, 866]],
+  [['mountain', 2, 246, 375], ['mountain', 4, 469, 619], ['mountain', 6, 744, 912]],
+  [['mountain', 0, 141, 222], ['mountain', 2, 339, 451], ['mountain', 4, 775, 857]],
+  [],
+], [2, 550, 239], { tiers: hispaniaTiers, speedScale: 1.12 });
+PYRENAEI[3].respawn.left.x = 72;
+PYRENAEI[0].stories = [hispaniaStory('pyrenaei-passes', 'Pyrenaei Montes',
+  'The climbing road narrows to ledges and bridges. Beyond the high pass lies Gaul. Cross before the snow seals the way.')];
+const PYRENAEI_END = PYRENAEI.at(-1);
+PYRENAEI_END.flag.x = 960;
+PYRENAEI_END.stories = [
+  hispaniaStory('hispania-complete', 'Across the Pyrenees',
+    'You reach a quiet watch post on the Gaul side of the pass. The road of your search now runs through Gaul toward the Rhine, where Gibuld took the children.',
+    { at: { ...PYRENAEI_END.flag, radius: 46 }, unlocks: 'hispania-complete', checkpoint: true }),
+  hispaniaStory('hispania-story-continues', 'The Story Continues',
+    'Chapter II ends at the watch post. Your search will continue in Gaul and Germania. You can rest here or retrace the road into Hispania.',
+    { requires: 'hispania-complete', skippable: true }),
+];
+
+const HISPANIA = [
+  ...SLAVE_SHIP, ...EMERITA_ARENA, ...ARENA_CELLS_UPPER, ...ARENA_CELLS_LOWER, ...EMERITA, ...ITER_EMERITA, ...PYRENAEI,
+];
+for (const room of HISPANIA) room.chapter = 'hispania';
 
 function terrainLevel(rooms, name, left, right, { arrivalDoors = {}, exitDoor } = {}) {
   const last = rooms.length - 1;
@@ -1441,6 +1565,7 @@ export const SCREENS = [
   ...ALEXANDRIA, ...DESERT, ...PYRAMIDS, ...PYRAMID_D1, ...PYRAMID_D2, ...PYRAMID_D3, ...CARTHAGE,
   ...CAESAREA, ...JUDAEAN_HILLS, ...HIEROSOLYMA, ...PRISON_UPPER, ...PRISON_LOWER,
   ...WILDERNESS, ...MASADA_UPPER, ...MASADA_LOWER,
+  ...HISPANIA,
 ];
 
 export const LEVELS = {
@@ -1596,9 +1721,21 @@ export const LEVELS = {
     { level: 'wilderness', entry: 'masada-entrance' }, 'wall', { exitDoor: MASADA_STAIRS }),
   'masada-2': terrainLevel(MASADA_LOWER, 'Masada · Lower Ruins',
     { level: 'masada-1', entry: 'masada-stairs' }, 'wall'),
+  'slave-ship': terrainLevel(SLAVE_SHIP, 'Hold of the Slave Ship', 'wall', 'wall', { exitDoor: SHIP_HATCH }),
+  'emerita-arena': terrainLevel(EMERITA_ARENA, 'Amphitheatre of Augusta Emerita',
+    { level: 'slave-ship', entry: 'ship-hatch' }, 'wall', { exitDoor: ARENA_CELLS_DOOR }),
+  'arena-cells-1': terrainLevel(ARENA_CELLS_UPPER, 'Arena Cells · Upper Chambers',
+    { level: 'emerita-arena', entry: 'arena-stairs' }, 'wall', { exitDoor: ARENA_CELL_STAIRS }),
+  'arena-cells-2': terrainLevel(ARENA_CELLS_LOWER, 'Arena Cells · Lower Passage',
+    { level: 'arena-cells-1', entry: 'cell-stairs' }, 'wall', { exitDoor: ARENA_DRAIN }),
+  emerita: terrainLevel(EMERITA, 'Augusta Emerita',
+    { level: 'arena-cells-2', entry: 'arena-drain' }, { level: 'iter-emerita', entry: 'west' }),
+  'iter-emerita': terrainLevel(ITER_EMERITA, 'Iter ab Emerita Asturicam',
+    { level: 'emerita', entry: 'east' }, { level: 'pyrenaei', entry: 'west' }),
+  pyrenaei: terrainLevel(PYRENAEI, 'Pyrenaei Montes', { level: 'iter-emerita', entry: 'east' }, 'wall'),
 };
 
-LEVELS.caesarea.entries['chapter-end'] = { screen: 0, ...CAESAREA[0].flag, facing: 'right' };
+LEVELS['slave-ship'].entries.hold = { screen: 0, ...SLAVE_SHIP[0].flag, facing: 'right' };
 LEVELS['praetorium-prison-1'].entries.cell = { screen: 0, ...PRISON_UPPER[0].flag, facing: 'right' };
 for (const [level, index, door] of [
   ['pict-lands', 3, MOUNDS_ENTRANCE], ['north-coast', 3, VILLAGE_ROAD],

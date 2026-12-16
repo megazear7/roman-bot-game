@@ -5,6 +5,7 @@ import { PLAYER_W, moveBody, steer, tryJump, edgePoint, besideDoor, canStand } f
 import { sfx } from './audio.js';
 import { createIntro, updateIntro } from './intro.js';
 import { ITEMS } from './items.js';
+import { journalEntries } from './story.js';
 
 export const PLAYER_H = 105; // on-screen body height (helmet top to bottom) in world px
 export const MAX_LIVES = 3;
@@ -316,12 +317,19 @@ export function restoreProgress(g, progress) {
   g.player.dead = g.state === 'over';
 }
 
+function enemySlotOpen(g, spawn) {
+  const tier = ENEMY_TIERS[enemySpawn(spawn).tier];
+  return !g.unlockedRoutes.has(spawn?.defeatUnlock ?? tier.defeatUnlock) &&
+    (!spawn?.requires || spawn.requires.every(flag => g.unlockedRoutes.has(flag)));
+}
+
 function restoreEnemies(g, screen, saved) {
   if (!Array.isArray(saved) || saved.length !== screen.enemies.max) return null;
   const enemies = saved.map((e, index) => {
-    const configured = screen.enemies.fixedRoster && ENEMY_TIERS[enemySpawn(screen.enemies.lanes[index]).tier];
-    if (e === null || (configured?.defeatUnlock &&
-        (e?.tier !== configured.id || g.unlockedRoutes.has(configured.defeatUnlock)))) return { alive: false };
+    const slot = screen.enemies.fixedRoster ? screen.enemies.lanes[index] : null;
+    const configured = slot && ENEMY_TIERS[enemySpawn(slot).tier];
+    if (e === null || (slot && !enemySlotOpen(g, slot)) ||
+        ((slot?.defeatUnlock || configured?.defeatUnlock) && e?.tier !== configured.id)) return { alive: false };
     const lane = screen.solids[e?.lane];
     if (!lane || !Object.hasOwn(ENEMY_TIERS, e.tier)) return null;
     // Preserve the wounds, patrol and defeated slots when replacing old enemies.
@@ -375,6 +383,11 @@ function openStory(g, story) {
   g.storiesSeen.add(story.id);
   if (story.unlocks) g.unlockedRoutes.add(story.unlocks);
   if (story.discovers) g.discoveredPorts.add(story.discovers);
+  if (story.awards) addItem(g, story.awards);
+  if (story.checkpoint) {
+    const { x, y } = g.screen.flag;
+    g.checkpoint = { level: g.level.id, screen: g.screen.id, x, y };
+  }
   g.onProgress?.(g);
 }
 
@@ -384,10 +397,11 @@ export function replayableStory(g) {
   if (stories?.length > 1) {
     let latest;
     for (const id of g.storiesSeen) latest = stories.find(story => story.id === id) ?? latest;
-    return latest;
+    if (latest) return latest;
   }
   const story = stories?.[0] ?? introStory;
   if (g.storiesSeen.has(story?.id)) return story;
+  if (g.screen.chapter) return journalEntries(g.storiesSeen).findLast(entry => entry.chapter === g.screen.chapter);
 }
 
 export function reopenStory(g) {
@@ -628,7 +642,7 @@ function spawnEnemy(g, respawnClearance) {
     const spawn = enemySpawn(lanes[index]);
     const lane = g.screen.solids[spawn.lane];
     const tier = ENEMY_TIERS[spawn.tier];
-    if (tier.defeatUnlock && g.unlockedRoutes.has(tier.defeatUnlock)) continue;
+    if (!enemySlotOpen(g, lanes[index])) continue;
     const [left, right] = lanes[index].patrol ?? [lane.x0, lane.x1];
     const min = left + tier.width / 2, max = right - tier.width / 2;
     if (min > max) continue;
@@ -719,9 +733,11 @@ function hitEnemy(g, e, tier, damage = 1) {
   burst(g, e.x, e.y - tier.height / 2, tier.hitFlash.color, 8, 220);
   floatText(g, e.x, e.y - tier.height - 10, `+${tier.score}`, '#ffe27a');
   sfx.pop();
-  if (tier.defeatUnlock) {
-    g.unlockedRoutes.add(tier.defeatUnlock);
-    const story = g.screen.stories?.find(story => story.requires === tier.defeatUnlock);
+  const slot = g.screen.enemies.fixedRoster ? g.screen.enemies.lanes[g.enemies.indexOf(e)] : null;
+  const defeatUnlock = slot?.defeatUnlock ?? tier.defeatUnlock;
+  if (defeatUnlock) {
+    g.unlockedRoutes.add(defeatUnlock);
+    const story = g.screen.stories?.find(story => story.requires === defeatUnlock);
     if (story) openStory(g, story);
     else g.onProgress?.(g);
   }
@@ -1217,7 +1233,7 @@ export function update(g, dt, input) {
     }
   }
   const targetEnemies = g.screen.enemies.fixedRoster
-    ? g.screen.enemies.lanes.filter(spawn => !g.unlockedRoutes.has(ENEMY_TIERS[spawn.tier]?.defeatUnlock)).length : Math.min(g.screen.enemies.max, g.score >= 150 ? 4 : 3);
+    ? g.screen.enemies.lanes.filter(spawn => enemySlotOpen(g, spawn)).length : Math.min(g.screen.enemies.max, g.score >= 150 ? 4 : 3);
   if (alive < targetEnemies && g.spawnTimer < 0) g.spawnTimer = rand(2.5, 4.5);
   if (g.spawnTimer >= 0) {
     g.spawnTimer -= dt;

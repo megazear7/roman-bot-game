@@ -200,7 +200,7 @@ test('Zenon’s confession leads to a scripted transfer saved with the cell chec
   assert.deepEqual(journalEntries(g.storiesSeen).map(({ id }) => id), ['zenon-confession', 'praetorium-betrayal']);
 });
 
-test('the cistern escape and Vandal capture return the saved hero to the docks and leave the full Journal readable', () => {
+test('the cistern escape and Vandal capture save the hero in the slave ship hold and keep the Journal readable', () => {
   const g = fresh({
     inventory: ['armor', 'magic-sword'],
     unlockedRoutes: ['caesarea-passage', 'coastal-travel', 'praetorium-entered'],
@@ -223,27 +223,27 @@ test('the cistern escape and Vandal capture return the saved hero to the docks a
   tick(g);
   assert(g.fade && !g.fade.entered);
   for (let i = 0; i < 120; i++) tick(g);
-  assert(!g.fade.entered, 'the fade waits for the docks to load');
-  assert.equal(saved().location.screen, 'caesarea-1');
-  assert.equal(saved().checkpoint.screen, 'caesarea-1');
+  assert(!g.fade.entered, 'the fade waits for the slave ship to load');
+  assert.equal(saved().location.screen, 'slave-ship-1');
+  assert.equal(saved().checkpoint.screen, 'slave-ship-1');
   assert(saved().unlockedRoutes.includes('judaea-complete'));
   assert(!other().unlockedRoutes.includes('judaea-complete'));
   restoreProgress(g, saved());
   g.isScreenReady = () => true;
   tick(g);
-  readStory(g, 'judaea-story-continues');
+  readStory(g, 'slave-ship');
   assert.deepEqual(journalEntries(g.storiesSeen).map(({ title }) => title), [
     'The Deserter’s Testimony', 'Herod’s Harbour', 'Zenon’s Confession', 'Betrayed at Hierosolyma',
-    'Through the Cisterns', 'Taken in chains to Hispania', 'The Story Continues',
+    'Through the Cisterns', 'Taken in chains to Hispania', 'Below Deck',
   ]);
   assert.deepEqual([...g.inventory], ['armor', 'magic-sword']);
   restoreProgress(g, saved());
   tick(g);
   assert(!g.story && !g.capture);
-  assert.equal(reopenStory(g)?.id, 'judaea-story-continues');
+  assert.equal(reopenStory(g)?.id, 'slave-ship');
   dismissStory(g);
   startGame(g);
-  assert.equal(g.screen.id, 'caesarea-1', 'checkpoint restart also returns to the docks');
+  assert.equal(g.screen.id, 'slave-ship-1', 'checkpoint restart also returns to the hold');
 
   assert(goToLevel(g, 'hierosolyma', 'praetorium-gate'));
   tick(g);
@@ -256,7 +256,7 @@ test('the cistern escape and Vandal capture return the saved hero to the docks a
   visit(g, 'praetorium-prison-2', 2, outlet);
   hold(g, outlet);
   settle(g);
-  assert.equal(g.level.id, 'caesarea');
+  assert.equal(g.level.id, 'slave-ship');
   assert(!g.story && !g.capture);
 });
 
@@ -368,9 +368,10 @@ test('all 35 placeholders ship under their final filenames and the seven supplie
   const placeholderSprites = { 'vandal-slaver': 'doors', 'lorica-x-fretensis': 'equipment', 'masada-bot': 'bots' };
   const rooms = Object.keys(regions).flatMap(level => LEVELS[level].screens);
   assert.equal(rooms.length, 32);
-  assert.deepEqual(Object.keys(M.placeholderAssets).sort(), [...rooms, ...Object.keys(placeholderSprites)].sort());
   const notes = readFileSync(new URL('../PLACEHOLDERS.md', import.meta.url), 'utf8');
-  for (const [name, original] of Object.entries(M.placeholderAssets)) {
+  for (const name of [...rooms, ...Object.keys(placeholderSprites)]) {
+    const original = M.placeholderAssets[name];
+    assert(original, name);
     assert(notes.split('\n').some(line => line.startsWith(`| ${name}.webp |`) &&
       line.endsWith(` ${original}.webp |`)), name);
     assert.deepEqual(asset(name), asset(original));
