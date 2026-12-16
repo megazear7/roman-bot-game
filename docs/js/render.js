@@ -4,7 +4,7 @@ import { RUN_SPEED } from './world.js';
 import { ITEMS } from './items.js';
 import { INTRO_FADE, INTRO_GEAR_X, INTRO_IMPACT_X, introAllowsMovement, introSceneVisible } from './intro.js';
 import { CHILD_SPRITES } from './screens.js';
-import { W, H, PLAYER_H, MAX_LIVES, floatingHeartY, ATTACK, WOUNDED_DURATION, EDGE_HOLD, FLAG_HEIGHT, nearbyDoor, nearbyHoldTarget, doorPromptLabel, ringY, easeSlide, heartIsShielded, playerIsStill, VOYAGE_DURATION, CAPTURE_DURATION } from './game.js';
+import { abilityEffectRemaining, W, H, PLAYER_H, MAX_LIVES, floatingHeartY, ATTACK, WOUNDED_DURATION, EDGE_HOLD, FLAG_HEIGHT, nearbyDoor, nearbyHoldTarget, doorPromptLabel, ringY, easeSlide, heartIsShielded, playerIsStill, VOYAGE_DURATION, CAPTURE_DURATION } from './game.js';
 
 const COIN_SIZE = 50; // world px
 const HEART_SIZE = 88; // includes room for the pickup animation around the heart
@@ -873,7 +873,9 @@ function drawHearts(ctx, g, sheet, hearts) {
 function drawPlayer(ctx, g, img) {
   const p = g.player;
   if (p.dead) return;
-  if (p.damageBlink && !g.intro && !g.slide && !g.fade && p.invuln > 0 && Math.floor(p.invuln * 12) % 2 === 1) return;
+  const warded = abilityEffectRemaining(g, 'ward') > 0;
+  if (!warded && p.damageBlink && !g.intro && !g.slide && !g.fade &&
+      p.invuln > 0 && Math.floor(p.invuln * 12) % 2 === 1) return;
   const attacking = p.attackT < ATTACK.dur;
   const { last, frame } = g.playerIdle;
   const clip = M.idleAnimations[last];
@@ -899,6 +901,19 @@ function drawPlayer(ctx, g, img) {
   ctx.translate(entering ? p.x + (g.fade.door.x - p.x) * q : p.x, p.y - 12 * q);
   ctx.scale(p.dir * size, size);
   ctx.rotate(Math.min(1, Math.abs(p.vx) / RUN_SPEED) * 0.07);
+  if (warded) {
+    const glow = ctx.createRadialGradient(0, -53, 20, 0, -53, 74);
+    glow.addColorStop(0, '#ffeaaac4');
+    glow.addColorStop(.7, '#f7c75884');
+    glow.addColorStop(1, '#f7c75800');
+    ctx.fillStyle = glow;
+    ctx.fillRect(-74, -127, 148, 148);
+    ctx.strokeStyle = '#fff2b8';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, -52, 43, 59, 0, 0, TAU);
+    ctx.stroke();
+  }
   if (g.introDone || g.intro?.phase === 'arrival') drawShield(ctx, -47, -32);
   ctx.drawImage(sheet, fr.x, fr.y, m.w, m.h, -m.anchorX * k, -m.anchorY * k, m.w * k, m.h * k);
   ctx.restore();

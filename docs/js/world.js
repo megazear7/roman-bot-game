@@ -9,9 +9,9 @@ const EPS = 0.01;
 const COYOTE = 0.08;
 const WALL_JUMP_V = JUMP_V * 1.05;
 
-export function steer(p, moveX, dt) {
+export function steer(p, moveX, dt, speedMultiplier = 1) {
   const k = Math.min(1, dt * (p.onGround ? 16 : 8));
-  p.vx += (moveX * RUN_SPEED - p.vx) * k;
+  p.vx += (moveX * RUN_SPEED * speedMultiplier - p.vx) * k;
 }
 
 // Screen bounds clamp movement for travel. Only solid faces provide a push-off.

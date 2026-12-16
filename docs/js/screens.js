@@ -8,6 +8,7 @@
 // static { level, entry } link or null to retrace travel history.
 // Enemy lanes use a solid index for slimes, or { lane, tier } for any tier.
 import M from './asset-manifest.js';
+import { ABILITIES } from './items.js';
 import { besideDoor } from './world.js';
 
 export const W = 1024;
@@ -774,7 +775,8 @@ const ALEXANDRIA_CARTHAGE_SHIP = routeDoor('carthage-ship', 'ship', 545, 452, 15
 const MERCHANT = {
   id: 'merchant', kind: 'merchant-bot', x: 505, y: 477, w: 140,
   h: 140 * M.doors['merchant-bot'].h / M.doors['merchant-bot'].w,
-  label: 'Shop with the merchant', target: null, shop: true,
+  label: 'Shop with the merchant', target: null,
+  shop: { abilities: ['draught', 'fleet-foot'] },
 };
 const CARTHAGE_SHIP = routeDoor('ship', 'ship', 210, 432, 202,
   'Sail to Alexandria', 'alexandria', 'carthage-ship');
@@ -1576,7 +1578,7 @@ LIMES_RHINE[2].doors.push({
 
 const SILVA_HERCYNIA = paintedRooms('silva-hercynia', 'Silva Hercynia', PICT_LANDS, [
   [['forest', 1, 188, 382], ['forest', 1, 428, 622], ['forest', 1, 684, 886]],
-  [['forest', 0, 165, 358], ['forest', 0, 397, 579], ['forest', 0, 617, 806], ['warrior', 0, 838, 973]],
+  [['forest', 0, 165, 358], ['forest', 0, 397, 568], ['forest', 0, 628, 806], ['warrior', 0, 838, 973]],
   [['forest', 0, 158, 295], ['forest', 0, 318, 443], ['warrior', 1, 616, 761], ['forest', 1, 790, 946]],
   [['forest', 0, 171, 347], ['warrior', 0, 383, 555], ['forest', 0, 594, 764], ['forest', 0, 797, 949]],
   [['forest', 0, 160, 334], ['forest', 0, 363, 535], ['warrior', 0, 575, 751], ['forest', 0, 783, 930]],
@@ -1668,6 +1670,95 @@ const GERMANIA = [
 ];
 for (const room of GERMANIA) room.chapter = 'germania';
 
+function questNpc(id, x, y, w, label, details) {
+  const sprite = M.doors[id];
+  return { id, kind: id, x, y, w, h: w * sprite.h / sprite.w, label, target: null, ...details };
+}
+
+function returnDoor(kind, x, y, w, label, level, entry) {
+  return { ...routeDoor('return', kind, x, y, w, label, level, entry), returnToOrigin: true };
+}
+
+const CUMAE_ROAD = roadSign('cumae-road', 600, 448, 'Follow the road to Cumae', { level: 'sibyl-cave-1', entry: 'west' });
+FIELDS_2.doors.push(CUMAE_ROAD);
+const SIBYL_DESCENT = routeDoor('sibyl-descent', 'stairs-down', 808, 462, 88,
+  'Descend to the Sibyl’s chamber', 'sibyl-cave-2', 'west');
+const SIBYL = questNpc('sibyl-npc', 811, 461, 80, 'Speak with the Sibyl',
+  { story: ABILITIES.ward.story });
+const caveTiers = { cave: 'sibyl-cave-bot' };
+const SIBYL_UPPER = paintedRooms('sibyl-cave-1', 'Cave of the Sibyl · Upper Galleries', MOUNDS_D1, [
+  [['cave', 0, 286, 479], ['cave', 0, 617, 848]],
+  [['cave', 0, 160, 371], ['cave', 0, 420, 637], ['cave', 0, 709, 947]],
+  [['cave', 0, 170, 383], ['cave', 0, 450, 663]],
+], [1, 608, 280], { tiers: caveTiers, darkness: .18, doors: {
+  0: [returnDoor('stairs-up', 240, 462, 76, 'Return to the countryside', 'fields', 'cumae-road')],
+  2: [SIBYL_DESCENT],
+} });
+const SIBYL_LOWER = paintedRooms('sibyl-cave-2', 'Cave of the Sibyl · Lower Galleries', MOUNDS_D2, [
+  [['cave', 0, 325, 519], ['cave', 0, 650, 867]],
+  [['cave', 0, 157, 360], ['cave', 0, 412, 608], ['cave', 0, 659, 904]],
+  [],
+], [1, 504, 259], { tiers: caveTiers, darkness: .29, speedScale: 1.1, doors: {
+  0: [returnDoor('stairs-up', 240, 461, 76, 'Climb to the upper galleries', 'sibyl-cave-1', SIBYL_DESCENT.id)],
+  2: [SIBYL],
+} });
+SIBYL_LOWER[2].stories = [SIBYL.story];
+
+const FABRICA_GATE = roadSign('fabrica-gate', 671, 477, 'Enter the imperial Fabrica', { level: 'fabrica', entry: 'west' });
+TREVERORUM[0].doors.push(FABRICA_GATE);
+const SMITH_REQUEST = {
+  id: 'fabrica-iron-request', title: 'Iron for the Fabrica', onTalk: true,
+  text: '“I can make you a better lorica,” says the master smith. “Bring me iron from the lowest galleries of the old mine, just off the road through Silva Hercynia.”',
+};
+const SMITH_REWARD = {
+  id: 'fabrica-gilded-lorica', title: 'The Gilded Lorica', onTalk: true,
+  consumes: 'iron-ore', awards: 'gilded-lorica',
+  text: 'The master smith takes the Hercynian ore and fits you with a gilded lorica from his bench. Its plates guard all three of your hearts. He offers to mend each damaged shield for five coins.',
+};
+const SMITH = questNpc('smith-npc', 653, 477, 100, 'Speak with the master smith', {
+  quest: { request: SMITH_REQUEST, reward: SMITH_REWARD, turnInLabel: 'Hand over the Hercynian iron' },
+  shop: { heading: 'Imperial Fabrica', repairOnly: true },
+});
+const FABRICA = screen('fabrica-1', ALEXANDRIA[1].solids, [], { max: 0, lanes: [] }, [
+  returnDoor('sign', 179, 477, 46, 'Return to Augusta Treverorum', 'treverorum', FABRICA_GATE.id),
+  SMITH,
+]);
+FABRICA.stories = [SMITH_REQUEST, SMITH_REWARD];
+FABRICA.flag = { x: 927, y: 477 };
+
+const MINE_ROAD = roadSign('mine-road', 598, 452, 'Enter the Hercynian iron mine', { level: 'mine-1', entry: 'west' });
+SILVA_HERCYNIA[1].doors.push(MINE_ROAD);
+const MINE_DESCENT = routeDoor('mine-descent', 'stairs-down', 815, 461, 92,
+  'Descend to the iron seam', 'mine-2', 'west');
+const mineTiers = { miner: 'mine-bot' };
+const MINE_UPPER = paintedRooms('mine-1', 'Hercynian Mine · Upper Workings', MOUNDS_D2, [
+  [['miner', 0, 319, 491], ['miner', 0, 523, 717], ['miner', 0, 763, 948]],
+  [['miner', 0, 159, 343], ['miner', 0, 375, 563], ['miner', 0, 595, 774], ['miner', 0, 805, 986]],
+  [['miner', 0, 161, 342], ['miner', 0, 375, 549], ['miner', 0, 580, 751]],
+], [1, 504, 259], { tiers: mineTiers, darkness: .25, doors: {
+  0: [returnDoor('stairs-up', 234, 461, 82, 'Return to Silva Hercynia', 'silva-hercynia', MINE_ROAD.id)],
+  2: [MINE_DESCENT],
+} });
+const MINE_LOWER = paintedRooms('mine-2', 'Hercynian Mine · Lower Workings', MOUNDS_D3, [
+  [['miner', 0, 316, 500], ['miner', 0, 531, 726], ['miner', 0, 772, 963]],
+  [['miner', 0, 157, 311], ['miner', 0, 319, 449], ['miner', 2, 709, 864], ['miner', 2, 872, 1009]],
+  [['miner', 0, 162, 344], ['miner', 0, 387, 581], ['miner', 0, 620, 805]],
+], [1, 547, 256], { tiers: mineTiers, darkness: .37, speedScale: 1.12, doors: {
+  0: [returnDoor('stairs-up', 233, 460, 82, 'Climb to the upper workings', 'mine-1', MINE_DESCENT.id)],
+} });
+MINE_LOWER[2].items = [{ id: 'iron-ore', x: 875, y: 408 }];
+
+const STANDARD_REQUEST = {
+  id: 'find-the-legion-standard', title: 'The Missing Standard', onTalk: true,
+  text: 'A signifer at Hadrian’s Wall lost his cohort’s standard when the road came under attack. Look for it in the next stretch of the Wall to the east.',
+};
+const STANDARD_REWARD = { ...ABILITIES.standard.story, consumes: 'legion-standard' };
+HADRIANS_WALL[0].doors.push(questNpc('signifer-npc', 498, 476, 86, 'Speak with the signifer', {
+  quest: { request: STANDARD_REQUEST, reward: STANDARD_REWARD, turnInLabel: 'Return the legion standard' },
+}));
+HADRIANS_WALL[0].stories = [STANDARD_REQUEST, STANDARD_REWARD];
+HADRIANS_WALL[1].items = [{ id: 'legion-standard', x: 930, y: 387 }];
+
 function terrainLevel(rooms, name, left, right, { arrivalDoors = {}, exitDoor } = {}) {
   const last = rooms.length - 1;
   const entries = {};
@@ -1697,7 +1788,7 @@ export const SCREENS = [
   ...ALEXANDRIA, ...DESERT, ...PYRAMIDS, ...PYRAMID_D1, ...PYRAMID_D2, ...PYRAMID_D3, ...CARTHAGE,
   ...CAESAREA, ...JUDAEAN_HILLS, ...HIEROSOLYMA, ...PRISON_UPPER, ...PRISON_LOWER,
   ...WILDERNESS, ...MASADA_UPPER, ...MASADA_LOWER,
-  ...HISPANIA, ...GERMANIA,
+  ...HISPANIA, ...GERMANIA, ...SIBYL_UPPER, ...SIBYL_LOWER, FABRICA, ...MINE_UPPER, ...MINE_LOWER,
 ];
 
 export const LEVELS = {
@@ -1719,6 +1810,7 @@ export const LEVELS = {
     entries: {
       west: { screen: 0, x: 80, y: 333, facing: 'right' },
       'ostia-path': { screen: 1, x: 334, y: 448, facing: 'left', returnEdge: 'right' },
+      'cumae-road': { screen: 1, ...besideDoor(FIELDS_2, CUMAE_ROAD, CUMAE_ROAD.x) },
       'stairs-up': { screen: 4, x: 72, y: STAIRS_UP.y, facing: 'left' },
       'villa-road': { screen: 2, ...besideDoor(FIELDS_3, VILLA_ROAD, VILLA_ROAD.x) },
     },
@@ -1886,6 +1978,13 @@ export const LEVELS = {
   'hillfort-pits-2': terrainLevel(HILLFORT_PITS_LOWER, 'Hillfort Pits · Lower Chambers',
     { level: 'hillfort-pits-1', entry: 'pits-stairs' }, 'wall'),
   villa: terrainLevel(VILLA, 'The Family Villa', { level: 'fields', entry: 'villa-road' }, 'wall'),
+  'sibyl-cave-1': terrainLevel(SIBYL_UPPER, 'Cave of the Sibyl · Upper Galleries', 'wall', 'wall',
+    { exitDoor: SIBYL_DESCENT }),
+  'sibyl-cave-2': terrainLevel(SIBYL_LOWER, 'Cave of the Sibyl · Lower Galleries', 'wall', 'wall'),
+  fabrica: terrainLevel([FABRICA], 'Imperial Fabrica', 'wall', 'wall'),
+  'mine-1': terrainLevel(MINE_UPPER, 'Hercynian Mine · Upper Workings', 'wall', 'wall',
+    { exitDoor: MINE_DESCENT }),
+  'mine-2': terrainLevel(MINE_LOWER, 'Hercynian Mine · Lower Workings', 'wall', 'wall'),
 };
 
 LEVELS.villa.entries.homecoming = { screen: 0, ...VILLA[0].flag, facing: 'right' };
@@ -1893,6 +1992,7 @@ LEVELS['slave-ship'].entries.hold = { screen: 0, ...SLAVE_SHIP[0].flag, facing: 
 LEVELS['praetorium-prison-1'].entries.cell = { screen: 0, ...PRISON_UPPER[0].flag, facing: 'right' };
 for (const [level, index, door] of [
   ['pict-lands', 3, MOUNDS_ENTRANCE], ['north-coast', 3, VILLAGE_ROAD],
+  ['treverorum', 0, FABRICA_GATE], ['silva-hercynia', 1, MINE_ROAD],
 ]) {
   const room = SCREENS.find(sc => sc.id === LEVELS[level].screens[index]);
   LEVELS[level].entries[door.id] = { screen: index, ...besideDoor(room, door, door.x) };

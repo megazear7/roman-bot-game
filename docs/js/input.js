@@ -1,5 +1,5 @@
 // Virtual joystick + tap-to-attack (multi-touch via Pointer Events) and keyboard.
-import { cancelPlayerIdle, nearbyHoldTarget, ringY, W } from './game.js';
+import { canActivateAbility, cancelPlayerIdle, nearbyHoldTarget, ringY, W } from './game.js';
 
 const DEAD_ZONE = 0.18;
 const JUMP_PULL = 0.5; // fraction of max travel upwards that triggers a jump
@@ -7,14 +7,29 @@ const TAP_MS = 180;
 const GAME_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'];
 const CONTROL_KEYS = [...GAME_KEYS, 'KeyA', 'KeyD', 'KeyW', 'KeyE', 'KeyS', 'KeyJ', 'KeyV'];
 
-export function createInput(canvas, game, view) {
+export function createInput(canvas, game, view, abilityButton) {
   const joy = { cx: 0, cy: 0, r: 55, knobR: 24, max: 44, id: -1, dx: 0, dy: 0 };
   const state = {
     moveX: 0, jumpHeld: false, attack: false, active: false, joy, enabled: false,
-    doorHeld: false, doorLead: 0, showKeys: matchMedia('(pointer: fine)').matches,
+    doorHeld: false, doorLead: 0, abilityPress: null, showKeys: matchMedia('(pointer: fine)').matches,
   };
   const keys = Object.create(null);
   let press = null;
+
+  function releaseAbility() {
+    const id = state.abilityPress?.pointer;
+    state.abilityPress = null;
+    if (id != null && abilityButton.hasPointerCapture?.(id)) abilityButton.releasePointerCapture(id);
+  }
+
+  function beginAbility(source) {
+    if (state.enabled && !abilityButton?.hidden && !state.abilityPress && canActivateAbility(game)) {
+      state.abilityPress = source;
+      cancelPlayerIdle(game);
+      return true;
+    }
+    return false;
+  }
 
   function hitsHoldTarget(e, target) {
     const x = (e.clientX - view.ox) / view.scale;
@@ -25,6 +40,7 @@ export function createInput(canvas, game, view) {
   }
 
   function reset() {
+    releaseAbility();
     for (const k in keys) keys[k] = false;
     const pointers = [joy.id, press?.id];
     joy.id = -1;
@@ -81,7 +97,34 @@ export function createInput(canvas, game, view) {
   canvas.addEventListener('pointercancel', release);
   canvas.addEventListener('lostpointercapture', release);
 
+  abilityButton?.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    if (e.button !== 0 || !beginAbility({ pointer: e.pointerId })) return;
+    try { abilityButton.setPointerCapture(e.pointerId); } catch { releaseAbility(); }
+  });
+  abilityButton?.addEventListener('pointermove', e => {
+    if (state.abilityPress?.pointer !== e.pointerId) return;
+    const { left, right, top, bottom } = abilityButton.getBoundingClientRect();
+    if (e.clientX < left || e.clientX > right || e.clientY < top || e.clientY > bottom) releaseAbility();
+  });
+  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    abilityButton?.addEventListener(event, e => {
+      if (state.abilityPress?.pointer === e.pointerId) releaseAbility();
+    });
+  }
+  abilityButton?.addEventListener('contextmenu', e => e.preventDefault());
+  abilityButton?.addEventListener('blur', () => {
+    if (state.abilityPress?.key) releaseAbility();
+  });
+
   addEventListener('keydown', (e) => {
+    const abilityKey = abilityButton && (e.code === 'KeyQ' ||
+      (e.target === abilityButton && (e.code === 'Space' || e.code === 'Enter')));
+    if (abilityKey && state.enabled && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      if (!e.repeat) beginAbility({ key: e.code });
+      return;
+    }
     if (!state.enabled || e.target?.closest?.('button')) return;
     if (GAME_KEYS.includes(e.code)) e.preventDefault();
     if (e.repeat || game.fade) return;
@@ -89,7 +132,10 @@ export function createInput(canvas, game, view) {
     if (CONTROL_KEYS.includes(e.code)) cancelPlayerIdle(game);
     if (e.code === 'KeyJ' || e.code === 'KeyV') state.attack = true;
   });
-  addEventListener('keyup', (e) => { keys[e.code] = false; });
+  addEventListener('keyup', (e) => {
+    keys[e.code] = false;
+    if (state.abilityPress?.key === e.code) releaseAbility();
+  });
   addEventListener('blur', reset);
 
   return {
@@ -103,6 +149,7 @@ export function createInput(canvas, game, view) {
     reset,
     poll() {
       if (!state.enabled || game.fade) { reset(); return; }
+      if (game.slide || game.player.dead) releaseAbility();
       state.active = joy.id !== -1 || !!press || CONTROL_KEYS.some(code => keys[code]);
       // A pointer belongs to the target where it went down. It cannot
       // re-engage after a jump, knockback, slide or walk away.

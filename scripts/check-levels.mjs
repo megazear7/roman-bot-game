@@ -4,7 +4,7 @@ import { accessSync } from 'node:fs';
 import M from '../docs/js/asset-manifest.js';
 import { ENEMY_TIERS, enemySpawn } from '../docs/js/enemy-tiers.js';
 import { HEART_BOB, touchesHeart, touchesItem } from '../docs/js/game.js';
-import { ITEMS } from '../docs/js/items.js';
+import { ABILITIES, ITEMS } from '../docs/js/items.js';
 import { INTRO_BACKGROUND_SCREEN, INTRO_GEAR_X, INTRO_IMPACT_X, createIntro } from '../docs/js/intro.js';
 import { LEVELS, PORTS, SCREENS, START, W, H, screenAt } from '../docs/js/screens.js';
 import {
@@ -81,13 +81,15 @@ for (const sc of SCREENS) {
     console.log(`PASS ${sc.id} item ${id}, reachable by jumping`);
     if (story) stories.push(story);
   }
-  for (const { id, title, text, at, checkpoint, awards } of stories) {
+  for (const { id, title, text, at, checkpoint, awards, awardsAbility, consumes } of stories) {
     assert([id, title, text].every(value => typeof value === 'string' && value.trim()),
       `${sc.id}: story needs an id, title and text`);
     assert(!storyIds.has(id), `${sc.id}: duplicate story id ${id}`);
     storyIds.add(id);
     if (checkpoint) assert(sc.flag && canStand(sc, sc.flag), `${sc.id}: unsafe story checkpoint ${id}`);
     if (awards) assert(Object.hasOwn(ITEMS, awards), `${sc.id}: invalid story award ${awards}`);
+    if (awardsAbility) assert(Object.hasOwn(ABILITIES, awardsAbility), `${sc.id}: invalid ability award ${awardsAbility}`);
+    if (consumes) assert(Object.hasOwn(ITEMS, consumes), `${sc.id}: invalid quest item ${consumes}`);
     if (at) {
       const { x, y, radius } = at;
       assert([x, y, radius].every(Number.isFinite) && x >= sc.bounds.left && x <= sc.bounds.right &&
@@ -97,12 +99,13 @@ for (const sc of SCREENS) {
 }
 console.log('PASS story data, prologue backdrop and street footing');
 const levelsWithoutHearts = new Set([
-  'armor-cave', 'alexandria', 'pyramids', 'pyramid-d1', 'pyramid-d3', 'burial-mounds-1', 'pict-village', 'villa',
+  'armor-cave', 'alexandria', 'pyramids', 'pyramid-d1', 'pyramid-d3', 'burial-mounds-1', 'pict-village', 'villa', 'fabrica',
 ]);
 const shortLevels = { 'armor-cave': 1, 'burial-mounds-1': 3, 'burial-mounds-2': 3,
   'burial-mounds-3': 3, 'pict-village': 3, 'praetorium-prison-1': 3, 'praetorium-prison-2': 3,
   'masada-1': 3, 'masada-2': 3, 'slave-ship': 3, 'emerita-arena': 1, 'arena-cells-1': 3, 'arena-cells-2': 3,
-  'limes-rhine': 3, 'hillfort-pits-1': 3, 'hillfort-pits-2': 3, villa: 3 };
+  'limes-rhine': 3, 'hillfort-pits-1': 3, 'hillfort-pits-2': 3, villa: 3,
+  'sibyl-cave-1': 3, 'sibyl-cave-2': 3, 'mine-1': 3, 'mine-2': 3, fabrica: 1 };
 for (const [id, level] of Object.entries(LEVELS)) {
   assert.equal(level.id, id);
   assert((shortLevels[id] ? level.screens.length === shortLevels[id] : level.screens.length >= 4) && level.name, id);

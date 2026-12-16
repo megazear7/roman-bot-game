@@ -740,6 +740,45 @@ export default {
     },
     "villa-3": {
       "image": "./assets/villa-3.webp"
+    },
+    "sibyl-cave-1-1": {
+      "image": "./assets/sibyl-cave-1-1.webp"
+    },
+    "sibyl-cave-1-2": {
+      "image": "./assets/sibyl-cave-1-2.webp"
+    },
+    "sibyl-cave-1-3": {
+      "image": "./assets/sibyl-cave-1-3.webp"
+    },
+    "sibyl-cave-2-1": {
+      "image": "./assets/sibyl-cave-2-1.webp"
+    },
+    "sibyl-cave-2-2": {
+      "image": "./assets/sibyl-cave-2-2.webp"
+    },
+    "sibyl-cave-2-3": {
+      "image": "./assets/sibyl-cave-2-3.webp"
+    },
+    "mine-1-1": {
+      "image": "./assets/mine-1-1.webp"
+    },
+    "mine-1-2": {
+      "image": "./assets/mine-1-2.webp"
+    },
+    "mine-1-3": {
+      "image": "./assets/mine-1-3.webp"
+    },
+    "mine-2-1": {
+      "image": "./assets/mine-2-1.webp"
+    },
+    "mine-2-2": {
+      "image": "./assets/mine-2-2.webp"
+    },
+    "mine-2-3": {
+      "image": "./assets/mine-2-3.webp"
+    },
+    "fabrica-1": {
+      "image": "./assets/fabrica-1.webp"
     }
   },
   "doors": {
@@ -806,6 +845,21 @@ export default {
     "vandal-slaver": {
       "src": "./assets/vandal-slaver.webp",
       "w": 178,
+      "h": 192
+    },
+    "sibyl-npc": {
+      "src": "./assets/sibyl-npc.webp",
+      "w": 178,
+      "h": 192
+    },
+    "smith-npc": {
+      "src": "./assets/smith-npc.webp",
+      "w": 256,
+      "h": 253
+    },
+    "signifer-npc": {
+      "src": "./assets/signifer-npc.webp",
+      "w": 159,
       "h": 192
     }
   },
@@ -1375,6 +1429,16 @@ export default {
       "src": "./assets/king-gibuld.webp",
       "w": 224,
       "h": 219
+    },
+    "sibyl-cave-bot": {
+      "src": "./assets/sibyl-cave-bot.webp",
+      "w": 167,
+      "h": 192
+    },
+    "mine-bot": {
+      "src": "./assets/mine-bot.webp",
+      "w": 192,
+      "h": 186
     }
   },
   "equipment": {
@@ -1432,6 +1496,41 @@ export default {
       "src": "./assets/kid-daughter.webp",
       "w": 178,
       "h": 192
+    },
+    "ability-ward": {
+      "src": "./assets/ability-ward.webp",
+      "w": 94,
+      "h": 96
+    },
+    "ability-draught": {
+      "src": "./assets/ability-draught.webp",
+      "w": 96,
+      "h": 84
+    },
+    "ability-fleet-foot": {
+      "src": "./assets/ability-fleet-foot.webp",
+      "w": 179,
+      "h": 192
+    },
+    "ability-standard": {
+      "src": "./assets/ability-standard.webp",
+      "w": 119,
+      "h": 252
+    },
+    "gilded-lorica": {
+      "src": "./assets/gilded-lorica.webp",
+      "w": 192,
+      "h": 183
+    },
+    "iron-ore": {
+      "src": "./assets/iron-ore.webp",
+      "w": 144,
+      "h": 134
+    },
+    "legion-standard": {
+      "src": "./assets/legion-standard.webp",
+      "w": 119,
+      "h": 252
     }
   },
   "magicBlade": {
@@ -1549,6 +1648,31 @@ export default {
     "hillfort-guard-bot": "wall-bot",
     "king-gibuld": "nemesis-northman",
     "kid-son": "pict-villager",
-    "kid-daughter": "pict-villager"
+    "kid-daughter": "pict-villager",
+    "sibyl-cave-1-1": "burial-mounds-1-1",
+    "sibyl-cave-1-2": "burial-mounds-1-2",
+    "sibyl-cave-1-3": "burial-mounds-1-3",
+    "sibyl-cave-2-1": "burial-mounds-2-1",
+    "sibyl-cave-2-2": "burial-mounds-2-2",
+    "sibyl-cave-2-3": "burial-mounds-2-3",
+    "mine-1-1": "burial-mounds-2-1",
+    "mine-1-2": "burial-mounds-2-2",
+    "mine-1-3": "burial-mounds-2-3",
+    "mine-2-1": "burial-mounds-3-1",
+    "mine-2-2": "burial-mounds-3-2",
+    "mine-2-3": "burial-mounds-3-3",
+    "fabrica-1": "alexandria-2",
+    "sibyl-npc": "pict-villager",
+    "smith-npc": "merchant-bot",
+    "signifer-npc": "roman-soldier",
+    "sibyl-cave-bot": "barrow-wight-bot",
+    "mine-bot": "barrow-guardian-bot",
+    "ability-ward": "shield-heart-icon",
+    "ability-draught": "heart",
+    "ability-fleet-foot": "magic-sword",
+    "ability-standard": "door-sign",
+    "gilded-lorica": "lorica-x-fretensis",
+    "iron-ore": "armor-pickup",
+    "legion-standard": "door-sign"
   }
 };

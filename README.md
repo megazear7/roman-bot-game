@@ -17,6 +17,7 @@ but also playable with keyboard/mouse on desktop.
 | Wall jump | Push the joystick away from the wall while touching it in midair | Press the direction away from the wall with `A`/`D` or `←`/`→` |
 | Sword attack | Tap anywhere else (works with a second finger while moving) | `J` or left click |
 | Enter a door | Stand at the door and hold the sprite, its ring or the right half of the screen for about a second | Hold `E`, `↓` or `S`, or click and hold |
+| Use the slotted ability | Hold the top-center ability button for about 0.6 seconds | Hold `Q` or click and hold the ability button |
 | Open the menu | Tap **Menu** in the top-right | Press `Escape` |
 | Open or close inventory | Tap **Inventory** beside **Menu**, then **Close** in the panel | Press `I` to toggle or `Escape` to close |
 
@@ -88,7 +89,8 @@ saves at game over, when you open the pause menu, and when the page
 goes into the background. Each slot in `localStorage` (`romanBot.saves.v1`)
 holds the level and screen, a safe landing position and facing, respawn point,
 lives, score, the spendable coin balance, coin and heart pickups, the last flag,
-inventory and shield condition, the one-time offer, return route history,
+inventory and shield condition, learned abilities, the slotted ability, remaining
+ability and recharge time, the one-time offer, return route history,
 unlocked routes, discovered ports, the Northman’s defeat, and the current screen's enemy roster and respawn timer. Airborne saves load at the
 screen's respawn point. Enemies on other screens still spawn as you enter.
 Saves belong to the current browser and site. If storage is unavailable,
@@ -148,6 +150,42 @@ optional pickup `story`. In [docs/js/game.js](docs/js/game.js),
 autosave on success. `handoffItem(game, npc, id)` consumes an owned item
 when `npc.requestedItem` matches. Call it from a future NPC interaction
 after checking proximity and dialogue.
+
+### Abilities and optional quests
+
+Open **Menu → Abilities** to slot one learned ability. The first ability learned
+fills the slot automatically. Hold the top-center button or `Q` for 0.6 seconds
+until its ring fills. The button counts down the active effect and then the
+recharge. Timers advance during play and pause with the game. Each ability keeps
+its own recharge when you switch slots, and an active effect must end before
+you can use another ability. The Abilities panel uses opacity fades with Reduce
+Motion. Learning an ability also adds its story to the Journal. Older saves
+start with an empty slot.
+
+| Ability | Effect | Duration | Recharge | Where to learn it |
+| --- | --- | --- | --- | --- |
+| Ward of the Sibyl | Prevents all damage. Falls return you to safe ground. | 20 seconds | 90 seconds | Speak with the Sibyl in `sibyl-cave-2-3`. |
+| Healing Draught | Restores one missing heart. | Instant | 60 seconds | Buy for 20 coins from the merchant in `alexandria-2`. |
+| Fleet Foot | Increases run speed by 35%. | 15 seconds | 45 seconds | Buy for 30 coins from the merchant in `alexandria-2`. |
+| Legion Standard | Doubles sword and stomp damage. | 12 seconds | 60 seconds | Recover the standard in `hadrians-wall-2` and return it to the signifer in `hadrians-wall-1`. |
+
+The **Cave of the Sibyl** branches from `fields-2`, east of the path to Ostia
+on the same countryside screen. Hold **Follow the road to Cumae** at
+`(600, 448)`. Cross three upper galleries and take the stairs in
+`sibyl-cave-1-3` to three lower galleries. The Sibyl waits in the last chamber.
+The stairs at the west end of each depth lead back. A steady golden glow shows
+when the Ward is active.
+
+Enter the **Imperial Fabrica** from `treverorum-1` at `(671, 477)` and speak
+with the master smith in `fabrica-1`. Enter the iron mine from
+`silva-hercynia-2` at `(598, 452)`. The mine has three upper galleries and
+three lower galleries, with ore in `mine-2-3`. Each depth has stairs back at
+its west end. Return the ore to the master smith for the **Gilded Lorica**.
+
+The Masada lorica adds one shield, while the Gilded Lorica covers all three heart
+slots by itself and takes over as soon as the smith gives it to you. Each shield
+absorbs one point of damage and can be repaired for five coins at the Fabrica
+or the Alexandria merchant. A checkpoint restart restores all three shields.
 
 ### The Sack of Rome
 
@@ -211,6 +249,7 @@ plus `docs/js/asset-manifest.js` for the game.
 ./scripts/optimize-assets --gen6     # Judaea backgrounds, sprites and current placeholders
 ./scripts/optimize-assets --gen7     # Hispania backgrounds, sprites and current placeholders
 ./scripts/optimize-assets --gen8     # Germania backgrounds, sprites and current placeholders
+./scripts/optimize-assets --gen9     # ability and side quest backgrounds, sprites and current placeholders
 ./scripts/optimize-assets --egypt    # Egypt backgrounds, ship, entrances and scarab
 ./scripts/optimize-assets --north-africa  # Carthage backgrounds
 ./scripts/optimize-assets --rhine   # Rhine frontier backgrounds
@@ -966,6 +1005,12 @@ The Germania tests cover the Pyrenees continuation, the two-way Rhine join,
 the forest, marsh and hillfort routes, safe enemy placement, both pit depths,
 Gibuld’s defeat, the children’s rescue, per-slot ending and reload behavior,
 the villa return road, and all 39 placeholders.
+The ability tests cover keyboard and pointer holds, slot selection, timers,
+old saves, per-slot persistence and Journal entries, the two shop purchases,
+both side-quest dungeons, the smith's iron handoff, gilded shield damage and
+repair, and the signifer's standard. The level checker covers all 13 new
+screens in both directions. See [PLACEHOLDERS.md](PLACEHOLDERS.md) for the
+25 shipped placeholders and their replacement paths.
 The deeper dungeon tests cover walking into pits, respawning on the arrival bank,
 preserving checkpoints and pickups, game over, and ground and stair clearance
 for both skeleton rosters. The level checker verifies the westbound wall-jump

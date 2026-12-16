@@ -1,5 +1,5 @@
 import { COASTAL_PRICE, HEAL_PRICE, REPAIR_PRICE } from './game.js';
-import { ITEMS } from './items.js';
+import { ABILITIES, ITEMS } from './items.js';
 
 function animateDialog(root, panel, reducedMotion, opening) {
   if (reducedMotion.matches || !panel.animate) return Promise.resolve();
@@ -112,6 +112,13 @@ export function createTradeDialog({ pause, resume, reducedMotion, actions }) {
     heal.disabled = !actions.canHeal();
     repair.disabled = !actions.canRepair();
     accept.disabled = interaction.kind !== 'passage' || coins < interaction.passage.price;
+    for (const button of destinations.children) {
+      const id = button.dataset?.ability;
+      if (!id) continue;
+      const { name, price } = ABILITIES[id];
+      button.disabled = !actions.canBuyAbility(id);
+      button.firstChild.textContent = `${name} · ${actions.ownsAbility(id) ? 'Learned' : `${price} coins`}`;
+    }
   }
 
   function show(next) {
@@ -120,8 +127,9 @@ export function createTradeDialog({ pause, resume, reducedMotion, actions }) {
     const shop = next.kind === 'shop';
     const coastal = next.kind === 'coastal';
     const ports = coastal ? actions.destinations() : [];
-    heading.textContent = shop ? 'Alexandria Merchant' : coastal ? 'Coastal Passage' : 'Passage to Ostia';
-    if (shop) description.textContent = 'Restore one heart or repair one damaged shield.';
+    heading.textContent = shop ? next.heading ?? 'Alexandria Merchant' : coastal ? 'Coastal Passage' : 'Passage to Ostia';
+    if (shop) description.textContent = next.repairOnly ? 'Repair one damaged shield.' :
+      'Restore a heart, repair a shield, or learn an ability.';
     else if (coastal) {
       description.textContent = ports.length
         ? `Choose a discovered port. Each voyage costs ${COASTAL_PRICE} coins.`
@@ -138,8 +146,26 @@ export function createTradeDialog({ pause, resume, reducedMotion, actions }) {
       button.addEventListener('click', () => { if (!closing && actions.sail(port.level)) close(); });
       destinations.append(button);
     }
-    destinations.hidden = !ports.length;
-    heal.hidden = repair.hidden = !shop;
+    for (const id of next.abilities ?? []) {
+      const ability = ABILITIES[id];
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.ability = id;
+      const title = document.createElement('strong');
+      const details = document.createElement('small');
+      details.textContent = `${ability.description} ${ability.recharge}s recharge.`;
+      button.append(title, details);
+      button.addEventListener('click', () => {
+        if (!closing && actions.buyAbility(id)) {
+          refresh();
+          done.focus();
+        }
+      });
+      destinations.append(button);
+    }
+    destinations.hidden = !destinations.children.length;
+    heal.hidden = !shop || !!next.repairOnly;
+    repair.hidden = !shop;
     accept.hidden = shop || coastal;
     done.textContent = shop ? 'Leave shop' : coastal ? 'Close' : 'Decline';
     refresh();

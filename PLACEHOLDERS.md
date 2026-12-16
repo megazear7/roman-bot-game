@@ -142,3 +142,40 @@ and uses the existing family art listed below for the children.
 | king-gibuld.webp | King Gibuld | nemesis-northman.webp |
 | kid-son.webp | Rescued son | pict-villager.webp |
 | kid-daughter.webp | Rescued daughter | pict-villager.webp |
+
+## Abilities and side quests
+
+The final files ship in `docs/assets/`, and `placeholderAssets` in
+`docs/js/asset-manifest.js` records the donor for each file. Put replacement
+backgrounds in `source-assets/gen9/<name>-raw.jpg` or `<name>-raw.png`, and
+transparent sprites and icons in `source-assets/gen9/<name>-raw.png`. Run
+`./scripts/optimize-assets --gen9` to rebuild the WebPs and refresh the
+placeholder map.
+
+| Final asset | Stands in for | Reuses |
+| --- | --- | --- |
+| sibyl-cave-1-1.webp | Cumae cave entrance | burial-mounds-1-1.webp |
+| sibyl-cave-1-2.webp | Upper cave passage | burial-mounds-1-2.webp |
+| sibyl-cave-1-3.webp | Stair down from the upper cave | burial-mounds-1-3.webp |
+| sibyl-cave-2-1.webp | Lower cave landing | burial-mounds-2-1.webp |
+| sibyl-cave-2-2.webp | Lower cave passage | burial-mounds-2-2.webp |
+| sibyl-cave-2-3.webp | The Sibyl’s inner chamber | burial-mounds-2-3.webp |
+| fabrica-1.webp | Imperial arms workshop at Augusta Treverorum | alexandria-2.webp |
+| mine-1-1.webp | Hercynian mine entrance | burial-mounds-2-1.webp |
+| mine-1-2.webp | Upper mine gallery | burial-mounds-2-2.webp |
+| mine-1-3.webp | Stair down from the upper mine | burial-mounds-2-3.webp |
+| mine-2-1.webp | Lower mine landing | burial-mounds-3-1.webp |
+| mine-2-2.webp | Broken mine gallery | burial-mounds-3-2.webp |
+| mine-2-3.webp | The iron seam | burial-mounds-3-3.webp |
+| sibyl-npc.webp | Cumaean Sibyl | pict-villager.webp |
+| smith-npc.webp | Master smith of the Fabrica | merchant-bot.webp |
+| signifer-npc.webp | Roman standard-bearer | roman-soldier.webp |
+| sibyl-cave-bot.webp | Cave sentry bot | barrow-wight-bot.webp |
+| mine-bot.webp | Armored mine sentry bot | barrow-guardian-bot.webp |
+| ability-ward.webp | Ward of the Sibyl icon | shield-heart-icon.webp |
+| ability-draught.webp | Healing Draught icon | heart.webp |
+| ability-fleet-foot.webp | Fleet Foot icon | magic-sword.webp |
+| ability-standard.webp | Legion Standard rally icon | door-sign.webp |
+| gilded-lorica.webp | Gilded Lorica inventory icon | lorica-x-fretensis.webp |
+| iron-ore.webp | Hercynian iron ore pickup and inventory icon | armor-pickup.webp |
+| legion-standard.webp | Lost standard pickup and inventory icon | door-sign.webp |

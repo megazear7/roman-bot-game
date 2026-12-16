@@ -1,10 +1,14 @@
 import { SCREENS } from './screens.js';
+import { ABILITIES } from './items.js';
 
-const storiesById = new Map(SCREENS.flatMap(screen => [
-  screen.introStory,
-  ...(screen.stories ?? []),
-  ...(screen.items ?? []).map(item => item.story),
-]).filter(Boolean).map(story => [story.id, story]));
+const storiesById = new Map([
+  ...Object.values(ABILITIES).map(ability => ability.story),
+  ...SCREENS.flatMap(screen => [
+    screen.introStory,
+    ...(screen.stories ?? []),
+    ...(screen.items ?? []).map(item => item.story),
+  ]).filter(Boolean),
+].map(story => [story.id, story]));
 
 export function journalEntries(storiesSeen) {
   // Saves already store IDs in their first-opened order, including older slots.

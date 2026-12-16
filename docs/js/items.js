@@ -1,6 +1,40 @@
 import M from './asset-manifest.js';
 
+function ability(id, name, description, duration, recharge, text, price) {
+  return {
+    name, description, duration, recharge, price,
+    icon: M.equipment[`ability-${id}`],
+    story: { id: `ability-${id}-learned`, title: name, text, awardsAbility: id, onTalk: true },
+  };
+}
+
+export const ABILITIES = {
+  ward: ability('ward', 'Ward of the Sibyl', 'Become invincible for 20 seconds.', 20, 90,
+    'In the innermost cave at Cumae, the Sibyl spoke a verse and had you repeat it. When you recite it, a golden light turns harm aside. A fall still sends you back to safe ground.'),
+  draught: ability('draught', 'Healing Draught', 'Restore one heart.', 0, 60,
+    'An Alexandrian merchant taught you to prepare a restorative draught. Take a sip when wounded, then give the next dose time to steep.', 20),
+  'fleet-foot': ability('fleet-foot', 'Fleet Foot', 'Run 35% faster for 15 seconds.', 15, 45,
+    'The Alexandrian merchant learned a runner’s breathing drill from a courier. You practised it at the stall until you could hold the pace for a short sprint.', 30),
+  standard: ability('standard', 'Legion Standard', 'Double sword and stomp damage for 12 seconds.', 12, 60,
+    'You recovered a lost standard at Hadrian’s Wall. The grateful signifer showed you the rally he used to steady his cohort. Call it to strike with twice your usual force.'),
+};
+
 export const ITEMS = {
+  'gilded-lorica': {
+    name: 'Gilded Lorica',
+    description: 'Shields all three heart slots on its own. Repair each broken shield for five coins at the Fabrica or in Alexandria.',
+    sprite: M.equipment['gilded-lorica'],
+  },
+  'iron-ore': {
+    name: 'Hercynian Iron Ore',
+    description: 'Iron ore from the lower Hercynian mine. The master smith at Augusta Treverorum can work it into armor.',
+    sprite: M.equipment['iron-ore'],
+  },
+  'legion-standard': {
+    name: 'Lost Legion Standard',
+    description: 'Return this standard to the signifer at Hadrian’s Wall.',
+    sprite: M.equipment['legion-standard'],
+  },
   rudis: {
     name: 'Rudis',
     description: 'The wooden sword of freedom awarded after the games at Augusta Emerita. You carry it as proof of your release.',

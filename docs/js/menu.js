@@ -73,6 +73,7 @@ export function createMenu({ saves, actions }) {
         sound.textContent = `Sound ${muted ? 'Off' : 'On'}`;
       }, { quiet: true });
       const journal = !main && button('Journal', () => change('journal'));
+      const abilities = !main && button('Abilities', () => change('abilities'));
       if (!main) {
         const { score, coins } = actions.stats();
         const stats = document.createElement('dl');
@@ -82,7 +83,25 @@ export function createMenu({ saves, actions }) {
         content.append(stats);
       }
       content.append(group('menu-actions', ...buttons), group('menu-footer',
-        ...[journal, button('Controls', () => change('help'), { quiet: true }), sound].filter(Boolean)));
+        ...[journal, abilities, button('Controls', () => change('help'), { quiet: true }), sound].filter(Boolean)));
+    } else if (page === 'abilities') {
+      heading.textContent = 'Abilities';
+      const list = group('ability-list');
+      for (const { id, name, description, recharge, icon, slotted } of actions.abilities()) {
+        const row = button(name, () => {
+          if (!actions.slotAbility(id)) return;
+          for (const choice of list.children) choice.setAttribute('aria-pressed', String(choice === row));
+        });
+        row.setAttribute('aria-pressed', String(slotted));
+        const image = document.createElement('img');
+        image.src = icon.src;
+        image.alt = '';
+        row.replaceChildren(image, group('ability-details', text('strong', name),
+          text('small', `${description} ${recharge}s recharge.`)));
+        list.append(row);
+      }
+      content.append(list.childElementCount ? list : text('p', 'No abilities learned yet.'),
+        group('menu-footer', button('Back', () => change('home'), { quiet: true })));
     } else if (page === 'journal') {
       heading.textContent = 'Journal';
       const list = document.createElement('ol');
@@ -146,6 +165,7 @@ export function createMenu({ saves, actions }) {
       content.append(
         text('p', 'On touch, drag the stick to move, pull it up to jump, and tap the playfield to slash.'),
         text('p', 'On keyboard, use A/D or ←/→ to move, W/↑/Space to jump, J/V to slash, I for inventory, and Escape for the menu.'),
+        text('p', 'Hold the ability button or Q to use the ability you selected in the menu.'),
         text('p', 'At doors and flags, hold the target, its ring, or the right half of the playfield. On keyboard, hold E, S or ↓.'),
         group('menu-footer', button('Back', () => change('home'), { quiet: true })));
     }
@@ -188,11 +208,15 @@ export function createMenu({ saves, actions }) {
 
   async function change(next, beforeRender) {
     busy = true;
-    await animate(panel, [{ opacity: 1 }, { opacity: 0, transform: 'translateY(6px)' }], 110);
+    const abilityPage = page === 'abilities' || next === 'abilities';
+    const fade = (from, to) => panel.animate?.([{ opacity: from }, { opacity: to }],
+      { duration: 100, easing: 'ease-out' }).finished.catch(() => {});
+    const fadeOnly = abilityPage && reducedMotion.matches;
+    await (fadeOnly ? fade(1, 0) : animate(panel, [{ opacity: 1 }, { opacity: 0, transform: 'translateY(6px)' }], 110));
     page = next;
     beforeRender?.();
     render();
-    await enterPanel();
+    await (fadeOnly ? fade(0, 1) : enterPanel());
     busy = false;
   }
 

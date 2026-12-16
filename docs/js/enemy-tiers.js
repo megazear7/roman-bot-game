@@ -41,6 +41,8 @@ function patrolBot(id, width, height, hp, contactDamage, speed, score, color) {
 }
 
 export const ENEMY_TIERS = {
+  'sibyl-cave-bot': patrolBot('sibyl-cave-bot', 52, 68, 2, 1, [70, 96], 30, '#b3e1db'),
+  'mine-bot': patrolBot('mine-bot', 72, 90, 8, 2, [112, 144], 110, '#f0ba85'),
   'alamanni-warrior-bot': patrolBot('alamanni-warrior-bot', 68, 85, 6, 2, [113, 143], 85, '#e5bb91'),
   'forest-bot': patrolBot('forest-bot', 62, 79, 7, 2, [121, 151], 95, '#b8d9a5'),
   'marsh-bot': patrolBot('marsh-bot', 66, 83, 8, 2, [125, 155], 105, '#b9d7c9'),
