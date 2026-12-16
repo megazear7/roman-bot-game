@@ -1226,9 +1226,15 @@ export function update(g, dt, input) {
         if (target === g.screen.flag) saveCheckpoint(g, target);
         else if (target.shop) g.interaction = { kind: 'shop', name: target.shop };
         else if (target.port) g.interaction = { kind: 'coastal' };
-        else if (target.chief) openStory(g, g.screen.stories.find(story =>
-          story.id === (g.unlockedRoutes.has('nemesis-defeated') ? 'chief-opens-village' : 'chief-nemesis')));
-        else if (handoffItem(g, target, target.requestedItem)) {
+        else if (target.chief) {
+          // Keep the chief on the rescue quest until the family has reached Ostia.
+          if (g.unlockedRoutes.has('village-open') && g.unlockedRoutes.has('family-voyage-arrived')) {
+            g.interaction = { kind: 'passage', passage: target.passage };
+          } else {
+            const storyId = g.unlockedRoutes.has('nemesis-defeated') ? 'chief-opens-village' : 'chief-nemesis';
+            openStory(g, g.screen.stories.find(story => story.id === storyId));
+          }
+        } else if (handoffItem(g, target, target.requestedItem)) {
           g.toast.text = 'Passage granted. The trireme is ready.';
           g.toast.t = 0;
         } else if (target.passage && !g.passageOffered) {

@@ -988,12 +988,13 @@ const GENERAL_STORY = {
   title: 'The General’s Price',
   text: 'The Roman general stands beside his trireme. “I will grant passage to Britain to whoever brings me the Holy Grail. Bring it to me here, and my crew will take you across.”',
 };
+const OSTIA_PASSAGE = { price: 20, level: 'docks', entry: 'boat' };
 const GENERAL = {
   id: 'roman-general', kind: 'roman-general-v2', x: 530, y: 468, w: 74,
   h: 74 * M.doors['roman-general-v2'].h / M.doors['roman-general-v2'].w,
   label: 'Talk to the Roman general', target: null, story: GENERAL_STORY,
   requestedItem: 'holy-grail', unlocks: BRITAIN_SHIP.requires,
-  passage: { price: 20, level: 'docks', entry: 'boat' },
+  passage: OSTIA_PASSAGE,
 };
 const AVITUS = {
   id: 'avitus', kind: 'merchant-bot', x: 285, y: 441, w: 94,
@@ -1226,7 +1227,7 @@ const PICT_VILLAGE = terrainRooms('pict-village', [
 }, flag: [939, 456] });
 PICT_VILLAGE[0].doors.push({
   id: 'chief', kind: 'pict-chief', x: 499, y: 456, w: 85, h: 99, target: null,
-  label: 'Talk to the Pict chief', chief: true,
+  label: 'Talk to the Pict chief', chief: true, passage: OSTIA_PASSAGE,
 });
 PICT_VILLAGE[0].rightRequires = 'village-open';
 PICT_VILLAGE[0].gate = { x: 570, y: 391, requires: 'village-open' };
