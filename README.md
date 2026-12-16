@@ -1,4 +1,4 @@
-# The Last Legionary
+# Last Legionary
 
 A small, mobile-first 2D platformer starring a round orange bot in a Roman helmet.
 Run along sunny Roman ruins, jump up the stone staircase, slash angry purple slimes
@@ -62,7 +62,7 @@ saved flag, it takes you to Rome.
 
 ### Menus and saved games
 
-The Last Legionary opens to the main menu over the original Rome scenery. **New Game**
+Last Legionary opens to the main menu over the original Rome scenery. **New Game**
 creates a fresh slot in Rome. **Continue** opens the most recently saved slot
 and **Load Game** lists all slots. Each slot gets a unique Roman-themed name
 drawn from 48 adjectives and 48 nouns. Use **Delete** beside a slot and confirm
@@ -913,7 +913,7 @@ door holds, the Alpine round trip and westbound return routes. Screenshots go to
 
 ## Hosting
 
-[Play The Last Legionary](https://lastlegionary.megazear7.com/).
+[Play Last Legionary](https://lastlegionary.megazear7.com/).
 
 The Actions workflow `.github/workflows/pages.yml` deploys to GitHub Pages on every
 push to `main` (or manually via "Run workflow"). It uploads `docs/` as the Pages artifact
@@ -925,6 +925,6 @@ Netlify builds pull-request deploy previews.
 
 ## Project history
 
-“Roman Bot” was the original project name. It changed to “The Last Legionary” for
-release. The old name still appears in the GitHub repo name (`roman-bot-game`)
+“Roman Bot” was the original project name. The name changed to “Last Legionary”
+for release. The old name still appears in the GitHub repo name (`roman-bot-game`)
 and the Netlify project name (`roman-bot`).

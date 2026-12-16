@@ -56,7 +56,7 @@ export function createMenu({ saves, actions }) {
     if (page === 'home') {
       const latest = saves.list()[0];
       const main = mode === 'main';
-      heading.textContent = main ? 'The Last Legionary' : 'Game Menu';
+      heading.textContent = main ? 'Last Legionary' : 'Game Menu';
       const newGame = button(main ? 'New Game' : 'Start a New Game',
         () => launch(actions.newGame), { primary: main && !latest });
       const loadGame = button('Load Game', () => change('saves'), { disabled: main && !latest });
