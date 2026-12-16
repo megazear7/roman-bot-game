@@ -24,29 +24,37 @@ export function createStoryDialog({ ready, pause, resume, dismiss, reopen, rerea
   let closing = false;
   let readings = [];
   let readingIndex = 0;
+  let beatIndex = 0;
+  let initialSkipLabel;
 
   function animate(el, frames, duration, easing) {
     if (reducedMotion.matches || !el.animate) return Promise.resolve();
     return el.animate(frames, { duration, easing }).finished.catch(() => {});
   }
 
-  function read(story) {
-    heading.textContent = story.title;
-    body.textContent = story.text;
-    illustrate?.(story.illustration);
+  function read() {
+    const story = readings[readingIndex];
+    const beat = story.beats?.[beatIndex];
+    let skipLabel = readingIndex === 0 ? initialSkipLabel : '';
+    if (beat && story.skippable) skipLabel = 'Skip scene';
+    heading.textContent = beat?.title ?? story.title;
+    body.textContent = beat?.text ?? story.text;
+    illustrate?.(beat?.illustration ?? story.illustration);
+    next.textContent = beat && beatIndex === story.beats.length - 1 ? 'Keep playing' : 'Continue';
+    skip.hidden = !skipLabel;
+    if (skipLabel) skip.textContent = skipLabel;
     panel.scrollTop = 0;
     heading.focus({ preventScroll: true });
   }
 
   function show(story, skipLabel = '', archive = []) {
     readings = [story, ...archive.filter(entry => entry !== story)];
-    readingIndex = 0;
+    readingIndex = beatIndex = 0;
+    initialSkipLabel = skipLabel;
     browse.hidden = readings.length < 2;
-    skip.hidden = !skipLabel;
-    if (skipLabel) skip.textContent = skipLabel;
     root.hidden = false;
     pause();
-    read(story);
+    read();
     opening = Promise.all([
       animate(root, [{ opacity: 0 }, { opacity: 1 }], 230, 'ease-out'),
       animate(panel, [{ transform: 'translateY(14px) scale(.96)' }, { transform: 'none' }], 230, 'ease-out'),
@@ -67,12 +75,22 @@ export function createStoryDialog({ ready, pause, resume, dismiss, reopen, rerea
     resume();
   }
 
-  next.addEventListener('click', () => close());
+  function advance() {
+    if (closing || root.hidden || !ready()) return;
+    const beats = readings[readingIndex].beats;
+    if (!beats || beatIndex + 1 === beats.length) return close();
+    beatIndex++;
+    read();
+    opening = Promise.all([opening, animate(panel, [{ opacity: .35 }, { opacity: 1 }], 190, 'ease-out')]);
+  }
+
+  next.addEventListener('click', advance);
   skip.addEventListener('click', () => close(true));
   browse.addEventListener('click', () => {
     if (closing || !ready()) return;
     readingIndex = (readingIndex + 1) % readings.length;
-    read(readings[readingIndex]);
+    beatIndex = 0;
+    read();
   });
   reopenButton.addEventListener('click', () => {
     if (reopenButton.hidden || !root.hidden || !ready()) return;
@@ -92,7 +110,8 @@ export function createStoryDialog({ ready, pause, resume, dismiss, reopen, rerea
       event.preventDefault();
       if (!event.repeat) {
         if (document.activeElement === browse) browse.click();
-        else close(document.activeElement === skip);
+        else if (document.activeElement === skip) close(true);
+        else advance();
       }
     }
   }, true);

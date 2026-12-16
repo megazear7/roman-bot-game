@@ -110,6 +110,7 @@ export function createMenu({ saves, actions }) {
       const parchment = text('p', story.text);
       parchment.className = 'story-text';
       content.append(parchment, group('menu-footer',
+        ...(story.beats ? [button('Replay cinematic', () => close(() => actions.replay(story)))] : []),
         button('Back to Journal', () => change('journal'), { primary: true })));
     } else if (page === 'saves') {
       heading.textContent = 'Saved Games';
@@ -159,7 +160,7 @@ export function createMenu({ saves, actions }) {
   }
 
   // Keep the overlay modal until its last closing frame.
-  async function close() {
+  async function close(afterClose = actions.resume) {
     if (busy) return;
     busy = true;
     await Promise.all([
@@ -167,7 +168,7 @@ export function createMenu({ saves, actions }) {
       animate(panel, [{ transform: 'none' }, { transform: 'translateY(10px) scale(.98)' }], 180),
     ]);
     root.hidden = true;
-    actions.resume();
+    afterClose();
     busy = false;
   }
 

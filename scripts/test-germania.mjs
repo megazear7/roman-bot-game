@@ -204,7 +204,7 @@ test('all new rosters spawn from safe ground clear of entries, doors, respawns a
   }
 });
 
-test('Gibuld falls once, the rescue and both ending parchments save, and the family villa stays reachable', t => {
+test('Gibuld falls once, the rescue and victory save, and the family villa stays reachable', t => {
   deterministicSpawns(t);
   const g = fresh({ storiesSeen: beats.slice(0, 6), inventory: ['magic-sword'] });
   const { saved, sibling } = remember(g);
@@ -270,11 +270,14 @@ test('Gibuld falls once, the rescue and both ending parchments save, and the fam
   stand(g, g.screen.meal);
   tick(g);
   assert.equal(g.story.title, 'Game Won');
-  assert(g.story.skippable && g.story.illustration === 'meal');
+  assert(g.story.skippable && g.story.beats.length === 5);
   assert.deepEqual(seen(g), beats);
-  assert(flags.every(flag => saved().unlockedRoutes.includes(flag)));
+  const victory = saved();
+  assert(flags.every(flag => victory.unlockedRoutes.includes(flag)));
+  assert.equal(victory.location.screen, 'villa-3');
+  assert.deepEqual(victory.checkpoint, { level: 'villa', screen: 'villa-3', ...g.screen.flag });
 
-  restoreProgress(g, saved()); // Reload with the victory card open.
+  restoreProgress(g, victory); // Reload with the cinematic open.
   tick(g);
   assert(!g.story);
   assert.equal(reopenStory(g)?.id, 'game-won');
@@ -309,8 +312,8 @@ test('Gibuld falls once, the rescue and both ending parchments save, and the fam
   assert(other.enemies.some(e => e.alive && e.tier === 'king-gibuld'));
 });
 
-test('the reunion illustration moves the children and reduced motion shows the final pose immediately', () => {
-  function positions(elapsed, reducedMotion) {
+test('the reunion and ending illustrations reuse the children sprites and respect reduced motion', () => {
+  function positions(kind, elapsed, reducedMotion) {
     const children = [];
     const son = {}, daughter = {};
     let x;
@@ -320,21 +323,26 @@ test('the reunion illustration moves the children and reduced motion shows the f
       drawImage(image) { if (image === son || image === daughter) children.push(x); },
       createRadialGradient: () => ({ addColorStop() {} }),
     }, { get: (target, name) => target[name] ?? (() => {}) });
-    drawStoryIllustration(ctx, { idle: {}, 'kid-son': son, 'kid-daughter': daughter }, 'reunion', elapsed, reducedMotion);
+    drawStoryIllustration(ctx, { idle: {}, 'kid-son': son, 'kid-daughter': daughter }, kind, elapsed, reducedMotion);
     assert.equal(children.length, 2);
     return children;
   }
-  const start = positions(0, false);
-  const finish = positions(2, false);
+  const start = positions('reunion', 0, false);
+  const finish = positions('reunion', 2, false);
   assert(start[0] < finish[0] && start[1] > finish[1]);
-  assert.deepEqual(positions(0, true), finish);
-  assert.deepEqual(positions(1, true), finish);
+  for (const kind of ['reunion', 'pits', 'alps', 'homecoming', 'meal']) {
+    const finalPose = positions(kind, 2, false);
+    assert.deepEqual(positions(kind, 0, true), finalPose, kind);
+    assert.deepEqual(positions(kind, 1, true), finalPose, kind);
+    if (kind !== 'meal') assert.notDeepEqual(positions(kind, 0, false), finalPose, kind);
+  }
 });
 
 test('all Germania placeholders ship with final names, donor documentation and replacement paths', () => {
   const bots = ['alamanni-warrior-bot', 'forest-bot', 'marsh-bot', 'hillfort-guard-bot', 'king-gibuld'];
   assert.equal(chapterRooms.length, 32);
   assert.equal(bots.length + CHILD_SPRITES.length, 7);
+  assert(!Object.keys(M.placeholderAssets).some(name => name.startsWith('ending-')));
   const read = path => readFileSync(new URL(path, import.meta.url));
   const notes = read('../PLACEHOLDERS.md').toString().split('\n');
   assert(notes.some(line => line.includes('source-assets/gen8/<name>-raw.jpg')));

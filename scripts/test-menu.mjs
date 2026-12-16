@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createGame, restoreProgress } from '../docs/js/game.js';
+import { captureProgress, createGame, reopenStory, restoreProgress } from '../docs/js/game.js';
 import { createMenu } from '../docs/js/menu.js';
 import { render } from '../docs/js/render.js';
 import { journalEntries } from '../docs/js/story.js';
@@ -39,6 +39,10 @@ function menuFixture(t, game, reducedMotion = false) {
     ready: () => true,
     stats: () => ({ score: game.score, coins: game.coinCount }),
     journal: () => journalEntries(game.storiesSeen),
+    replay(story) {
+      assert(root.hidden);
+      events.push(reopenStory(game, story)?.id);
+    },
     muted: () => false,
     pause: () => events.push('pause'),
     resume: () => events.push('resume'),
@@ -140,4 +144,23 @@ test('empty Journal opens and returns without animations in reduced motion', asy
   await finish(0);
   assert.equal(heading.textContent, 'Game Menu');
   assert.deepEqual(animations, []);
+});
+
+test('Game Won in the Journal replays the ending from outside the villa without changing progress', async t => {
+  const game = createGame({ legacy: false });
+  restoreProgress(game, { storiesSeen: ['game-won'], unlockedRoutes: ['villa-arrived', 'game-won'] });
+  const before = captureProgress(game);
+  const { menu, root, content, heading, events, finish } = menuFixture(t, game, true);
+  root.hidden = true;
+  await menu.openPause();
+  content.children.at(-1).children.find(child => child.textContent === 'Journal').click();
+  await finish(0);
+  content.children.at(-1).children[0].children[0].click();
+  await finish(0);
+  assert.equal(heading.textContent, 'Game Won');
+  content.children.at(-1).children.find(child => child.textContent === 'Replay cinematic').click();
+  await finish(0);
+  assert.deepEqual(events, ['pause', 'game-won']);
+  assert.equal(game.story?.beats.length, 5);
+  assert.deepEqual(captureProgress(game), before);
 });

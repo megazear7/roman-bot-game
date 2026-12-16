@@ -404,9 +404,9 @@ export function replayableStory(g) {
   if (g.screen.chapter) return journalEntries(g.storiesSeen).findLast(entry => entry.chapter === g.screen.chapter);
 }
 
-export function reopenStory(g) {
-  const story = replayableStory(g);
-  if (story) openStory(g, story);
+export function reopenStory(g, story = replayableStory(g)) {
+  if (!story || !g.storiesSeen.has(story.id) || g.story || g.intro || g.interaction) return;
+  openStory(g, story);
   return story;
 }
 

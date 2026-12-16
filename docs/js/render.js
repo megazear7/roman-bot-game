@@ -198,12 +198,72 @@ export function drawStoryIllustration(ctx, img, illustration, elapsed, reducedMo
   const { width, height } = ctx.canvas;
   ctx.clearRect(0, 0, width, height);
   const x = width / 2, y = height - 15;
+  const progress = reducedMotion ? 1 : easeSlide(Math.min(1, elapsed / 1.5));
+  const step = reducedMotion ? 0 : Math.abs(Math.sin(elapsed * 18)) * (1 - progress) * 5;
+
+  if (illustration === 'pits') {
+    ctx.fillStyle = '#695044';
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = '#8f6b51';
+    ctx.fillRect(0, y, width, height - y);
+    ctx.fillStyle = '#281e1b';
+    ctx.beginPath();
+    ctx.roundRect(x + 68, 9, 98, y - 9, [45, 45, 0, 0]);
+    ctx.fill();
+    ctx.fillStyle = '#493830';
+    for (const dx of [133, 144, 155]) ctx.fillRect(x + dx, 29, 3, y - 29);
+    drawBareBot(ctx, img.idle, x - 54, y, .8, null, 1, 0, 0);
+    drawChild(ctx, img, 0, mix(x + 112, x - 6, progress), y - step);
+    drawChild(ctx, img, 1, mix(x + 153, x + 40, progress), y - step);
+    return;
+  }
+  if (illustration === 'alps') {
+    ctx.fillStyle = '#afc8cb';
+    ctx.fillRect(0, 0, width, height);
+    for (const [peak, top, color] of [[x - 115, 26, '#728c95'], [x + 4, 8, '#597581'], [x + 120, 22, '#6b8592']]) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(peak - 92, y);
+      ctx.lineTo(peak, top);
+      ctx.lineTo(peak + 106, y);
+      ctx.fill();
+      ctx.fillStyle = '#f4eee4';
+      ctx.beginPath();
+      ctx.moveTo(peak - 24, top + 20);
+      ctx.lineTo(peak, top);
+      ctx.lineTo(peak + 32, top + 23);
+      ctx.lineTo(peak + 7, top + 17);
+      ctx.lineTo(peak - 2, top + 23);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#a99476';
+    ctx.fillRect(0, y - 3, width, height - y + 3);
+    const groupX = mix(x - 42, x + 40, progress);
+    drawBareBot(ctx, img.idle, groupX + 52, y - step, .76, null, 1, 0, 0);
+    drawChild(ctx, img, 0, groupX - 4, y - step);
+    drawChild(ctx, img, 1, groupX - 50, y - step);
+    return;
+  }
+  if (illustration === 'homecoming') {
+    ctx.fillStyle = '#b98b60';
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = '#dfbd90';
+    ctx.fillRect(0, 4, width, 10);
+    ctx.fillRect(0, y, width, height - y);
+    for (const dx of [-169, 151]) {
+      ctx.fillRect(x + dx, 14, 17, y - 14);
+      ctx.fillRect(x + dx - 4, 13, 25, 6);
+    }
+  }
   if (illustration === 'meal') {
+    const light = ctx.createRadialGradient(x, y - 38, 5, x, y - 38, width / 2);
+    light.addColorStop(0, '#c68a4c');
+    light.addColorStop(1, '#3f2825');
+    ctx.fillStyle = light;
+    ctx.fillRect(0, 0, width, height);
     drawFamilyMeal(ctx, img, x, y, true);
     return;
   }
-  const progress = reducedMotion ? 1 : easeSlide(Math.min(1, elapsed / 1.5));
-  const step = reducedMotion ? 0 : Math.abs(Math.sin(elapsed * 18)) * (1 - progress) * 5;
   drawBareBot(ctx, img.idle, x - 95, y, .8, null, 1, 0, 0);
   drawWife(ctx, img.idle, x + 45, y);
   drawChild(ctx, img, 0, mix(x - 141, x - 20, progress), y - step);

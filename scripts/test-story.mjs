@@ -289,6 +289,80 @@ test('the reunion Skip scene button dismisses the animated parchment and sends t
   assert(game.unlockedRoutes.has('villa-arrived'));
 });
 
+test('the ending advances through five cards, restores villa free play, and can be replayed and skipped', async t => {
+  const animations = [];
+  const { elements, window } = storyElements(t, animations);
+  const screen = screenAt(LEVELS.villa, 2);
+  const game = gameWithProgress({
+    location: { level: 'villa', screen: screen.id, ...screen.meal, facing: 'right' },
+    unlockedRoutes: ['villa-arrived'],
+  });
+  const illustrations = [];
+  const dismissals = [];
+  let writes = 0;
+  game.onProgress = () => writes++;
+  const dialog = createStoryDialog({
+    ready: () => true,
+    reducedMotion: { matches: true },
+    pause() {},
+    resume() {},
+    dismiss(skip) { dismissals.push(skip); assert(dismissStory(game)); },
+    reopen: () => reopenStory(game),
+    reread: chapter => journalEntries(game.storiesSeen).filter(story => story.chapter === chapter).reverse(),
+    illustrate: kind => illustrations.push(kind),
+  });
+  const click = id => elements[id].dispatchEvent(new Event('click'));
+  const key = (key, code = key) => window.dispatchEvent(Object.assign(
+    new Event('keydown', { cancelable: true }), { key, code },
+  ));
+  update(game, STEP, idle());
+  assert.equal(game.story?.id, 'game-won');
+  const won = captureProgress(game);
+  dialog.show(game.story, 'Skip scene');
+  const cards = [
+    ['Game Won', 'With Gibuld’s key you open the cell. Your son and daughter rush into your arms.', 'pits'],
+    ['Over the Alps', 'You lead the children over the Alpine passes and down the old road into Italy.', 'alps'],
+    ['Home at the Villa', 'Their mother is waiting at the villa. The children run to her across the courtyard.', 'homecoming'],
+    ['At Supper', 'By lamplight you break bread together. The children tell their mother how far they have come.', 'meal'],
+    ['Finis', 'Your family is safe. The road from the villa is yours to travel.', undefined],
+  ];
+  for (const [i, [title, caption, illustration]] of cards.entries()) {
+    assert(dialog.isOpen());
+    assert.equal(elements['story-heading'].textContent, title);
+    assert.equal(elements['story-text'].textContent, caption);
+    assert.equal(illustrations.at(-1), illustration);
+    assert(!elements['story-skip'].hidden);
+    assert.equal(elements['story-next'].textContent, i === 4 ? 'Keep playing' : 'Continue');
+    update(game, STEP, { moveX: 1 });
+    assert.deepEqual(captureProgress(game), won);
+    if (i === 0) key('Enter');
+    else if (i === 1) key(' ', 'Space');
+    else click('story-next');
+  }
+  await new Promise(setImmediate);
+  assert(!dialog.isOpen());
+  assert.deepEqual(dismissals, [false]);
+  assert.equal(game.screen.id, 'villa-3');
+  update(game, STEP, { moveX: 1 });
+  assert(game.player.x > won.location.x);
+  assert.equal(game.story, null);
+
+  const beforeReplay = captureProgress(game);
+  dialog.syncReopen(true);
+  click('story-reopen');
+  assert.equal(elements['story-heading'].textContent, 'Game Won');
+  click('story-next');
+  assert.equal(elements['story-heading'].textContent, 'Over the Alps');
+  click('story-skip');
+  await new Promise(setImmediate);
+  assert(!dialog.isOpen());
+  assert.equal(game.story, null);
+  assert.deepEqual(dismissals, [false, true]);
+  assert.deepEqual(captureProgress(game), beforeReplay);
+  assert.equal(writes, 1);
+  assert.deepEqual(animations, []);
+});
+
 test('the parchment keeps keyboard input and focus until its closing animation finishes', async t => {
   const animations = [];
   const { elements, window } = storyElements(t, animations);

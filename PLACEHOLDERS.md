@@ -98,7 +98,8 @@ replacement backgrounds at `source-assets/gen8/<name>-raw.jpg` or
 Run `./scripts/optimize-assets --gen8` to build the WebPs and clear the
 manifest placeholder entries for assets with replacement art. The wife uses
 the existing wife rendering from the Ostia voyage. The meal table and food
-use temporary canvas shapes.
+use temporary canvas shapes. The ending cinematic draws its scenery on canvas
+and uses the existing family art listed below for the children.
 
 | Final asset | Stands in for | Reuses |
 | --- | --- | --- |

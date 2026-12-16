@@ -1655,7 +1655,13 @@ VILLA[2].flag = { x: 856, y: 456 };
 VILLA[2].stories = [germaniaStory('game-won', 'Game Won',
   'At supper your children tell their mother about the journey home. She passes you the bread. Your family is safe, and you have won the game. The road from the villa back to the countryside is open whenever you wish to explore.',
   { requires: 'villa-arrived', at: { ...VILLA[2].meal, radius: 170 }, unlocks: 'game-won',
-    checkpoint: true, illustration: 'meal', skippable: true })];
+    checkpoint: true, skippable: true, beats: [
+      { illustration: 'pits', text: 'With Gibuld’s key you open the cell. Your son and daughter rush into your arms.' },
+      { title: 'Over the Alps', illustration: 'alps', text: 'You lead the children over the Alpine passes and down the old road into Italy.' },
+      { title: 'Home at the Villa', illustration: 'homecoming', text: 'Their mother is waiting at the villa. The children run to her across the courtyard.' },
+      { title: 'At Supper', illustration: 'meal', text: 'By lamplight you break bread together. The children tell their mother how far they have come.' },
+      { title: 'Finis', text: 'Your family is safe. The road from the villa is yours to travel.' },
+    ] })];
 const GERMANIA = [
   ...TREVERORUM, ...LIMES_RHINE, ...SILVA_HERCYNIA, ...TEUTOBURG, ...HILLFORT,
   ...HILLFORT_PITS_UPPER, ...HILLFORT_PITS_LOWER, ...VILLA,

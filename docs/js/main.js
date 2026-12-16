@@ -94,6 +94,7 @@ const storyDialog = createStoryDialog({
     illustrationStart = undefined;
     storyArt.hidden = !kind;
     if (kind) {
+      storyArtContext?.clearRect(0, 0, storyArt.width, storyArt.height);
       loadChildren().catch(() => { /* keep the parchment readable if artwork fails */ });
     }
   },
@@ -470,6 +471,10 @@ const menu = createMenu({ saves, actions: {
   activeId: () => activeId,
   stats: () => ({ score: game.score, coins: game.coinCount }),
   journal: () => journalEntries(game.storiesSeen),
+  replay(story) {
+    if (reopenStory(game, story)) storyDialog.show(story);
+    else resumePlay();
+  },
   pause: pauseForMenu,
   resume: resumePlay,
   main: returnToMain,
