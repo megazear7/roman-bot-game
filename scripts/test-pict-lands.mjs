@@ -5,7 +5,7 @@ import M from '../docs/js/asset-manifest.js';
 import { ENEMY_TIERS } from '../docs/js/enemy-tiers.js';
 import {
   ATTACK, COASTAL_PRICE, PLAYER_H, VOYAGE_DURATION, bookCoastalPassage, buyService,
-  canBuyRepair, captureProgress, closeInteraction, coastalDestinations, createGame,
+  acceptPassage, canBuyRepair, captureProgress, closeInteraction, coastalDestinations, createGame,
   dismissStory, giveItem, goToLevel, heartIsShielded, nearbyHoldTarget, restoreProgress,
   startGame, travelEdge, update,
 } from '../docs/js/game.js';
@@ -183,6 +183,11 @@ test('the village gate, Egypt boss and family rescue persist in Journal order pe
   assert(g.screen.villagers.filter(v => v.x > g.player.x).length >= 2);
   assert.equal(g.story.id, 'chief-nemesis');
   dismissStory(g);
+  const chief = g.screen.doors.find(door => door.chief);
+  hold(g, chief);
+  assert.equal(g.story.id, 'chief-nemesis');
+  assert.equal(g.interaction, null);
+  dismissStory(g);
   run(g, 2, { moveX: 1, jumpHeld: true });
   assert(g.player.x + g.player.w / 2 <= g.screen.gate.x);
   assert(!travelEdge(g, 'right'));
@@ -213,6 +218,10 @@ test('the village gate, Egypt boss and family rescue persist in Journal order pe
   tick(g);
   assert.equal(g.story.id, 'chief-opens-village');
   dismissStory(g);
+  hold(g, chief);
+  assert.equal(g.story.id, 'chief-opens-village');
+  assert.equal(g.interaction, null);
+  dismissStory(g);
   assert(travelEdge(g, 'right'));
   settle(g);
   assert(travelEdge(g, 'right'));
@@ -227,12 +236,84 @@ test('the village gate, Egypt boss and family rescue persist in Journal order pe
   assert(g.unlockedRoutes.has('wife-freed'));
   assert.deepEqual(journalEntries(g.storiesSeen).filter(story => story.id !== 'rome-intro')
     .map(story => story.id), ['chief-nemesis', 'nemesis-defeated', 'chief-opens-village', 'wife-beyond-rhine']);
+
+  assert(goToLevel(g, 'pict-village', 'west'));
+  hold(g, chief);
+  assert.equal(g.story.id, 'chief-opens-village');
+  assert.equal(g.interaction, null);
+  dismissStory(g);
+  assert(travelEdge(g, 'left'));
+  settle(g);
+  const balance = g.coinCount;
+  assert(travelEdge(g, 'right'));
+  settle(g);
+  assert.equal(g.screen.id, 'north-coast-5');
+  assert(g.unlockedRoutes.has('coastal-travel'));
+  tick(g);
+  assert(g.voyage);
+  run(g, VOYAGE_DURATION);
+  settle(g);
+  tick(g);
+  assert.equal(g.screen.id, 'docks-2');
+  assert.equal(g.story.id, 'ostia-family-voyage');
+  assert.equal(g.coinCount, balance);
+  assert(saves.load(slot).progress.unlockedRoutes.includes('family-voyage-arrived'));
+
   restoreProgress(g, saves.load(other).progress);
   assert(!g.unlockedRoutes.has('wife-freed'));
   assert(!g.unlockedRoutes.has('nemesis-defeated'));
   visit(g, 'pyramid-d3', 5);
   run(g, 16);
   assert(g.enemies.some(e => e.alive && e.tier === boss.tier));
+});
+
+test('the chief offers repeatable 20-coin passage after the family voyage and saves the paid arrival', () => {
+  const g = fresh();
+  const saves = createSaveStore();
+  const slot = saves.create({
+    coinCount: 19,
+    passageOffered: true,
+    unlockedRoutes: ['nemesis-defeated', 'village-open', 'wife-freed', 'coastal-travel', 'family-voyage-arrived'],
+    storiesSeen: ['chief-nemesis', 'chief-opens-village', 'wife-beyond-rhine', 'ostia-family-voyage'],
+  });
+  restoreProgress(g, saves.load(slot).progress);
+  g.onProgress = () => saves.update(slot, captureProgress(g));
+
+  function greetChief() {
+    assert(goToLevel(g, 'pict-village', 'west'));
+    hold(g, g.screen.doors.find(door => door.chief));
+    assert.equal(g.story, null);
+    assert.equal(g.interaction?.kind, 'passage');
+    assert.equal(g.interaction.passage.price, 20);
+  }
+
+  greetChief();
+  const { x, y } = g.player;
+  run(g, .25, { moveX: 1, jumpHeld: true, attack: true, doorHeld: true });
+  assert.deepEqual([g.player.x, g.player.y], [x, y]);
+  assert(!travelEdge(g, 'left'));
+  assert(!acceptPassage(g));
+  assert.equal(g.coinCount, 19);
+  closeInteraction(g);
+
+  g.coinCount = 40;
+  for (const remaining of [20, 0]) {
+    greetChief();
+    assert(acceptPassage(g));
+    assert(!acceptPassage(g));
+    assert.equal(g.coinCount, remaining);
+    const paid = saves.load(slot).progress;
+    assert.equal(paid.coinCount, remaining);
+    assert.equal(paid.location.level, 'docks');
+    assert.equal(paid.location.screen, 'docks-1');
+    const arrival = LEVELS.docks.entries.boat;
+    settle(g);
+    assert.equal(g.screen.id, 'docks-1');
+    assert.deepEqual([g.player.x, g.player.y], [arrival.x, arrival.y]);
+    restoreProgress(g, paid);
+    assert.equal(g.screen.id, 'docks-1');
+    assert.deepEqual([g.player.x, g.player.y], [arrival.x, arrival.y]);
+  }
 });
 
 test('Egyptian armor is a saved second shield and the merchant repairs one shield per five coins', () => {

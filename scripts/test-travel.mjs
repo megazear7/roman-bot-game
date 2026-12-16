@@ -636,17 +636,18 @@ for (let i = 0; i < 2; i++) {
 }
 advance(1);
 assert.equal(g.state, 'over');
-assert.deepEqual([g.score, g.coinCount], [25 * expectedCoins, expectedCoins]);
+const keptCoins = Math.ceil(expectedCoins / 2);
+assert.deepEqual([g.score, g.coinCount], [25 * expectedCoins, keptCoins]);
 startGame(g);
-assert.deepEqual([g.score, g.coinCount], [0, 0]);
+assert.deepEqual([g.score, g.coinCount], [0, keptCoins]);
 assert(goToLevel(g, 'rome', 'start'));
 assert(g.coins.every(coin => coin.alive));
 peaceful();
 touchCoin(firstCoin);
-assert.deepEqual([g.score, g.coinCount], [25, 1]);
+assert.deepEqual([g.score, g.coinCount], [25, keptCoins + 1]);
 cross(travelEdge, 'right', 'screen-2');
 assert(g.coins[0].alive);
-console.log('PASS coins persist through edge and door travel, heart loss and time, and reset after game over');
+console.log('PASS coins persist through travel and heart loss, the wallet is halved at death, and pickups return after restart');
 
 const random = Math.random;
 try {
