@@ -209,6 +209,7 @@ plus `docs/js/asset-manifest.js` for the game.
 ./scripts/optimize-assets --mountain-trails  # Alpine Heights and Gaul pass WebPs
 ./scripts/optimize-assets --gen4     # armor, shield, merchant, general and soldier WebPs
 ./scripts/optimize-assets --gen5     # northern backgrounds, enemies, quest art and glowing blade sheets
+./scripts/optimize-assets --gen6     # Judaea backgrounds and sprites
 ./scripts/optimize-assets --egypt    # Egypt backgrounds, ship, entrances and scarab
 ./scripts/optimize-assets --north-africa  # Carthage backgrounds
 ./scripts/optimize-assets --rhine   # Rhine frontier backgrounds
@@ -452,8 +453,8 @@ floating heart. The sixth has a checkpoint flag and stairs to the Deep Catacombs
 Hold at the stairs in the last Catacombs room to descend into The Abyss Crypts.
 Walk west out of the first room of either depth to return beside the stairs
 one level up. Both depths offer coins along the route and a heart and hold-to-save
-checkpoint flag in the final room. The red-lit door is sealed and the last Abyss
-chamber ends at a wall.
+checkpoint flag in the final room. The last Abyss chamber has no enemies and
+ends at a wall beside the sealed red-lit door.
 
 Chasms break up the floors in both depths, and the fifth Catacombs room has a
 pit in its lower walkway. A fall costs one heart and returns the bot to safe
@@ -461,8 +462,9 @@ ground on the current room's arrival side with brief invulnerability. Collected
 items, score and the saved checkpoint carry through a fall. Losing the last
 heart ends the run. To climb west out of the second Catacombs room, jump toward
 the floating shelf from the lower floor, reverse when you touch its face, then
-steer back onto the shelf. The Abyss has a stronger vignette, with the platform
-lips and actors drawn above it.
+steer back onto the shelf. In `dungeon3-5`, use the raised stone platform to
+jump back to the west ledge. The Abyss has a stronger vignette, with the
+platform lips and actors drawn above it.
 
 The snowy stairs on the western terrace of `fields-5` replace the old Alps
 sign. Hold at the arch to climb into the caves. Walk west out of the first
@@ -555,7 +557,7 @@ on its screen or from the pause menu's **Journal**.
 
 | Region | Enemies on screens 1–5 | Coins on screens 1–5 | Heart | Flag |
 | --- | --- | --- | --- | --- |
-| Coast of Gaul | Slime · Gaul bot and slime · Gaul bot and 2 slimes · 2 Gaul bots and slime · none | 3, 3, 4, 4, 4 | Screen 4, above the camp road | Screen 5, east of the gangplank |
+| Coast of Gaul | Slime · Gaul bot and slime · Gaul bot and 2 slimes · 2 Gaul bots and slime · none | 3, 3, 4, 4, 0 | Screen 4, above the camp road | Screen 5, east of the gangplank |
 | Coast of Britain | Slime · Britain bot and slime · 2 Britain bots and slime · 2 Britain bots and 2 slimes · 3 Britain bots and slime | 3, 3, 4, 4, 5 | Screen 2, above the lookout path | Screen 5, at the east road |
 | Hadrian's Wall | 2, 3, 4, 4, 4 Pict raiders | 3, 4, 4, 5, 5 | Screen 3, below the watchtower | Screen 5, east of the open gate |
 
@@ -598,7 +600,9 @@ The first visit to the jetty unlocks the coastal network per save slot and plays
 the free voyage to Ostia with the wife. She will return home to rebuild while the
 hero continues looking for the children. **Home to Ostia** records that farewell
 in the Journal. Reduce Motion shows a stationary ship during the short departure.
-The game resumes on the raised walkway of `docks-2`.
+The game resumes on the raised walkway of `docks-2`. After this voyage,
+the Pict chief offers repeatable passage to the barge landing on `docks-1`
+for 20 coins.
 
 Visit a port’s screen to discover it. Older slots also recover port discoveries
 from the coastal clues already in their Journal. After the first voyage, stand at its
@@ -616,6 +620,45 @@ still run their normal routes.
 | Coast of Gaul | `gaul-coast-5` | Between the general and Britain’s gangplank at `(748, 441)` |
 | Coast of Britain | `britain-coast-1` | West of the Gaul gangplank at `(68, 452)` |
 | Pict North Coast | `north-coast-5` | Below the jetty at `(787, 451)` |
+| Caesarea Maritima | `caesarea-1` | West quay at `(304, 432)`, unlocked by the Roman deserter |
+
+### Chapter I · Judaea
+
+After the voyage back to Ostia, follow the Mountain Pass to the Rhine
+Frontier. The Roman deserter waits on the low stone crossing of `rhine-5`
+at `(480, 482)`, west of the palisade and checkpoint. Hold the action
+control by him to learn where Zenon of Tyre took the children. The
+conversation adds Caesarea Maritima to the ports for that save. Return
+to any booking sign and pay the usual 50 coins to sail to Caesarea.
+
+| Route | Screens | How to proceed |
+| --- | --- | --- |
+| Caesarea Maritima | `caesarea-1` through `caesarea-5` | Land at the west quay. Follow the dockworker’s clue and head east. |
+| Judaean Hills | `judaean-hills-1` through `judaean-hills-5` | Follow the road east into Hierosolyma. |
+| Hierosolyma | `hierosolyma-1` through `hierosolyma-5` | Hold the action control beside Zenon at `(498, 468)` on the final screen. |
+| Prison of the Praetorium | `praetorium-prison-1-1` through `praetorium-prison-1-3` | Start in the cells with your equipment. Go east and use the cistern stairs. |
+| Cisterns | `praetorium-prison-2-1` through `praetorium-prison-2-3` | Go east and hold the action control at the outlet at `(797, 460)`. |
+| Wilderness of Judaea | `wilderness-1` through `wilderness-5` | Take the optional road east from Hierosolyma. Hold at the Masada entrance on screen 5. |
+| Masada | `masada-1-1` through `masada-1-3`, then `masada-2-1` through `masada-2-3` | Take the stairs to the lower ruins and jump for the Lorica of Legio X Fretensis on the last screen. |
+
+Zenon admits he sold the children to Gibuld, king of the Alamanni, and
+signals the city guards. The first capture sets a checkpoint in the
+Praetorium cells. At the cistern outlet, Vandal slavers seize the hero
+and take him in chains to Hispania. After the second capture, play
+resumes at a new checkpoint on the Caesarea docks. Chapter II opens
+in a later update. The prison can then be revisited via its entrance
+on `hierosolyma-5`.
+
+Each capture parchment offers **Continue** and **Skip scene**. Reduce
+Motion shows the captors already in position. Reloading after a capture
+parchment has opened resumes with the transfer. The Journal saves each
+beat per slot. On a screen with a seen Judaea clue, open **Story** and
+choose **Next clue** to read the other Judaea parchments.
+
+The Lorica shields one additional heart, up to three with the two earlier
+armor pieces. The merchants in Alexandria and Gaul repair one damaged shield
+for five coins. See [PLACEHOLDERS.md](PLACEHOLDERS.md) for the final Judaea art
+and its source filenames.
 
 ### Egypt
 
@@ -624,8 +667,8 @@ ship. The matching gangplank on Alexandria screen 1 sails back to the same quay.
 In `alexandria-2`, stand at the orange merchant's stall near the middle of
 the street at `(505, 477)` and hold the action control to open the shop.
 Restore one missing heart for 10 coins, or repair a spent shield for 5 coins
-if you own either set of armor. Each repair restores one shield. The shop pauses play and saves the updated balance
-and health with each purchase. Choose **Leave shop** or press `Escape` to close.
+if you have a damaged armor shield. The shop pauses play and saves the updated
+balance and health with each purchase. Choose **Leave shop** or press `Escape` to close.
 
 Walk east through Alexandria's gate to the Desert and across the Giza plateau to
 the Great Pyramid. Both surface boundaries work in either direction.
@@ -819,9 +862,9 @@ frost bots have separate sheets for their first and second hits. Each tier's
 enemy with a missing or unavailable sheet shows a crack overlay.
 
 Each Deep Catacombs room has three enemy slots, one regular skeleton and two
-elites. Each Abyss Crypts room has four slots, one regular and three elites,
-with 20% faster patrol and chase movement. Spawns wait for a clear spot on
-solid ground away from the bot and stairs.
+elites. The first five Abyss Crypts rooms have four slots each, one regular
+and three elites, with 20% faster patrol and chase movement. Spawns wait for a
+clear spot on solid ground away from the bot and stairs.
 
 ## PWA (installable, fullscreen)
 
@@ -870,6 +913,10 @@ Burial Mounds stairs, sword damage, both shields, the village gates, the
 per-slot Northman defeat and Journal clues, and the first voyage and paid
 port routes. The level checker verifies the new item jumps and both directions
 through every new screen.
+The Judaea tests cover the deserter’s per-slot unlock, the 50-coin booking,
+both captures and reloads, the prison returns, Journal entries, the Lorica,
+and the 42 chapter art assets. The travel test and level checker exercise
+all 32 Judaea screens in both directions.
 The deeper dungeon tests cover walking into pits, respawning on the arrival bank,
 preserving checkpoints and pickups, game over, and ground and stair clearance
 for both skeleton rosters. The level checker verifies the westbound wall-jump

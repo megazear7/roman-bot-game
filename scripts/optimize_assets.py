@@ -325,11 +325,15 @@ def save_room_backgrounds(prefix, paintings):
     backgrounds = {}
     for i, painting in enumerate(paintings, 1):
         name = f"{prefix}-{i}"
-        image = Image.fromarray(np.uint8(np.clip(np.rint(painting), 0, 255)))
-        image.save(os.path.join(OUT, f"{name}.webp"), quality=82, method=6)
-        backgrounds[name] = {"image": f"./assets/{name}.webp"}
+        backgrounds[name] = save_room_background(name, painting)
 
     return backgrounds
+
+
+def save_room_background(name, painting):
+    image = Image.fromarray(np.uint8(np.clip(np.rint(painting), 0, 255)))
+    image.save(os.path.join(OUT, f"{name}.webp"), quality=82, method=6)
+    return {"image": f"./assets/{name}.webp"}
 
 
 def door_sprite(raw, name, source_name=None):
@@ -695,6 +699,70 @@ def build_gen5_backgrounds():
     return backgrounds
 
 
+GEN6_BACKGROUNDS = {
+    "caesarea": ("carthage", (1, 2, 3, 4, 5)),
+    "judaean-hills": ("highlands", (1, 2, 3, 4, 5)),
+    "hierosolyma": ("gaul-coast", (1, 2, 3, 4, 5)),
+    "praetorium-prison-1": ("burial-mounds-1", (1, 2, 3)),
+    "praetorium-prison-2": ("burial-mounds-3", (1, 2, 3)),
+    "wilderness": ("desert", (1, 2, 3, 4, 5)),
+    "masada-1": ("pyramid-d1", (1, 2, 3)),
+    "masada-2": ("pyramid-d2", (1, 2, 3)),
+}
+GEN6_SPRITES = {
+    "doors": {"zenon-trader": None, "vandal-slaver": "pict-villager"},
+    "bots": dict.fromkeys(("caesarea-bot", "judaean-hills-bot", "city-guard-bot",
+                           "prison-bot", "cistern-rat-bot", "wilderness-bot")) |
+            {"masada-bot": "barrow-guardian-bot"},
+    "equipment": {"lorica-x-fretensis": "pyramid-armor"},
+}
+
+
+def build_gen6(manifest):
+    raw = os.path.join(SRC, "gen6")
+    placeholders = {}
+    for region, (source, rooms) in GEN6_BACKGROUNDS.items():
+        paintings = {}
+        for i, room in enumerate(rooms, 1):
+            name = f"{region}-{i}"
+            original = f"{source}-{room}"
+            target = os.path.join(OUT, f"{name}.webp")
+            jpg = os.path.join(raw, f"{name}-raw.jpg")
+            png = os.path.join(raw, f"{name}-raw.png")
+            if os.path.isfile(jpg) or os.path.isfile(png):
+                with Image.open(jpg if os.path.isfile(jpg) else png) as image:
+                    painting = image.convert("RGB").resize((960, 540), Image.Resampling.LANCZOS)
+                    paintings[i] = np.array(painting, dtype=np.float32)
+            else:
+                placeholders[name] = original
+                donor = os.path.join(OUT, f"{original}.webp")
+                with Image.open(donor) as image:
+                    if image.size != (960, 540):
+                        image.convert("RGB").resize((960, 540), Image.Resampling.LANCZOS).save(
+                            target, quality=82, method=6)
+                    else:
+                        shutil.copyfile(donor, target)
+            manifest["backgrounds"][name] = {"image": f"./assets/{name}.webp"}
+        # Rooms within a region slide together. Region and floor changes fade.
+        for i in paintings:
+            if i + 1 in paintings:
+                match_room_seams([paintings[i], paintings[i + 1]])
+        for i, painting in paintings.items():
+            name = f"{region}-{i}"
+            manifest["backgrounds"][name] = save_room_background(name, painting)
+    for group, sprites in GEN6_SPRITES.items():
+        for name, original in sprites.items():
+            if original and not os.path.isfile(os.path.join(raw, f"{name}-raw.png")):
+                placeholders[name] = original
+                shutil.copyfile(os.path.join(OUT, f"{original}.webp"), os.path.join(OUT, f"{name}.webp"))
+                meta = next(assets[original] for assets in
+                            (manifest["bots"], manifest["equipment"]) if original in assets)
+                manifest[group][name] = {**meta, "src": f"./assets/{name}.webp"}
+            else:
+                manifest[group][name] = coast_sprite("gen6", name)
+    manifest["placeholderAssets"] = placeholders
+
+
 def magic_blade_sheet(meta):
     # The steel blade is near-neutral RGB. Bronze, skin and the eyes fall
     # outside this mask. Keep the existing poses and anchors for every clip.
@@ -739,6 +807,7 @@ def main():
     mode.add_argument("--coasts", action="store_true", help="only build coast and Wall art and replacement monsters")
     mode.add_argument("--gen4", action="store_true", help="only build armor, shield, merchant and Roman NPC art")
     mode.add_argument("--gen5", action="store_true", help="only build the northern lands and quest art")
+    mode.add_argument("--gen6", action="store_true", help="only build Judaea art and placeholders")
     mode.add_argument("--wounded", action="store_true", help="only build wounded enemy sheets")
     mode.add_argument("--hearts", action="store_true", help="only build collectible heart art and sound")
     mode.add_argument("--coins", action="store_true", help="only draw and optimize the Roman coin sheet")
@@ -815,6 +884,8 @@ def main():
         manifest["backgrounds"].update(build_gen5_backgrounds())
         for group, names in (("bots", GEN5_BOTS), ("doors", GEN5_DOORS), ("equipment", GEN5_EQUIPMENT)):
             manifest[group].update({name: coast_sprite("gen5", name) for name in names})
+    if full_build or args.gen6:
+        build_gen6(manifest)
     if full_build or args.gen5 or (args.idle and "magicBlade" in manifest):
         manifest["magicBlade"] = {
             "idle": magic_blade_sheet(manifest["idle"]),
@@ -825,7 +896,7 @@ def main():
         f.write("// Generated by scripts/optimize-assets. Do not edit by hand.\n")
         f.write("export default " + json.dumps(manifest, indent=2) + ";\n")
 
-    if args.levels or args.gen4 or args.gen5:
+    if args.levels or args.gen4 or args.gen5 or args.gen6:
         return
 
     if full_build or args.coins:

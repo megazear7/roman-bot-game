@@ -13,8 +13,13 @@ export const ITEMS = {
   },
   'pyramid-armor': {
     name: 'Egyptian Armor',
-    description: 'Shields the second-to-last heart alongside Bronze Armor, or the last heart on its own. It returns on checkpoint restart and costs five coins to repair in Alexandria.',
+    description: 'Shields the second-to-last heart alongside Bronze Armor, or the last heart on its own. The shield returns after a game-over restart and costs five coins to repair at a merchant.',
     sprite: M.equipment['pyramid-armor'],
+  },
+  'lorica-x-fretensis': {
+    name: 'Lorica of Legio X Fretensis',
+    description: 'Shields one additional heart. The shield returns after a game-over restart and costs five coins to repair at a merchant.',
+    sprite: M.equipment['lorica-x-fretensis'],
   },
   armor: {
     name: 'Bronze Armor',
