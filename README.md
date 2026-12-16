@@ -210,6 +210,7 @@ plus `docs/js/asset-manifest.js` for the game.
 ./scripts/optimize-assets --gen5     # northern backgrounds, enemies, quest art and glowing blade sheets
 ./scripts/optimize-assets --gen6     # Judaea backgrounds, sprites and current placeholders
 ./scripts/optimize-assets --gen7     # Hispania backgrounds, sprites and current placeholders
+./scripts/optimize-assets --gen8     # Germania backgrounds, sprites and current placeholders
 ./scripts/optimize-assets --egypt    # Egypt backgrounds, ship, entrances and scarab
 ./scripts/optimize-assets --north-africa  # Carthage backgrounds
 ./scripts/optimize-assets --rhine   # Rhine frontier backgrounds
@@ -672,10 +673,33 @@ available. [The Royal Armouries on the gladiatorial games](https://royalarmourie
 
 The Journal records each new story when its parchment first opens. Use **Story**
 and **Next clue** to reread the chapter’s seen entries. The final crossing
-automatically saves a checkpoint at the enemy-free watch post on `pyrenaei-5`
-before **The Story Continues** opens. You can retrace the route from there.
+automatically saves a checkpoint at the enemy-free watch post on `pyrenaei-5`.
+Read **Across the Pyrenees** and continue east to start Chapter III.
 All 25 backgrounds and six sprites are temporary. See
 [PLACEHOLDERS.md](PLACEHOLDERS.md#hispania) for their final names, donors, and raw
+replacement paths.
+
+### Chapter III · Germania
+
+| Route | Screens | How to proceed |
+| --- | --- | --- |
+| Augusta Treverorum | `treverorum-1` to `treverorum-5` | Cross the imperial city and walk east into the Rhine Frontier. |
+| Rhine Frontier and crossing | Existing `rhine-1` to `rhine-5`, then `limes-rhine-1` to `limes-rhine-3` | Walk east past the palisade to the crossing. Walk west from the crossing to return to the frontier. The trail sign on `rhine-1` still leads back to the Mountain Pass to Gaul. The route into the forest opens after **Across the Pyrenees**. |
+| Silva Hercynia | `silva-hercynia-1` to `silva-hercynia-5` | Follow the wagon tracks through the forest to the marshes. |
+| Saltus Teutoburgiensis | `teutoburg-1` to `teutoburg-5` | Follow the causeway to the hillfort. |
+| Gibuld’s Hillfort | `hillfort-1` to `hillfort-5` | Hold at the stairs on the last screen to enter the pits. |
+| Hillfort pits | `hillfort-pits-1-1` to `hillfort-pits-1-3`, then `hillfort-pits-2-1` to `hillfort-pits-2-3` | Take the second staircase to the lower chambers. Defeat King Gibuld in the last chamber to free the children. |
+| The Family Villa | `villa-1` to `villa-3` | Continue or skip the reunion parchment to arrive at the villa. Approach the supper table on the final screen for **Game Won**. |
+
+Gibuld stays defeated in that save slot. The rescue, reunion, arrival at the villa,
+and victory save automatically. The other Germania parchments and **Game Won**
+appear in the Journal, and **Story** and **Next clue** let you reread them.
+The reunion animation respects reduced motion. You can walk west from the villa
+to the Italian Countryside and use the villa road sign on `fields-3` to return.
+The villa has no enemies and remains accessible after the ending.
+
+All 32 new backgrounds and seven new sprites are temporary. See
+[PLACEHOLDERS.md](PLACEHOLDERS.md#germania) for filenames, donors, and raw
 replacement paths.
 
 ### Egypt
@@ -938,6 +962,10 @@ all 32 Judaea screens in both directions.
 The Hispania tests cover the ship transfer from Judaea, ordered arena waves,
 the champion and rudis award, the escape route in both directions, per-slot
 Journal and reload behavior, the final checkpoint, and all 31 placeholders.
+The Germania tests cover the Pyrenees continuation, the two-way Rhine join,
+the forest, marsh and hillfort routes, safe enemy placement, both pit depths,
+Gibuld’s defeat, the children’s rescue, per-slot ending and reload behavior,
+the villa return road, and all 39 placeholders.
 The deeper dungeon tests cover walking into pits, respawning on the arrival bank,
 preserving checkpoints and pickups, game over, and ground and stair clearance
 for both skeleton rosters. The level checker verifies the westbound wall-jump

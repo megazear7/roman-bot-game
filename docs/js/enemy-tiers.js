@@ -41,6 +41,14 @@ function patrolBot(id, width, height, hp, contactDamage, speed, score, color) {
 }
 
 export const ENEMY_TIERS = {
+  'alamanni-warrior-bot': patrolBot('alamanni-warrior-bot', 68, 85, 6, 2, [113, 143], 85, '#e5bb91'),
+  'forest-bot': patrolBot('forest-bot', 62, 79, 7, 2, [121, 151], 95, '#b8d9a5'),
+  'marsh-bot': patrolBot('marsh-bot', 66, 83, 8, 2, [125, 155], 105, '#b9d7c9'),
+  'hillfort-guard-bot': patrolBot('hillfort-guard-bot', 76, 95, 9, 2, [122, 154], 130, '#f6c79b'),
+  'king-gibuld': {
+    ...patrolBot('king-gibuld', 96, 121, 20, 2, [130, 158], 650, '#ffd982'),
+    chaseRange: 400, chaseMultiplier: 1.55, defeatUnlock: 'gibuld-defeated', bossName: 'King Gibuld',
+  },
   'arena-champion': {
     ...patrolBot('arena-champion', 90, 114, 14, 2, [110, 143], 400, '#ffe1a0'),
     chaseRange: 340, chaseMultiplier: 1.5, defeatUnlock: 'arena-champion-defeated',
@@ -64,7 +72,7 @@ export const ENEMY_TIERS = {
   'north-coast-bot': patrolBot('north-coast-bot', 68, 82, 5, 2, [112, 139], 65, '#afd9e8'),
   'nemesis-northman': {
     ...patrolBot('nemesis-northman', 90, 114, 12, 2, [117, 143], 350, '#ffbe83'),
-    chaseRange: 340, chaseMultiplier: 1.5, defeatUnlock: 'nemesis-defeated',
+    chaseRange: 340, chaseMultiplier: 1.5, defeatUnlock: 'nemesis-defeated', bossName: 'The Northman',
   },
   slime: {
     id: 'slime', sprite: slimeSprite,

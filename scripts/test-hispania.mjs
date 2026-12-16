@@ -131,7 +131,8 @@ test('two ordered waves and the champion clear once per slot and award the rudis
   quiet(g);
   hold(g, 'ship-hatch');
   tick(g);
-  assert.match(g.story.text, /Honorius.*AD 404/);
+  assert.match(g.story.text, /barbarian warlords who hold Hispania have revived the gladiatorial games, which Honorius officially ended around AD 404/);
+  assert.equal(journalEntries(g.storiesSeen).at(-1).text, g.story.text);
   assert(g.story.skippable);
   assert.equal(saved().checkpoint.screen, 'emerita-arena-1');
   assert(!travelDoor(g, 'arena-stairs'));
@@ -240,7 +241,7 @@ test('the ship, arena, both cell depths, streets, road and passes connect in bot
   }
 });
 
-test('the road and escape clues open once and the final parchment saves a quiet checkpoint before the stub', () => {
+test('the road and escape clues open once and the final parchment saves a quiet checkpoint before Trier', () => {
   const g = fresh();
   const { saved, sibling } = remember(g);
   assert(goToLevel(g, 'arena-cells-2', 'arena-drain'));
@@ -276,20 +277,18 @@ test('the road and escape clues open once and the final parchment saves a quiet 
 
   restoreProgress(g, saved());
   tick(g);
-  assert(g.story.skippable);
-  read(g, 'hispania-story-continues');
-  restoreProgress(g, saved());
-  tick(g);
   assert(!g.story && !alive(g).length && canStand(g.screen, g.player));
-  assert.equal(reopenStory(g)?.id, 'hispania-story-continues');
+  assert.equal(reopenStory(g)?.id, 'hispania-complete');
   dismissStory(g);
   assert.deepEqual(journalEntries(g.storiesSeen).map(({ id }) => id), [
     'emerita-cells-escape', 'emerita-streets', 'iter-emerita-road-north', 'pyrenaei-passes',
-    'hispania-complete', 'hispania-story-continues',
+    'hispania-complete',
   ]);
   startGame(g);
   assert.equal(g.screen.id, 'pyrenaei-5');
   assert.equal(g.player.x, g.screen.flag.x);
+  edge(g, 'right', 'treverorum-1');
+  edge(g, 'left', 'pyrenaei-5');
   edge(g, 'left', 'pyrenaei-4');
 });
 

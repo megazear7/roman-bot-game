@@ -245,7 +245,10 @@ function checkSpawns() {
 // opposite edge so the traversal also covers the dead ends and shortcuts.
 g.collectedItems.add('pyramid-armor');
 g.collectedItems.add('lorica-x-fretensis');
-for (const route of ['village-open', 'wife-freed', 'family-voyage-arrived', 'praetorium-entered', 'judaea-complete']) {
+for (const route of [
+  'village-open', 'wife-freed', 'family-voyage-arrived', 'praetorium-entered', 'judaea-complete',
+  'hispania-complete', 'villa-arrived',
+]) {
   g.unlockedRoutes.add(route);
 }
 for (const level of Object.values(LEVELS)) {

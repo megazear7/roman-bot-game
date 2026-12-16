@@ -97,11 +97,12 @@ for (const sc of SCREENS) {
 }
 console.log('PASS story data, prologue backdrop and street footing');
 const levelsWithoutHearts = new Set([
-  'armor-cave', 'alexandria', 'pyramids', 'pyramid-d1', 'pyramid-d3', 'burial-mounds-1', 'pict-village',
+  'armor-cave', 'alexandria', 'pyramids', 'pyramid-d1', 'pyramid-d3', 'burial-mounds-1', 'pict-village', 'villa',
 ]);
 const shortLevels = { 'armor-cave': 1, 'burial-mounds-1': 3, 'burial-mounds-2': 3,
   'burial-mounds-3': 3, 'pict-village': 3, 'praetorium-prison-1': 3, 'praetorium-prison-2': 3,
-  'masada-1': 3, 'masada-2': 3, 'slave-ship': 3, 'emerita-arena': 1, 'arena-cells-1': 3, 'arena-cells-2': 3 };
+  'masada-1': 3, 'masada-2': 3, 'slave-ship': 3, 'emerita-arena': 1, 'arena-cells-1': 3, 'arena-cells-2': 3,
+  'limes-rhine': 3, 'hillfort-pits-1': 3, 'hillfort-pits-2': 3, villa: 3 };
 for (const [id, level] of Object.entries(LEVELS)) {
   assert.equal(level.id, id);
   assert((shortLevels[id] ? level.screens.length === shortLevels[id] : level.screens.length >= 4) && level.name, id);
@@ -320,6 +321,20 @@ for (const sc of SCREENS) {
   }
   for (const npc of [...(sc.soldiers ?? []), ...(sc.villagers ?? []), sc.wife].filter(Boolean)) {
     assert(canStand(sc, npc), `${id}: NPC needs safe footing`);
+  }
+  if (sc.children) {
+    for (const dx of [-26, 26]) {
+      assert(canStand(sc, { ...sc.children, x: sc.children.x + dx }), `${id} child needs safe footing`);
+    }
+  }
+  if (sc.meal) assert(canStand(sc, sc.meal), `${id} meal needs safe footing`);
+  if (sc.storyTransfer) {
+    const { after, completes, destination } = sc.storyTransfer;
+    assert(sc.stories.some(story => story.id === after && story.skippable) && completes, id);
+    checkLink(destination, `${id} story transfer`);
+    const level = LEVELS[destination.level];
+    const { screen, x, y } = level.entries[destination.entry];
+    assert.deepEqual(screenAt(level, screen).flag, { x, y }, `${id} transfer checkpoint`);
   }
   if (sc.capture) {
     checkLink(sc.capture.destination, `${id} capture`);

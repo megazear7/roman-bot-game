@@ -12,6 +12,7 @@ import { besideDoor } from './world.js';
 
 export const W = 1024;
 export const H = 576;
+export const CHILD_SPRITES = ['kid-son', 'kid-daughter'];
 
 const SCREEN_1 = {
   id: 'screen-1',
@@ -1459,7 +1460,7 @@ for (const [index, defeatUnlock] of secondWave.entries()) {
 arena.enemies.lanes.at(-1).requires = secondWave;
 arena.stories = [
   hispaniaStory('emerita-revived-games', 'The Revived Games',
-    'The warlords who seized parts of Hispania after the invasion of AD 409 now hold Augusta Emerita. Honorius officially ended the gladiatorial games around AD 404. The warlords have brought them back, and they drive you into the amphitheatre. Survive two waves of gladiators to face their champion.',
+    'The barbarian warlords who hold Hispania have revived the gladiatorial games, which Honorius officially ended around AD 404. They drive you into the amphitheatre at Augusta Emerita. Survive two waves of gladiators to face their champion.',
     { checkpoint: true, skippable: true }),
   hispaniaStory(ARENA_CHAMPION_DEFEATED, 'The Arena Champion Falls',
     'The champion falls and the crowd calls for your release. The master of the games yields and places a wooden sword in your hands.',
@@ -1522,19 +1523,144 @@ PYRENAEI[0].stories = [hispaniaStory('pyrenaei-passes', 'Pyrenaei Montes',
   'The climbing road narrows to ledges and bridges. Beyond the high pass lies Gaul. Cross before the snow seals the way.')];
 const PYRENAEI_END = PYRENAEI.at(-1);
 PYRENAEI_END.flag.x = 960;
+PYRENAEI_END.rightRequires = 'hispania-complete';
 PYRENAEI_END.stories = [
   hispaniaStory('hispania-complete', 'Across the Pyrenees',
-    'You reach a quiet watch post on the Gaul side of the pass. The road of your search now runs through Gaul toward the Rhine, where Gibuld took the children.',
+    'You reach a quiet watch post on the Gaul side of the pass. Take the road east through Augusta Treverorum to the Rhine, where Gibuld took the children.',
     { at: { ...PYRENAEI_END.flag, radius: 46 }, unlocks: 'hispania-complete', checkpoint: true }),
-  hispaniaStory('hispania-story-continues', 'The Story Continues',
-    'Chapter II ends at the watch post. Your search will continue in Gaul and Germania. You can rest here or retrace the road into Hispania.',
-    { requires: 'hispania-complete', skippable: true }),
 ];
 
 const HISPANIA = [
   ...SLAVE_SHIP, ...EMERITA_ARENA, ...ARENA_CELLS_UPPER, ...ARENA_CELLS_LOWER, ...EMERITA, ...ITER_EMERITA, ...PYRENAEI,
 ];
 for (const room of HISPANIA) room.chapter = 'hispania';
+
+const germaniaStory = (id, title, text, trigger = {}) =>
+  ({ id, title, text, chapter: 'germania', ...trigger });
+const germaniaTiers = {
+  warrior: 'alamanni-warrior-bot', forest: 'forest-bot', marsh: 'marsh-bot',
+  guard: 'hillfort-guard-bot', king: 'king-gibuld',
+};
+const TREVERORUM = paintedRooms('treverorum', 'Augusta Treverorum', ALEXANDRIA.slice(1), [
+  [],
+  [['warrior', 0, 258, 451], ['warrior', 0, 641, 843]],
+  [['warrior', 0, 178, 367], ['warrior', 0, 407, 566]],
+  [['warrior', 1, 198, 398], ['warrior', 1, 442, 602], ['warrior', 2, 716, 899]],
+  [['warrior', 1, 301, 495], ['warrior', 1, 534, 713], ['warrior', 1, 752, 922]],
+], [2, 782, 250], { tiers: germaniaTiers });
+TREVERORUM[0].flag = { x: 90, y: 477 };
+TREVERORUM[0].leftRequires = 'hispania-complete';
+TREVERORUM[0].stories = [germaniaStory('treverorum-arrival', 'Augusta Treverorum',
+  'In the imperial city of Augusta Treverorum, a ferryman says Gibuld’s men crossed the Rhine with captives. Follow the road east to the frontier and look for the landing beyond the palisade.',
+  { requires: 'hispania-complete', checkpoint: true })];
+
+// The existing Rhine Frontier ends at a palisade. Its temporary art is reused
+// on the new roads with the last bank extended to the edge of the painting.
+const RHINE_BANK = { ...RHINE_END, solids: RHINE_END.solids.map((solid, i) =>
+  i === RHINE_END.solids.length - 1 ? { ...solid, x1: W } : solid) };
+const LIMES_LANDING = { ...RHINE[3], solids: RHINE[3].solids.map((solid, i) =>
+  i === 0 ? { ...solid, top: 407 } : solid) };
+const LIMES_RHINE = paintedRooms('limes-rhine', 'The Rhine Crossing', [RHINE[1], LIMES_LANDING, RHINE_BANK], [
+  [['warrior', 1, 181, 376], ['warrior', 3, 693, 870]],
+  [['warrior', 1, 178, 380], ['warrior', 2, 419, 629], ['warrior', 3, 674, 875]],
+  [['warrior', 1, 175, 348], ['warrior', 2, 399, 632], ['warrior', 3, 672, 850]],
+], [1, 527, 240], { tiers: germaniaTiers });
+LIMES_RHINE[0].doors[0].x = 91;
+LIMES_RHINE[0].stories = [germaniaStory('limes-rhine-crossing', 'Across the Rhine',
+  'You reach the crossing at the Rhine limes. On the far bank, wagon ruts lead away from the water and into the Hercynian Forest.')];
+LIMES_RHINE[2].rightRequires = 'hispania-complete';
+LIMES_RHINE[2].doors.push({
+  ...roadSign('hercynian-road', 932, 451, 'East to Silva Hercynia'),
+  requires: 'hispania-complete', lockedLabel: 'Follow the captives’ trail through the Pyrenees first',
+});
+
+const SILVA_HERCYNIA = paintedRooms('silva-hercynia', 'Silva Hercynia', PICT_LANDS, [
+  [['forest', 1, 188, 382], ['forest', 1, 428, 622], ['forest', 1, 684, 886]],
+  [['forest', 0, 165, 358], ['forest', 0, 397, 579], ['forest', 0, 617, 806], ['warrior', 0, 838, 973]],
+  [['forest', 0, 158, 295], ['forest', 0, 318, 443], ['warrior', 1, 616, 761], ['forest', 1, 790, 946]],
+  [['forest', 0, 171, 347], ['warrior', 0, 383, 555], ['forest', 0, 594, 764], ['forest', 0, 797, 949]],
+  [['forest', 0, 160, 334], ['forest', 0, 363, 535], ['warrior', 0, 575, 751], ['forest', 0, 783, 930]],
+], [2, 517, 278], { tiers: germaniaTiers, speedScale: 1.06 });
+SILVA_HERCYNIA[0].stories = [germaniaStory('hercynian-forest', 'The Hercynian Forest',
+  'A charcoal burner saw two children on Gibuld’s wagon. The tracks are fresh. Follow them through the woods to the marshes of Saltus Teutoburgiensis.')];
+
+const TEUTOBURG = paintedRooms('teutoburg', 'Saltus Teutoburgiensis', [...RHINE.slice(0, 4), RHINE_BANK], [
+  [['marsh', 1, 373, 520], ['marsh', 1, 536, 657], ['forest', 2, 695, 866]],
+  [['marsh', 1, 165, 280], ['marsh', 1, 284, 387], ['marsh', 3, 692, 880]],
+  [['marsh', 1, 157, 329], ['marsh', 2, 354, 500], ['forest', 2, 518, 663], ['marsh', 3, 690, 869]],
+  [['marsh', 1, 158, 382], ['forest', 2, 415, 631], ['marsh', 3, 663, 769], ['marsh', 3, 775, 881]],
+  [['marsh', 1, 151, 349], ['marsh', 2, 387, 628], ['marsh', 3, 669, 780], ['guard', 3, 781, 930]],
+], [2, 511, 183], { tiers: germaniaTiers, speedScale: 1.09 });
+TEUTOBURG[0].stories = [germaniaStory('teutoburg-marshes', 'The Teutoburg Marshes',
+  'The wagon tracks vanish under the reeds. A narrow causeway leads through the marshes to Gibuld’s palisade. Smoke rises from the hill beyond it.')];
+
+const HILLFORT_ENTRANCE = routeDoor('pits-entrance', 'stairs-down', 939, 440, 100,
+  'Descend into the hillfort pits', 'hillfort-pits-1', 'west');
+const HILLFORT = paintedRooms('hillfort', 'Gibuld’s Hillfort', HADRIANS_WALL, [
+  [['guard', 0, 162, 309], ['guard', 1, 358, 631], ['warrior', 2, 702, 882]],
+  [['guard', 0, 149, 311], ['guard', 1, 357, 493], ['guard', 1, 511, 647], ['warrior', 2, 704, 885]],
+  [['guard', 0, 148, 301], ['guard', 1, 343, 490], ['warrior', 1, 521, 655], ['guard', 2, 701, 893]],
+  [['guard', 0, 154, 309], ['warrior', 1, 349, 490], ['guard', 1, 515, 653], ['guard', 2, 705, 895]],
+  [['guard', 0, 158, 301], ['guard', 1, 338, 491], ['guard', 1, 509, 659], ['guard', 2, 689, 838]],
+], [2, 477, 296], { tiers: germaniaTiers, speedScale: 1.12, doors: { 4: [HILLFORT_ENTRANCE] } });
+HILLFORT[0].stories = [germaniaStory('gibuld-hillfort', 'Gibuld’s Hillfort',
+  'Alamannic guards patrol the ramparts. From below the last watchtower you hear a child call. The stairs there lead down into the hillfort pits.')];
+HILLFORT[4].flag.x = 845;
+
+const PITS_STAIRS = routeDoor('pits-stairs', 'stairs-down', 915, 461, 98,
+  'Descend to the lower pits', 'hillfort-pits-2', 'west');
+const HILLFORT_PITS_UPPER = paintedRooms('hillfort-pits-1', 'Hillfort Pits · Upper Galleries', MOUNDS_D2, [
+  [['guard', 0, 177, 357], ['guard', 0, 405, 577], ['guard', 0, 617, 791], ['guard', 0, 824, 977]],
+  [['guard', 0, 152, 335], ['guard', 0, 376, 550], ['guard', 0, 590, 767], ['guard', 0, 800, 963]],
+  [['guard', 0, 156, 316], ['guard', 0, 355, 491], ['guard', 0, 518, 650], ['guard', 0, 680, 815]],
+], [1, 504, 259], { tiers: germaniaTiers, darkness: .28, speedScale: 1.17, doors: { 2: [PITS_STAIRS] } });
+HILLFORT_PITS_UPPER[0].flag = { x: 90, y: 461 };
+HILLFORT_PITS_UPPER[0].stories = [germaniaStory('hillfort-pits', 'Into the Hillfort Pits',
+  'Iron rings and old chains mark the walls. The children are held below these galleries. Gibuld has gone down to the deepest chamber himself.',
+  { checkpoint: true })];
+HILLFORT_PITS_UPPER[2].flag.x = 816;
+
+const HILLFORT_PITS_LOWER = paintedRooms('hillfort-pits-2', 'Hillfort Pits · Lower Chambers', MOUNDS_D3, [
+  [['guard', 0, 163, 323], ['guard', 0, 346, 486], ['guard', 0, 512, 655], ['guard', 0, 681, 824], ['guard', 0, 844, 982]],
+  [['guard', 0, 159, 298], ['guard', 0, 316, 447], ['guard', 2, 692, 846], ['guard', 2, 858, 993]],
+  [['king', 0, 235, 825]],
+], [2, 547, 256], { tiers: germaniaTiers, darkness: .4, speedScale: 1.22 });
+const GIBULD_CHAMBER = HILLFORT_PITS_LOWER[2];
+GIBULD_CHAMBER.stories = [
+  germaniaStory('gibuld-defeated', 'King Gibuld Falls',
+    'Gibuld falls in the deepest chamber. The key to the children’s cell hangs at his belt.',
+    { requires: 'gibuld-defeated', checkpoint: true }),
+  germaniaStory('children-rescued', 'The Children Are Free',
+    'You unlock the cell. Your son and daughter scramble into your arms. Together you leave the hillfort to find their mother, who came home through Ostia.',
+    { requires: 'gibuld-defeated', unlocks: 'children-rescued' }),
+  germaniaStory('family-reunited', 'The Family Reunited',
+    'After the long journey south, the children run to their mother. She has kept a place for each of you at a villa in the Italian countryside.',
+    { requires: 'children-rescued', illustration: 'reunion', skippable: true }),
+];
+GIBULD_CHAMBER.children = { x: 887, y: 460 };
+GIBULD_CHAMBER.storyTransfer = {
+  after: 'family-reunited', completes: 'villa-arrived', destination: { level: 'villa', entry: 'homecoming' },
+};
+
+const VILLA_ROAD = {
+  ...roadSign('villa-road', 842, 442, 'Road to the family villa', { level: 'villa', entry: 'west' }),
+  requires: 'villa-arrived', lockedLabel: 'Road to the villa opens after the reunion',
+};
+FIELDS_3.doors.push(VILLA_ROAD);
+const VILLA = terrainRooms('villa',
+  PICT_VILLAGE.map(({ solids }) => [solids.map(({ x0, x1, top }) => [x0, x1, top]), [], []]));
+VILLA[0].flag = { x: 90, y: 456 };
+VILLA[2].meal = { x: 620, y: 456 };
+VILLA[2].flag = { x: 856, y: 456 };
+VILLA[2].stories = [germaniaStory('game-won', 'Game Won',
+  'At supper your children tell their mother about the journey home. She passes you the bread. Your family is safe, and you have won the game. The road from the villa back to the countryside is open whenever you wish to explore.',
+  { requires: 'villa-arrived', at: { ...VILLA[2].meal, radius: 170 }, unlocks: 'game-won',
+    checkpoint: true, illustration: 'meal', skippable: true })];
+const GERMANIA = [
+  ...TREVERORUM, ...LIMES_RHINE, ...SILVA_HERCYNIA, ...TEUTOBURG, ...HILLFORT,
+  ...HILLFORT_PITS_UPPER, ...HILLFORT_PITS_LOWER, ...VILLA,
+];
+for (const room of GERMANIA) room.chapter = 'germania';
 
 function terrainLevel(rooms, name, left, right, { arrivalDoors = {}, exitDoor } = {}) {
   const last = rooms.length - 1;
@@ -1565,7 +1691,7 @@ export const SCREENS = [
   ...ALEXANDRIA, ...DESERT, ...PYRAMIDS, ...PYRAMID_D1, ...PYRAMID_D2, ...PYRAMID_D3, ...CARTHAGE,
   ...CAESAREA, ...JUDAEAN_HILLS, ...HIEROSOLYMA, ...PRISON_UPPER, ...PRISON_LOWER,
   ...WILDERNESS, ...MASADA_UPPER, ...MASADA_LOWER,
-  ...HISPANIA,
+  ...HISPANIA, ...GERMANIA,
 ];
 
 export const LEVELS = {
@@ -1588,6 +1714,7 @@ export const LEVELS = {
       west: { screen: 0, x: 80, y: 333, facing: 'right' },
       'ostia-path': { screen: 1, x: 334, y: 448, facing: 'left', returnEdge: 'right' },
       'stairs-up': { screen: 4, x: 72, y: STAIRS_UP.y, facing: 'left' },
+      'villa-road': { screen: 2, ...besideDoor(FIELDS_3, VILLA_ROAD, VILLA_ROAD.x) },
     },
     edges: { left: { level: 'rome', entry: 'gate' }, right: 'wall' },
   },
@@ -1666,8 +1793,12 @@ export const LEVELS = {
   rhine: {
     id: 'rhine', name: 'Rhine Frontier',
     screens: RHINE.map(sc => sc.id),
-    entries: { 'gaul-trail': { screen: 0, ...besideDoor(RHINE[0], GAUL_RETURN_SIGN, GAUL_RETURN_SIGN.x) } },
-    edges: { left: 'wall', right: 'wall' },
+    entries: {
+      west: { screen: 0, ...RHINE[0].respawn.left },
+      east: { screen: 4, ...RHINE_END.respawn.right },
+      'gaul-trail': { screen: 0, ...besideDoor(RHINE[0], GAUL_RETURN_SIGN, GAUL_RETURN_SIGN.x) },
+    },
+    edges: { left: { level: 'treverorum', entry: 'east' }, right: { level: 'limes-rhine', entry: 'west' } },
   },
   'gaul-coast': terrainLevel(GAUL_COAST, 'Coast of Gaul', 'wall', 'wall',
     { arrivalDoors: { 0: MOUNTAIN_ROAD }, exitDoor: BRITAIN_SHIP }),
@@ -1732,9 +1863,26 @@ export const LEVELS = {
     { level: 'arena-cells-2', entry: 'arena-drain' }, { level: 'iter-emerita', entry: 'west' }),
   'iter-emerita': terrainLevel(ITER_EMERITA, 'Iter ab Emerita Asturicam',
     { level: 'emerita', entry: 'east' }, { level: 'pyrenaei', entry: 'west' }),
-  pyrenaei: terrainLevel(PYRENAEI, 'Pyrenaei Montes', { level: 'iter-emerita', entry: 'east' }, 'wall'),
+  pyrenaei: terrainLevel(PYRENAEI, 'Pyrenaei Montes',
+    { level: 'iter-emerita', entry: 'east' }, { level: 'treverorum', entry: 'west' }),
+  treverorum: terrainLevel(TREVERORUM, 'Augusta Treverorum',
+    { level: 'pyrenaei', entry: 'east' }, { level: 'rhine', entry: 'west' }),
+  'limes-rhine': terrainLevel(LIMES_RHINE, 'The Rhine Crossing',
+    { level: 'rhine', entry: 'east' }, { level: 'silva-hercynia', entry: 'west' }),
+  'silva-hercynia': terrainLevel(SILVA_HERCYNIA, 'Silva Hercynia',
+    { level: 'limes-rhine', entry: 'east' }, { level: 'teutoburg', entry: 'west' }),
+  teutoburg: terrainLevel(TEUTOBURG, 'Saltus Teutoburgiensis',
+    { level: 'silva-hercynia', entry: 'east' }, { level: 'hillfort', entry: 'west' }),
+  hillfort: terrainLevel(HILLFORT, 'Gibuld’s Hillfort', { level: 'teutoburg', entry: 'east' }, 'wall',
+    { exitDoor: HILLFORT_ENTRANCE }),
+  'hillfort-pits-1': terrainLevel(HILLFORT_PITS_UPPER, 'Hillfort Pits · Upper Galleries',
+    { level: 'hillfort', entry: 'pits-entrance' }, 'wall', { exitDoor: PITS_STAIRS }),
+  'hillfort-pits-2': terrainLevel(HILLFORT_PITS_LOWER, 'Hillfort Pits · Lower Chambers',
+    { level: 'hillfort-pits-1', entry: 'pits-stairs' }, 'wall'),
+  villa: terrainLevel(VILLA, 'The Family Villa', { level: 'fields', entry: 'villa-road' }, 'wall'),
 };
 
+LEVELS.villa.entries.homecoming = { screen: 0, ...VILLA[0].flag, facing: 'right' };
 LEVELS['slave-ship'].entries.hold = { screen: 0, ...SLAVE_SHIP[0].flag, facing: 'right' };
 LEVELS['praetorium-prison-1'].entries.cell = { screen: 0, ...PRISON_UPPER[0].flag, facing: 'right' };
 for (const [level, index, door] of [

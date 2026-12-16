@@ -644,6 +644,102 @@ export default {
     },
     "pyrenaei-5": {
       "image": "./assets/pyrenaei-5.webp"
+    },
+    "treverorum-1": {
+      "image": "./assets/treverorum-1.webp"
+    },
+    "treverorum-2": {
+      "image": "./assets/treverorum-2.webp"
+    },
+    "treverorum-3": {
+      "image": "./assets/treverorum-3.webp"
+    },
+    "treverorum-4": {
+      "image": "./assets/treverorum-4.webp"
+    },
+    "treverorum-5": {
+      "image": "./assets/treverorum-5.webp"
+    },
+    "limes-rhine-1": {
+      "image": "./assets/limes-rhine-1.webp"
+    },
+    "limes-rhine-2": {
+      "image": "./assets/limes-rhine-2.webp"
+    },
+    "limes-rhine-3": {
+      "image": "./assets/limes-rhine-3.webp"
+    },
+    "silva-hercynia-1": {
+      "image": "./assets/silva-hercynia-1.webp"
+    },
+    "silva-hercynia-2": {
+      "image": "./assets/silva-hercynia-2.webp"
+    },
+    "silva-hercynia-3": {
+      "image": "./assets/silva-hercynia-3.webp"
+    },
+    "silva-hercynia-4": {
+      "image": "./assets/silva-hercynia-4.webp"
+    },
+    "silva-hercynia-5": {
+      "image": "./assets/silva-hercynia-5.webp"
+    },
+    "teutoburg-1": {
+      "image": "./assets/teutoburg-1.webp"
+    },
+    "teutoburg-2": {
+      "image": "./assets/teutoburg-2.webp"
+    },
+    "teutoburg-3": {
+      "image": "./assets/teutoburg-3.webp"
+    },
+    "teutoburg-4": {
+      "image": "./assets/teutoburg-4.webp"
+    },
+    "teutoburg-5": {
+      "image": "./assets/teutoburg-5.webp"
+    },
+    "hillfort-1": {
+      "image": "./assets/hillfort-1.webp"
+    },
+    "hillfort-2": {
+      "image": "./assets/hillfort-2.webp"
+    },
+    "hillfort-3": {
+      "image": "./assets/hillfort-3.webp"
+    },
+    "hillfort-4": {
+      "image": "./assets/hillfort-4.webp"
+    },
+    "hillfort-5": {
+      "image": "./assets/hillfort-5.webp"
+    },
+    "hillfort-pits-1-1": {
+      "image": "./assets/hillfort-pits-1-1.webp"
+    },
+    "hillfort-pits-1-2": {
+      "image": "./assets/hillfort-pits-1-2.webp"
+    },
+    "hillfort-pits-1-3": {
+      "image": "./assets/hillfort-pits-1-3.webp"
+    },
+    "hillfort-pits-2-1": {
+      "image": "./assets/hillfort-pits-2-1.webp"
+    },
+    "hillfort-pits-2-2": {
+      "image": "./assets/hillfort-pits-2-2.webp"
+    },
+    "hillfort-pits-2-3": {
+      "image": "./assets/hillfort-pits-2-3.webp"
+    },
+    "villa-1": {
+      "image": "./assets/villa-1.webp"
+    },
+    "villa-2": {
+      "image": "./assets/villa-2.webp"
+    },
+    "villa-3": {
+      "image": "./assets/villa-3.webp"
     }
   },
   "doors": {
@@ -1254,6 +1350,31 @@ export default {
       "src": "./assets/pyrenees-bot.webp",
       "w": 168,
       "h": 192
+    },
+    "alamanni-warrior-bot": {
+      "src": "./assets/alamanni-warrior-bot.webp",
+      "w": 168,
+      "h": 192
+    },
+    "forest-bot": {
+      "src": "./assets/forest-bot.webp",
+      "w": 180,
+      "h": 192
+    },
+    "marsh-bot": {
+      "src": "./assets/marsh-bot.webp",
+      "w": 189,
+      "h": 192
+    },
+    "hillfort-guard-bot": {
+      "src": "./assets/hillfort-guard-bot.webp",
+      "w": 177,
+      "h": 192
+    },
+    "king-gibuld": {
+      "src": "./assets/king-gibuld.webp",
+      "w": 224,
+      "h": 219
     }
   },
   "equipment": {
@@ -1300,6 +1421,16 @@ export default {
     "rudis": {
       "src": "./assets/rudis.webp",
       "w": 179,
+      "h": 192
+    },
+    "kid-son": {
+      "src": "./assets/kid-son.webp",
+      "w": 178,
+      "h": 192
+    },
+    "kid-daughter": {
+      "src": "./assets/kid-daughter.webp",
+      "w": 178,
       "h": 192
     }
   },
@@ -1379,6 +1510,45 @@ export default {
     "ship-rat-bot": "cistern-rat-bot",
     "meseta-bot": "highlands-bot",
     "pyrenees-bot": "mountain-bot",
-    "rudis": "magic-sword"
+    "rudis": "magic-sword",
+    "treverorum-1": "alexandria-2",
+    "treverorum-2": "alexandria-3",
+    "treverorum-3": "alexandria-4",
+    "treverorum-4": "alexandria-5",
+    "treverorum-5": "alexandria-6",
+    "limes-rhine-1": "rhine-2",
+    "limes-rhine-2": "rhine-4",
+    "limes-rhine-3": "rhine-5",
+    "silva-hercynia-1": "pict-lands-1",
+    "silva-hercynia-2": "pict-lands-2",
+    "silva-hercynia-3": "pict-lands-3",
+    "silva-hercynia-4": "pict-lands-4",
+    "silva-hercynia-5": "pict-lands-5",
+    "teutoburg-1": "rhine-1",
+    "teutoburg-2": "rhine-2",
+    "teutoburg-3": "rhine-3",
+    "teutoburg-4": "rhine-4",
+    "teutoburg-5": "rhine-5",
+    "hillfort-1": "hadrians-wall-1",
+    "hillfort-2": "hadrians-wall-2",
+    "hillfort-3": "hadrians-wall-3",
+    "hillfort-4": "hadrians-wall-4",
+    "hillfort-5": "hadrians-wall-5",
+    "hillfort-pits-1-1": "burial-mounds-2-1",
+    "hillfort-pits-1-2": "burial-mounds-2-2",
+    "hillfort-pits-1-3": "burial-mounds-2-3",
+    "hillfort-pits-2-1": "burial-mounds-3-1",
+    "hillfort-pits-2-2": "burial-mounds-3-2",
+    "hillfort-pits-2-3": "burial-mounds-3-3",
+    "villa-1": "pict-village-1",
+    "villa-2": "pict-village-2",
+    "villa-3": "pict-village-3",
+    "alamanni-warrior-bot": "mountain-bot",
+    "forest-bot": "pict-lands-bot",
+    "marsh-bot": "wilderness-bot",
+    "hillfort-guard-bot": "wall-bot",
+    "king-gibuld": "nemesis-northman",
+    "kid-son": "pict-villager",
+    "kid-daughter": "pict-villager"
   }
 };

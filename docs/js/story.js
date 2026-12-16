@@ -11,7 +11,7 @@ export function journalEntries(storiesSeen) {
   return [...storiesSeen].map(id => storiesById.get(id)).filter(Boolean);
 }
 
-export function createStoryDialog({ ready, pause, resume, dismiss, reopen, reread, reducedMotion }) {
+export function createStoryDialog({ ready, pause, resume, dismiss, reopen, reread, reducedMotion, illustrate }) {
   const root = document.getElementById('story');
   const panel = document.getElementById('story-panel');
   const heading = document.getElementById('story-heading');
@@ -33,6 +33,7 @@ export function createStoryDialog({ ready, pause, resume, dismiss, reopen, rerea
   function read(story) {
     heading.textContent = story.title;
     body.textContent = story.text;
+    illustrate?.(story.illustration);
     panel.scrollTop = 0;
     heading.focus({ preventScroll: true });
   }

@@ -5,7 +5,7 @@ import { acceptPassage, beginIntro, bookCoastalPassage, coastalDestinations, buy
   readLegacyProgress, reopenStory, replayableStory, restoreProgress, skipIntro, startGame, update,
   goToLevel, travelDoor, travelEdge, W, H } from './game.js';
 import { INTRO_BACKGROUND_SCREEN, introAllowsMovement, introSceneVisible } from './intro.js';
-import { render } from './render.js';
+import { drawStoryIllustration, render } from './render.js';
 import { unlockAudio, resumeAudio, setAudioPaused, setMuted } from './audio.js';
 import { createSaveStore } from './saves.js';
 import { createMenu } from './menu.js';
@@ -13,7 +13,7 @@ import { createStoryDialog, journalEntries } from './story.js';
 import { createInventoryDialog, createTradeDialog } from './inventory.js';
 import { ITEMS } from './items.js';
 import { STEP } from './world.js';
-import { LEVELS, SCREENS, screenAt } from './screens.js';
+import { CHILD_SPRITES, LEVELS, SCREENS, screenAt } from './screens.js';
 import { ENEMY_TIERS, enemySpawn } from './enemy-tiers.js';
 
 const $ = (id) => document.getElementById(id);
@@ -41,6 +41,9 @@ const input = createInput(canvas, game, view);
 const img = {};
 const portrait = matchMedia('(orientation: portrait)');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const storyArt = $('story-art');
+const storyArtContext = storyArt.getContext('2d');
+let illustration, illustrationStart;
 let ready = false;
 let overShownAt = 0;
 
@@ -86,6 +89,14 @@ const storyDialog = createStoryDialog({
   dismiss: skip => skip && game.intro ? skipIntro(game) : dismissStory(game),
   reopen: () => ready && !overlayOpen() && reopenStory(game),
   reread: chapter => journalEntries(game.storiesSeen).filter(story => story.chapter === chapter).reverse(),
+  illustrate(kind) {
+    illustration = kind;
+    illustrationStart = undefined;
+    storyArt.hidden = !kind;
+    if (kind) {
+      loadChildren().catch(() => { /* keep the parchment readable if artwork fails */ });
+    }
+  },
   resume: resumePlay,
 });
 const storyOpen = storyDialog.isOpen;
@@ -198,6 +209,10 @@ function loadScreenSprite(key, src) {
   return screenSprites.get(key);
 }
 
+function loadChildren() {
+  return Promise.all(CHILD_SPRITES.map(key => loadScreenSprite(key, M.equipment[key].src)));
+}
+
 // Decode the full-size still or video poster before revealing a new
 // screen. An unsupported or slow video never blocks play.
 const loading = new Map();
@@ -226,6 +241,7 @@ function loadBackground(screen) {
     ...(screen.port?.port === 'north-coast' ? [loadScreenSprite('coastal-ship', M.equipment['coastal-ship'].src)] : []),
     ...(screen.soldiers ? [loadScreenSprite('roman-soldier', M.equipment['roman-soldier'].src)] : []),
     ...(screen.capture ? [loadScreenSprite(screen.capture.sprite.src, screen.capture.sprite.src)] : []),
+    ...(screen.children || screen.meal ? [loadChildren().catch(() => { /* the story can retry the artwork */ })] : []),
     ...enemySheets.map(src => loadScreenSprite(src, src)),
     ...damageSheets.map(src => loadScreenSprite(src, src).catch(() => { /* draw the crack overlay */ })),
   ]).then(() => {
@@ -586,6 +602,10 @@ function frame(now) {
     }
   }
   syncStoryControl();
+  if (storyOpen() && illustration && storyArtContext && CHILD_SPRITES.every(key => img[key])) {
+    illustrationStart ??= now;
+    drawStoryIllustration(storyArtContext, img, illustration, (now - illustrationStart) / 1000, reducedMotion.matches);
+  }
   if (ready && !mainBackdrop) {
     if (backgroundsDirty || game.slide || visibleScreen !== backgroundScreen()) syncBackgrounds();
     render(ctx, game, img, view, input.state);

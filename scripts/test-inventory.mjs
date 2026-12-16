@@ -166,6 +166,9 @@ test('entry clues open once per save and the Journal keeps each slot’s discove
     'slave-ship-1:slave-ship', 'emerita-arena-1:emerita-revived-games',
     'emerita-1:emerita-cells-escape', 'emerita-1:emerita-streets',
     'iter-emerita-1:iter-emerita-road-north', 'pyrenaei-1:pyrenaei-passes',
+    'limes-rhine-1:limes-rhine-crossing',
+    'silva-hercynia-1:hercynian-forest', 'teutoburg-1:teutoburg-marshes',
+    'hillfort-1:gibuld-hillfort', 'hillfort-pits-1-1:hillfort-pits',
   ].sort());
 
   const reversedRoutes = routes.slice().reverse();

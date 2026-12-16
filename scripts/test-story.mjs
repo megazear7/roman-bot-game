@@ -254,6 +254,41 @@ test('the Story button browses seen Judaea parchments without changing the save'
   assert.equal(heading.textContent, 'The Story Continues');
 });
 
+test('the reunion Skip scene button dismisses the animated parchment and sends the player to the villa', async t => {
+  const { elements } = storyElements(t, []);
+  const screen = screenAt(LEVELS['hillfort-pits-2'], 2);
+  const game = gameWithProgress({
+    location: { level: 'hillfort-pits-2', screen: screen.id, ...screen.respawn.left },
+    storiesSeen: ['gibuld-defeated', 'children-rescued'],
+    unlockedRoutes: ['hispania-complete', 'gibuld-defeated', 'children-rescued'],
+  });
+  const illustrations = [];
+  let resolveClose;
+  const closed = new Promise(resolve => { resolveClose = resolve; });
+  const dialog = createStoryDialog({
+    ready: () => true,
+    reducedMotion: { matches: true },
+    pause() {},
+    resume: resolveClose,
+    dismiss(skipped) {
+      assert(skipped);
+      assert(dismissStory(game));
+    },
+    illustrate: kind => illustrations.push(kind),
+  });
+  update(game, STEP, idle());
+  assert(game.story.skippable);
+  dialog.show(game.story, 'Skip scene');
+  assert.deepEqual(illustrations, ['reunion']);
+  assert.equal(elements['story-skip'].textContent, 'Skip scene');
+  elements['story-skip'].dispatchEvent(new Event('click'));
+  await closed;
+  assert(!dialog.isOpen());
+  update(game, STEP, idle());
+  assert.equal(captureProgress(game).location.screen, 'villa-1');
+  assert(game.unlockedRoutes.has('villa-arrived'));
+});
+
 test('the parchment keeps keyboard input and focus until its closing animation finishes', async t => {
   const animations = [];
   const { elements, window } = storyElements(t, animations);

@@ -290,6 +290,7 @@ body { position: fixed; inset: 0; }
 }
 #story-panel h1, #menu[data-page="parchment"] h1 { font-size: clamp(1.4rem, 6vh, 2.65rem); }
 .story-text { font-size: clamp(1rem, 4.3vh, 1.25rem); text-align: center; }
+#story-art { width: min(100%, 384px); max-height: 22vh; object-fit: contain; }
 .story-actions { margin-top: .8rem; }
 .story-actions button + button { margin-inline-start: .4rem; }
 

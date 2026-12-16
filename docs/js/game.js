@@ -231,7 +231,7 @@ function resetRun(g, progress) {
 
 export function captureProgress(g) {
   const p = g.player;
-  // Commit a paid fare or scripted capture with its destination, even during the fade.
+  // Commit a paid fare or scripted transfer with its destination, even during the fade.
   const transfer = g.fade?.saveDestination && !g.fade.entered ? g.fade : null;
   const level = transfer?.level ?? g.level;
   const screen = transfer ? screenAt(level, transfer.entry.screen) : g.screen;
@@ -544,7 +544,7 @@ export function goToLevel(g, levelId, entryId, { via, door } = {}) {
     enterScreen(g, level, entry);
     g.onProgress?.(g);
   } else {
-    const saveDestination = via === 'paid-passage' || via === 'capture';
+    const saveDestination = via === 'paid-passage' || via === 'story-transfer';
     const originStack = saveDestination ? undefined : g.travelStack.slice();
     if (via === 'return') g.travelStack.pop();
     else if (saveDestination) g.travelStack.length = 0;
@@ -851,9 +851,14 @@ function pendingCapture(g) {
   if (scene && g.storiesSeen.has(scene.after) && !g.unlockedRoutes.has(scene.completes)) return scene;
 }
 
+function pendingStoryTransfer(g) {
+  const transfer = g.screen.storyTransfer;
+  if (transfer && g.storiesSeen.has(transfer.after) && !g.unlockedRoutes.has(transfer.completes)) return transfer;
+}
+
 function canTravel(g) {
   return g.state === 'playing' && !g.player.dead && !g.slide && !g.fade && !g.story && !g.intro &&
-    !g.interaction && !g.voyage && !pendingCapture(g);
+    !g.interaction && !g.voyage && !pendingCapture(g) && !pendingStoryTransfer(g);
 }
 
 export function nearbyDoor(g) {
@@ -951,8 +956,8 @@ export function travelEdge(g, side) {
 }
 
 function edgeIsUnlocked(g, side) {
-  const { rightRequires } = g.screen;
-  return side === 'left' || !rightRequires || g.unlockedRoutes.has(rightRequires);
+  const requires = side === 'left' ? g.screen.leftRequires : g.screen.rightRequires;
+  return !requires || g.unlockedRoutes.has(requires);
 }
 
 function updateEdgeHold(g, dt, input) {
@@ -1033,20 +1038,22 @@ function updateFade(g, dt) {
   if (f.t >= 2 * f.half) g.fade = null;
 }
 
+function finishStoryTransfer(g, { destination: { level, entry }, completes }) {
+  if (!goToLevel(g, level, entry, { via: 'story-transfer' })) return;
+  const point = g.fade.entry;
+  g.checkpoint = { level, screen: screenAt(g.fade.level, point.screen).id, x: point.x, y: point.y };
+  g.capture = null;
+  g.unlockedRoutes.add(completes);
+  g.onProgress?.(g);
+}
+
 function updateCapture(g, dt, input) {
   const scene = pendingCapture(g);
   if (!scene) return false;
   input.attack = false;
   // A save made on the capture parchment resumes at the transfer.
   if (g.storiesSeen.has(scene.story.id)) {
-    const { level, entry } = scene.destination;
-    if (goToLevel(g, level, entry, { via: 'capture' })) {
-      const point = g.fade.entry;
-      g.checkpoint = { level, screen: screenAt(g.fade.level, point.screen).id, x: point.x, y: point.y };
-      g.capture = null;
-      g.unlockedRoutes.add(scene.completes);
-      g.onProgress?.(g);
-    }
+    finishStoryTransfer(g, scene);
   } else {
     if (!g.capture) {
       cancelGameplayInput(g);
@@ -1109,6 +1116,12 @@ export function update(g, dt, input) {
     return;
   }
   if (updateCapture(g, dt, input)) return;
+  const transfer = pendingStoryTransfer(g);
+  if (transfer) {
+    input.attack = false;
+    finishStoryTransfer(g, transfer);
+    return;
+  }
 
   // Screen entries trigger anywhere. A spot measures distance from the feet.
   const story = g.screen.stories?.find(({ id, at, requires, onTalk }) => !onTalk &&

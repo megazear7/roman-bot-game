@@ -3,6 +3,7 @@ import { DEFAULT_ENEMY_TIER, ENEMY_TIERS, enemyDamageState } from './enemy-tiers
 import { RUN_SPEED } from './world.js';
 import { ITEMS } from './items.js';
 import { INTRO_FADE, INTRO_GEAR_X, INTRO_IMPACT_X, introAllowsMovement, introSceneVisible } from './intro.js';
+import { CHILD_SPRITES } from './screens.js';
 import { W, H, PLAYER_H, MAX_LIVES, floatingHeartY, ATTACK, WOUNDED_DURATION, EDGE_HOLD, FLAG_HEIGHT, nearbyDoor, nearbyHoldTarget, doorPromptLabel, ringY, easeSlide, heartIsShielded, playerIsStill, VOYAGE_DURATION, CAPTURE_DURATION } from './game.js';
 
 const COIN_SIZE = 50; // world px
@@ -138,6 +139,14 @@ function drawScreen(ctx, g, img, { screen, coins, hearts, enemies }, offset) {
   if (screen.port?.port === 'docks' && g.story?.id === 'ostia-family-voyage') {
     drawWife(ctx, img.idle, 710, 338);
   }
+  if (screen.children && g.unlockedRoutes.has('gibuld-defeated')) {
+    const { x, y } = screen.children;
+    drawChild(ctx, img, 0, x - 26, y);
+    drawChild(ctx, img, 1, x + 26, y);
+  }
+  if (screen.meal && g.unlockedRoutes.has('villa-arrived')) {
+    drawFamilyMeal(ctx, img, screen.meal.x, screen.meal.y);
+  }
   if (img['roman-soldier']) {
     for (const soldier of screen.soldiers ?? []) drawSoldier(ctx, g, img['roman-soldier'], soldier);
   }
@@ -153,6 +162,52 @@ function drawScreen(ctx, g, img, { screen, coins, hearts, enemies }, offset) {
 
 function drawWife(ctx, sheet, x, y) {
   drawBareBot(ctx, sheet, x, y, FAMILY[0].size, FAMILY[0].hair, 0, 0, 0);
+}
+
+function drawChild(ctx, img, index, x, y) {
+  const key = CHILD_SPRITES[index];
+  if (!img[key]) return;
+  const art = M.equipment[key];
+  const height = index === 0 ? 49 : 42;
+  const width = height * art.w / art.h;
+  ctx.save();
+  ctx.translate(x, y);
+  if (index === 1) ctx.scale(-1, 1);
+  ctx.drawImage(img[key], -width / 2, -height, width, height);
+  ctx.restore();
+}
+
+function drawFamilyMeal(ctx, img, x, y, includeHero = false) {
+  drawWife(ctx, img.idle, x - 37, y - 10);
+  if (includeHero) drawBareBot(ctx, img.idle, x + 37, y - 10, .75, null, -1, 0, 0);
+  drawChild(ctx, img, 0, x - 85, y);
+  drawChild(ctx, img, 1, x + 85, y);
+  // Temporary table and supper props for the placeholder villa.
+  ctx.fillStyle = '#4f2b1b';
+  ctx.fillRect(x - 59, y - 25, 11, 25);
+  ctx.fillRect(x + 48, y - 25, 11, 25);
+  ctx.fillStyle = '#80502d';
+  ellipse(ctx, x, y - 30, 68, 14);
+  ctx.fillStyle = '#e4d3ab';
+  for (const dx of [-43, 43]) ellipse(ctx, x + dx, y - 30, 10, 4);
+  ctx.fillStyle = '#deab60';
+  ellipse(ctx, x, y - 33, 17, 7);
+}
+
+export function drawStoryIllustration(ctx, img, illustration, elapsed, reducedMotion) {
+  const { width, height } = ctx.canvas;
+  ctx.clearRect(0, 0, width, height);
+  const x = width / 2, y = height - 15;
+  if (illustration === 'meal') {
+    drawFamilyMeal(ctx, img, x, y, true);
+    return;
+  }
+  const progress = reducedMotion ? 1 : easeSlide(Math.min(1, elapsed / 1.5));
+  const step = reducedMotion ? 0 : Math.abs(Math.sin(elapsed * 18)) * (1 - progress) * 5;
+  drawBareBot(ctx, img.idle, x - 95, y, .8, null, 1, 0, 0);
+  drawWife(ctx, img.idle, x + 45, y);
+  drawChild(ctx, img, 0, mix(x - 141, x - 20, progress), y - step);
+  drawChild(ctx, img, 1, mix(x + 145, x + 99, progress), y - step);
 }
 
 function drawOpenVillageGate(ctx, { y }) {
@@ -394,11 +449,11 @@ function drawEnemy(ctx, e, time, img, reducedMotion) {
     const width = sprite.bodyH && sprite.kind === 'image' ? sprite.w * bodyHeight / sprite.bodyH : tier.width;
     drawDamageCracks(ctx, damage.hitsTaken, tier.hp, e.dir * width * grow, bodyHeight * grow);
   }
-  if (tier.id === 'nemesis-northman') {
+  if (tier.bossName) {
     const y = -bodyHeight - 15;
     ctx.textAlign = 'center';
     ctx.font = 'bold 16px Georgia, serif';
-    outlinedText(ctx, 'The Northman', 0, y - 5, '#ffdeb1');
+    outlinedText(ctx, tier.bossName, 0, y - 5, '#ffdeb1');
     ctx.fillStyle = '#261915';
     ctx.fillRect(-49, y, 98, 8);
     ctx.fillStyle = '#dc6b49';

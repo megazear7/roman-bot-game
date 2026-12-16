@@ -88,3 +88,56 @@ uses replacement art.
 | meseta-bot.webp | High plateau road enemy | highlands-bot.webp |
 | pyrenees-bot.webp | Mountain pass enemy | mountain-bot.webp |
 | rudis.webp | Wooden sword of freedom, inventory sprite | magic-sword.webp |
+
+## Germania
+
+All 39 files below ship in `docs/assets/` under their final names. The
+generated `placeholderAssets` map records the donor for each one. Put
+replacement backgrounds at `source-assets/gen8/<name>-raw.jpg` or
+`<name>-raw.png` and sprites at `source-assets/gen8/<name>-raw.png`.
+Run `./scripts/optimize-assets --gen8` to build the WebPs and clear the
+manifest placeholder entries for assets with replacement art. The wife uses
+the existing wife rendering from the Ostia voyage. The meal table and food
+use temporary canvas shapes.
+
+| Final asset | Stands in for | Reuses |
+| --- | --- | --- |
+| treverorum-1.webp | Augusta Treverorum streets, screen 1 | alexandria-2.webp |
+| treverorum-2.webp | Augusta Treverorum streets, screen 2 | alexandria-3.webp |
+| treverorum-3.webp | Augusta Treverorum streets, screen 3 | alexandria-4.webp |
+| treverorum-4.webp | Augusta Treverorum streets, screen 4 | alexandria-5.webp |
+| treverorum-5.webp | Augusta Treverorum streets, screen 5 | alexandria-6.webp |
+| limes-rhine-1.webp | Rhine limes crossing, screen 1 | rhine-2.webp |
+| limes-rhine-2.webp | Rhine limes crossing, screen 2 | rhine-4.webp |
+| limes-rhine-3.webp | Rhine limes crossing, screen 3 | rhine-5.webp |
+| silva-hercynia-1.webp | Hercynian Forest trail, screen 1 | pict-lands-1.webp |
+| silva-hercynia-2.webp | Hercynian Forest trail, screen 2 | pict-lands-2.webp |
+| silva-hercynia-3.webp | Hercynian Forest trail, screen 3 | pict-lands-3.webp |
+| silva-hercynia-4.webp | Hercynian Forest trail, screen 4 | pict-lands-4.webp |
+| silva-hercynia-5.webp | Hercynian Forest trail, screen 5 | pict-lands-5.webp |
+| teutoburg-1.webp | Teutoburg marsh causeway, screen 1 | rhine-1.webp |
+| teutoburg-2.webp | Teutoburg marsh causeway, screen 2 | rhine-2.webp |
+| teutoburg-3.webp | Teutoburg marsh causeway, screen 3 | rhine-3.webp |
+| teutoburg-4.webp | Teutoburg marsh causeway, screen 4 | rhine-4.webp |
+| teutoburg-5.webp | Teutoburg marsh causeway, screen 5 | rhine-5.webp |
+| hillfort-1.webp | Alamannic hillfort ramparts, screen 1 | hadrians-wall-1.webp |
+| hillfort-2.webp | Alamannic hillfort ramparts, screen 2 | hadrians-wall-2.webp |
+| hillfort-3.webp | Alamannic hillfort ramparts, screen 3 | hadrians-wall-3.webp |
+| hillfort-4.webp | Alamannic hillfort ramparts, screen 4 | hadrians-wall-4.webp |
+| hillfort-5.webp | Alamannic hillfort ramparts, screen 5 | hadrians-wall-5.webp |
+| hillfort-pits-1-1.webp | Upper hillfort pits, screen 1 | burial-mounds-2-1.webp |
+| hillfort-pits-1-2.webp | Upper hillfort pits, screen 2 | burial-mounds-2-2.webp |
+| hillfort-pits-1-3.webp | Upper hillfort pits, screen 3 | burial-mounds-2-3.webp |
+| hillfort-pits-2-1.webp | Lower hillfort pits, screen 1 | burial-mounds-3-1.webp |
+| hillfort-pits-2-2.webp | Lower hillfort pits, screen 2 | burial-mounds-3-2.webp |
+| hillfort-pits-2-3.webp | King Gibuld’s chamber | burial-mounds-3-3.webp |
+| villa-1.webp | Italian countryside villa, screen 1 | pict-village-1.webp |
+| villa-2.webp | Italian countryside villa, screen 2 | pict-village-2.webp |
+| villa-3.webp | Italian countryside villa, screen 3 | pict-village-3.webp |
+| alamanni-warrior-bot.webp | Alamannic warrior | mountain-bot.webp |
+| forest-bot.webp | Hercynian Forest enemy | pict-lands-bot.webp |
+| marsh-bot.webp | Teutoburg marsh enemy | wilderness-bot.webp |
+| hillfort-guard-bot.webp | Hillfort and pits guard | wall-bot.webp |
+| king-gibuld.webp | King Gibuld | nemesis-northman.webp |
+| kid-son.webp | Rescued son | pict-villager.webp |
+| kid-daughter.webp | Rescued daughter | pict-villager.webp |

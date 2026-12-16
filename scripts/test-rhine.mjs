@@ -34,7 +34,9 @@ function reachPlatform(g, platform) {
 
 test('the Rhine has five registered screens, paired trail signs and a final palisade and flag', () => {
   assert.deepEqual(rhine.screens, Array.from({ length: 5 }, (_, i) => `rhine-${i + 1}`));
-  assert.deepEqual(rhine.edges, { left: 'wall', right: 'wall' });
+  assert.deepEqual(rhine.edges, {
+    left: { level: 'treverorum', entry: 'east' }, right: { level: 'limes-rhine', entry: 'west' },
+  });
   for (const [i, id] of rhine.screens.entries()) {
     const screen = screenAt(rhine, i);
     assert.equal(screen.background.image, `./assets/${id}.webp`);
