@@ -772,7 +772,7 @@ const ALEXANDRIA_CARTHAGE_SHIP = routeDoor('carthage-ship', 'ship', 545, 452, 15
 const MERCHANT = {
   id: 'merchant', kind: 'merchant-bot', x: 505, y: 477, w: 140,
   h: 140 * M.doors['merchant-bot'].h / M.doors['merchant-bot'].w,
-  label: 'Shop with the merchant', target: null, shop: true,
+  label: 'Shop with the merchant', target: null, shop: 'Alexandria Merchant',
 };
 const CARTHAGE_SHIP = routeDoor('ship', 'ship', 210, 432, 202,
   'Sail to Alexandria', 'alexandria', 'carthage-ship');
@@ -995,6 +995,11 @@ const GENERAL = {
   requestedItem: 'holy-grail', unlocks: BRITAIN_SHIP.requires,
   passage: { price: 20, level: 'docks', entry: 'boat' },
 };
+const AVITUS = {
+  id: 'avitus', kind: 'merchant-bot', x: 285, y: 441, w: 94,
+  h: 94 * M.doors['merchant-bot'].h / M.doors['merchant-bot'].w,
+  label: 'Shop with Avitus', target: null, shop: 'Avitus',
+};
 const NORTH_ROAD = {
   id: 'north-road', kind: 'sign', x: 928, y: 440, w: 56, h: 119,
   label: 'Road to the Pict Lands', target: { level: 'pict-lands', entry: 'west' },
@@ -1017,7 +1022,7 @@ const GAUL_COAST = terrainRooms('gaul-coast', [
     [], [[186, 396], [425, 423], [729, 396], [961, 396]]],
 ], {
   tiers: { slime: 'slime', guard: 'gaul-coast-bot' },
-  doors: { 0: [MOUNTAIN_ROAD], 4: [GENERAL, BRITAIN_SHIP] },
+  doors: { 0: [MOUNTAIN_ROAD], 4: [GENERAL, BRITAIN_SHIP, AVITUS] },
   hearts: { 3: [{ id: 'gaul-harbour-road', x: 595, y: 278 }] },
   flag: [980, 441],
 });

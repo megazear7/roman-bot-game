@@ -273,6 +273,26 @@ assert(chasm.solids.some((s, i) => s.x1 < chasm.solids[i + 1]?.x0));
 assert.equal(chasm.hearts.length, 1);
 console.log('PASS mountain trail art, links, summit chasm, bridges, rosters and palisade');
 
+const gaulCoast = LEVELS['gaul-coast'];
+const harbour = screenAt(gaulCoast, 4);
+const [avitus] = harbour.doors.filter(door => door.shop);
+assert.equal(harbour.id, 'gaul-coast-5');
+assert.equal(avitus.shop, 'Avitus');
+assert.equal(avitus.kind, 'merchant-bot');
+assert.equal(avitus.target, null);
+assert.equal(harbour.enemies.max, 0);
+assert(harbour.solids.some(s => s.top === avitus.y && s.x0 <= avitus.x - avitus.w / 2 &&
+  s.x1 >= avitus.x + avitus.w / 2), 'Avitus needs room for the full stall');
+const clearOfAvitus = ({ x, y, w = 0 }) => y !== avitus.y || Math.abs(x - avitus.x) >= (avitus.w + w) / 2;
+for (const point of [...Object.values(harbour.respawn), ...Object.values(gaulCoast.entries).filter(e => e.screen === 4),
+  edgePoint(harbour, 'left'), edgePoint(harbour, 'right'), harbour.flag]) {
+  assert(clearOfAvitus({ ...point, w: 2 * PLAYER_W }), 'Avitus overlaps an arrival or checkpoint');
+}
+for (const door of [...harbour.doors, harbour.port].filter(door => door !== avitus)) {
+  assert(clearOfAvitus({ ...door, w: door.w + 2 * PLAYER_W }), `Avitus overlaps the ${door.id} interaction`);
+}
+console.log('PASS Gaul harbour merchant, safe footing and clear arrival points and routes');
+
 const heartIds = new Set();
 for (const sc of SCREENS) {
   const { solids, id, bounds, background } = sc;
