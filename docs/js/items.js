@@ -18,7 +18,7 @@ export const ITEMS = {
   },
   armor: {
     name: 'Bronze Armor',
-    description: 'The shield absorbs one point of damage when your last heart is threatened. It returns when you respawn or pay the Alexandria merchant to repair it.',
+    description: 'The shield absorbs one point of damage when your last heart is threatened. It returns when you respawn after game over or pay a merchant to repair it.',
     sprite: M.equipment['armor-pickup'],
   },
 };

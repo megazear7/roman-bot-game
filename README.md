@@ -57,8 +57,9 @@ one on the starting ledge as well as one on its last screen.
 Hold `E`, `↓` or `S`, or press and hold the flag, its ring or the right half of
 the screen. Hold for about a second until the ring fills and **Checkpoint saved**
 appears. After game over, **Tap to restart** takes you to that slot's last
-flag and resets its lives, coin and heart pickups, and score for the next run. Without a
-saved flag, it takes you to Rome.
+flag and resets its lives, coin and heart pickups, and score for the next run. Death
+costs half your wallet, rounded down (5 coins costs 2). The HUD counts down to
+the remaining balance when you restart. Without a saved flag, you restart in Rome.
 
 ### Menus and saved games
 
@@ -117,8 +118,8 @@ heart. The shield absorbs one point of damage when a hit would take the
 last heart. Egyptian Armor adds a shield on the second-to-last heart when you own both
 sets. If you find Egyptian Armor first, it protects the last heart until you collect
 Bronze Armor. A two-point hit uses one point to break the shield and then applies its
-remaining damage. Game-over restarts restore both owned shields. The Alexandria
-merchant repairs one broken shield per purchase for 5 coins, starting with bronze
+remaining damage. Game-over restarts restore both owned shields. The merchants in
+Alexandria and Gaul repair one broken shield per purchase for 5 coins, starting with bronze
 if both are broken.
 
 Each slot saves the IDs it owns in `inventory` and its one-time world pickups
@@ -535,6 +536,10 @@ opens on arrival. The first time you hold to talk to the general, he offers
 passage to the Port of Ostia for 20 coins. Accepting deducts the fare and
 takes you to the barge landing on `docks-1`. Decline or press `Escape` to
 stay. The offer is recorded as soon as it opens and appears once per slot.
+
+Hold the action control beside Avitus on the harbour's west terrace in
+`gaul-coast-5` at `(285, 441)`. He restores one missing heart for 10 coins or
+repairs one damaged shield for 5 coins.
 
 Hold at the general with the Holy Grail in your inventory to hand it over.
 He opens **Sail to Britain** farther right. The Grail pickup and the unlocked

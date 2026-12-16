@@ -411,13 +411,12 @@ const ABYSS_CRYPTS = [
   ], [{ x: 459, y: 285 }], [elite(0), elite(0), skeleton(5), elite(5)]),
   deepRoom('dungeon3-5', [
     { x0: 0, x1: 253, top: 181 },
-    { x0: 371, x1: 431, top: 309, bottom: 359 },
+    { x0: 351, x1: 431, top: 267, bottom: 359, stoneBase: 309 },
     { x0: 555, x1: 609, top: 256, bottom: 308 },
     { x0: 660, x1: W, top: 337 },
   ], [{ x: 582, y: 200 }], [skeleton(0), elite(0), elite(3), elite(3)]),
   deepRoom('dungeon3-6', [{ x0: 0, x1: W, top: 337 }],
-    [{ x: 739, y: 282 }], [elite(0, [0, 250]), elite(0, [250, 500]),
-      skeleton(0, [500, 750]), elite(0, [750, W])],
+    [{ x: 739, y: 282 }], [],
     [], [{ id: 'abyss-end', x: 866, y: 229 }], { x: 967, y: 337 }),
 ];
 ABYSS_CRYPTS.at(-1).items = [{
@@ -773,7 +772,7 @@ const ALEXANDRIA_CARTHAGE_SHIP = routeDoor('carthage-ship', 'ship', 545, 452, 15
 const MERCHANT = {
   id: 'merchant', kind: 'merchant-bot', x: 505, y: 477, w: 140,
   h: 140 * M.doors['merchant-bot'].h / M.doors['merchant-bot'].w,
-  label: 'Shop with the merchant', target: null, shop: true,
+  label: 'Shop with the merchant', target: null, shop: 'Alexandria Merchant',
 };
 const CARTHAGE_SHIP = routeDoor('ship', 'ship', 210, 432, 202,
   'Sail to Alexandria', 'alexandria', 'carthage-ship');
@@ -989,12 +988,18 @@ const GENERAL_STORY = {
   title: 'The General’s Price',
   text: 'The Roman general stands beside his trireme. “I will grant passage to Britain to whoever brings me the Holy Grail. Bring it to me here, and my crew will take you across.”',
 };
+const OSTIA_PASSAGE = { price: 20, level: 'docks', entry: 'boat' };
 const GENERAL = {
   id: 'roman-general', kind: 'roman-general-v2', x: 530, y: 468, w: 74,
   h: 74 * M.doors['roman-general-v2'].h / M.doors['roman-general-v2'].w,
   label: 'Talk to the Roman general', target: null, story: GENERAL_STORY,
   requestedItem: 'holy-grail', unlocks: BRITAIN_SHIP.requires,
-  passage: { price: 20, level: 'docks', entry: 'boat' },
+  passage: OSTIA_PASSAGE,
+};
+const AVITUS = {
+  id: 'avitus', kind: 'merchant-bot', x: 285, y: 441, w: 94,
+  h: 94 * M.doors['merchant-bot'].h / M.doors['merchant-bot'].w,
+  label: 'Shop with Avitus', target: null, shop: 'Avitus',
 };
 const NORTH_ROAD = {
   id: 'north-road', kind: 'sign', x: 928, y: 440, w: 56, h: 119,
@@ -1015,10 +1020,10 @@ const GAUL_COAST = terrainRooms('gaul-coast', [
     [['guard', 0, 151, 248], ['slime', 1, 325, 465], ['guard', 1, 540, 712]],
     [[211, 392], [396, 426], [631, 405], [835, 396]]],
   [[[0, 350, 441], [350, 661, 468], [661, W, 441]],
-    [], [[186, 396], [425, 423], [729, 396], [961, 396]]],
+    [], []],
 ], {
   tiers: { slime: 'slime', guard: 'gaul-coast-bot' },
-  doors: { 0: [MOUNTAIN_ROAD], 4: [GENERAL, BRITAIN_SHIP] },
+  doors: { 0: [MOUNTAIN_ROAD], 4: [GENERAL, BRITAIN_SHIP, AVITUS] },
   hearts: { 3: [{ id: 'gaul-harbour-road', x: 595, y: 278 }] },
   flag: [980, 441],
 });
@@ -1222,7 +1227,7 @@ const PICT_VILLAGE = terrainRooms('pict-village', [
 }, flag: [939, 456] });
 PICT_VILLAGE[0].doors.push({
   id: 'chief', kind: 'pict-chief', x: 499, y: 456, w: 85, h: 99, target: null,
-  label: 'Talk to the Pict chief', chief: true,
+  label: 'Talk to the Pict chief', chief: true, passage: OSTIA_PASSAGE,
 });
 PICT_VILLAGE[0].rightRequires = 'village-open';
 PICT_VILLAGE[0].gate = { x: 570, y: 391, requires: 'village-open' };

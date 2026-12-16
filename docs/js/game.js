@@ -11,6 +11,7 @@ export const MAX_LIVES = 3;
 export const HEAL_PRICE = 10;
 export const REPAIR_PRICE = 5;
 export const COASTAL_PRICE = 50;
+export const COIN_LOSS_DURATION = 0.85;
 export const VOYAGE_DURATION = 3.2;
 export const HEART_BOB = 5;
 export const floatingHeartY = (heart, time) => heart.y + Math.sin(time * 2.6) * HEART_BOB;
@@ -140,6 +141,8 @@ export function createGame({ legacy = true } = {}) {
     time: 0,
     score: 0,
     coinCount: 0,
+    coinsLostOnDeath: 0,
+    coinLossFx: null,
     collectedCoins: new Set(),
     best: Number(readStorage(BEST_KEY)) || 0,
     lives: MAX_LIVES,
@@ -197,11 +200,13 @@ export function createGame({ legacy = true } = {}) {
 }
 
 export function startGame(g) {
-  resetRun(g);
+  const restarting = g.state === 'over';
+  const lost = restarting ? g.coinsLostOnDeath : 0;
+  resetRun(g, restarting ? { coinCount: g.coinCount } : undefined);
   g.shield = g.inventory.has('armor');
   g.secondShield = g.inventory.has('pyramid-armor');
   const { level, entry } = startingPoint(g.checkpoint);
-  goToLevel(g, level.id, entry);
+  if (goToLevel(g, level.id, entry) && lost) g.coinLossFx = { lost, startedAt: g.time };
 }
 
 function count(value) {
@@ -214,6 +219,8 @@ function resetRun(g, progress) {
   g.score = count(progress?.score);
   g.collectedCoins = pickupKeys(progress?.collectedCoins);
   g.coinCount = progress?.coinCount == null ? g.collectedCoins.size : count(progress.coinCount);
+  g.coinsLostOnDeath = 0;
+  g.coinLossFx = null;
   g.lives = Number.isInteger(progress?.lives) ? Math.max(0, Math.min(MAX_LIVES, progress.lives)) : MAX_LIVES;
   g.heartFx.fill(9);
   g.heartGainAt.fill(-Infinity);
@@ -238,6 +245,7 @@ export function captureProgress(g) {
     lives: g.lives,
     score: g.score,
     coinCount: g.coinCount,
+    coinsLostOnDeath: g.lives === 0 ? g.coinsLostOnDeath : undefined,
     collectedCoins: [...g.collectedCoins],
     collectedHearts: [...g.collectedHearts],
     checkpoint: g.checkpoint,
@@ -296,7 +304,12 @@ export function restoreProgress(g, progress) {
   g.checkpoint = validCheckpoint(progress?.checkpoint);
   g.collectedHearts = pickupKeys(g.lives > 0 ? progress?.collectedHearts : undefined);
   const { level, entry } = progressEntry(progress, g.checkpoint);
-  if (g.lives === 0) g.state = 'over';
+  if (g.lives === 0) {
+    g.state = 'over';
+    // Older slots recorded the full balance until the player restarted.
+    if (progress?.coinsLostOnDeath == null) takeDeathCoins(g);
+    else g.coinsLostOnDeath = Math.min(count(progress.coinsLostOnDeath), g.coinCount);
+  }
   g.slide = g.fade = null;
   g.prepareLevel?.(level, entry.screen);
   g.travelStack = (Array.isArray(progress?.travelStack) ? progress.travelStack.slice(-HISTORY_LIMIT) : [])
@@ -794,8 +807,15 @@ function hurtPlayer(g, fromX, damage) {
   g.onProgress?.(g);
 }
 
+function takeDeathCoins(g) {
+  g.coinsLostOnDeath = Math.floor(g.coinCount / 2);
+  g.coinCount -= g.coinsLostOnDeath;
+}
+
 function killPlayer(g) {
   g.player.dead = true;
+  takeDeathCoins(g);
+  g.coinLossFx = null;
   g.collectedHearts.clear();
   if (g.legacy) {
     try { localStorage.removeItem(HEARTS_KEY); } catch { /* storage unavailable */ }
@@ -836,11 +856,10 @@ function routeIsUnlocked(g, door) {
 
 export function doorPromptLabel(g, door) {
   if (!routeIsUnlocked(g, door)) return door.lockedLabel;
+  if (door.requestedItem && g.inventory.has(door.requestedItem) &&
+      !g.unlockedRoutes.has(door.unlocks)) return 'Give the Holy Grail';
   if (door.passage && !g.passageOffered) return door.label;
-  if (door.requestedItem) {
-    if (g.unlockedRoutes.has(door.unlocks)) return 'Passage granted';
-    if (g.inventory.has(door.requestedItem)) return 'Give the Holy Grail';
-  }
+  if (door.requestedItem && g.unlockedRoutes.has(door.unlocks)) return 'Passage granted';
   return door.label;
 }
 
@@ -1205,17 +1224,23 @@ export function update(g, dt, input) {
     if (target === g.screen.flag || target.requestedItem || target.shop || target.chief || target.port) {
       if (nearbyHoldTarget(g) === target) {
         if (target === g.screen.flag) saveCheckpoint(g, target);
-        else if (target.shop) g.interaction = { kind: 'shop' };
+        else if (target.shop) g.interaction = { kind: 'shop', name: target.shop };
         else if (target.port) g.interaction = { kind: 'coastal' };
-        else if (target.chief) openStory(g, g.screen.stories.find(story =>
-          story.id === (g.unlockedRoutes.has('nemesis-defeated') ? 'chief-opens-village' : 'chief-nemesis')));
-        else if (target.passage && !g.passageOffered) {
-          g.passageOffered = true;
-          g.interaction = { kind: 'passage', passage: target.passage };
-          g.onProgress?.(g);
+        else if (target.chief) {
+          // Keep the chief on the rescue quest until the family has reached Ostia.
+          if (g.unlockedRoutes.has('village-open') && g.unlockedRoutes.has('family-voyage-arrived')) {
+            g.interaction = { kind: 'passage', passage: target.passage };
+          } else {
+            const storyId = g.unlockedRoutes.has('nemesis-defeated') ? 'chief-opens-village' : 'chief-nemesis';
+            openStory(g, g.screen.stories.find(story => story.id === storyId));
+          }
         } else if (handoffItem(g, target, target.requestedItem)) {
           g.toast.text = 'Passage granted. The trireme is ready.';
           g.toast.t = 0;
+        } else if (target.passage && !g.passageOffered) {
+          g.passageOffered = true;
+          g.interaction = { kind: 'passage', passage: target.passage };
+          g.onProgress?.(g);
         } else openStory(g, target.story);
       }
       g.doorHold = null;
@@ -1227,6 +1252,7 @@ export function update(g, dt, input) {
 }
 
 function updateEffects(g, dt) {
+  if (g.coinLossFx && g.time - g.coinLossFx.startedAt >= COIN_LOSS_DURATION) g.coinLossFx = null;
   for (let i = 0; i < 3; i++) g.heartFx[i] += dt;
   g.toast.t += dt;
   for (const pt of g.particles) {
