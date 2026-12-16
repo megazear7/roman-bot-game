@@ -277,6 +277,7 @@ const gaulCoast = LEVELS['gaul-coast'];
 const harbour = screenAt(gaulCoast, 4);
 const [avitus] = harbour.doors.filter(door => door.shop);
 assert.equal(harbour.id, 'gaul-coast-5');
+assert.equal(harbour.coins.length, 0, 'gaul-coast-5 must have no coin pickups');
 assert.equal(avitus.shop, 'Avitus');
 assert.equal(avitus.kind, 'merchant-bot');
 assert.equal(avitus.target, null);
@@ -291,7 +292,7 @@ for (const point of [...Object.values(harbour.respawn), ...Object.values(gaulCoa
 for (const door of [...harbour.doors, harbour.port].filter(door => door !== avitus)) {
   assert(clearOfAvitus({ ...door, w: door.w + 2 * PLAYER_W }), `Avitus overlaps the ${door.id} interaction`);
 }
-console.log('PASS Gaul harbour merchant, safe footing and clear arrival points and routes');
+console.log('PASS Gaul harbour has no coin pickups and Avitus has safe footing and clear routes');
 
 const heartIds = new Set();
 for (const sc of SCREENS) {

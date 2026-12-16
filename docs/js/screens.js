@@ -1019,7 +1019,7 @@ const GAUL_COAST = terrainRooms('gaul-coast', [
     [['guard', 0, 151, 248], ['slime', 1, 325, 465], ['guard', 1, 540, 712]],
     [[211, 392], [396, 426], [631, 405], [835, 396]]],
   [[[0, 350, 441], [350, 661, 468], [661, W, 441]],
-    [], [[186, 396], [425, 423], [729, 396], [961, 396]]],
+    [], []],
 ], {
   tiers: { slime: 'slime', guard: 'gaul-coast-bot' },
   doors: { 0: [MOUNTAIN_ROAD], 4: [GENERAL, BRITAIN_SHIP, AVITUS] },

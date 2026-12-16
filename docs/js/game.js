@@ -856,11 +856,10 @@ function routeIsUnlocked(g, door) {
 
 export function doorPromptLabel(g, door) {
   if (!routeIsUnlocked(g, door)) return door.lockedLabel;
+  if (door.requestedItem && g.inventory.has(door.requestedItem) &&
+      !g.unlockedRoutes.has(door.unlocks)) return 'Give the Holy Grail';
   if (door.passage && !g.passageOffered) return door.label;
-  if (door.requestedItem) {
-    if (g.unlockedRoutes.has(door.unlocks)) return 'Passage granted';
-    if (g.inventory.has(door.requestedItem)) return 'Give the Holy Grail';
-  }
+  if (door.requestedItem && g.unlockedRoutes.has(door.unlocks)) return 'Passage granted';
   return door.label;
 }
 
@@ -1229,13 +1228,13 @@ export function update(g, dt, input) {
         else if (target.port) g.interaction = { kind: 'coastal' };
         else if (target.chief) openStory(g, g.screen.stories.find(story =>
           story.id === (g.unlockedRoutes.has('nemesis-defeated') ? 'chief-opens-village' : 'chief-nemesis')));
-        else if (target.passage && !g.passageOffered) {
+        else if (handoffItem(g, target, target.requestedItem)) {
+          g.toast.text = 'Passage granted. The trireme is ready.';
+          g.toast.t = 0;
+        } else if (target.passage && !g.passageOffered) {
           g.passageOffered = true;
           g.interaction = { kind: 'passage', passage: target.passage };
           g.onProgress?.(g);
-        } else if (handoffItem(g, target, target.requestedItem)) {
-          g.toast.text = 'Passage granted. The trireme is ready.';
-          g.toast.t = 0;
         } else openStory(g, target.story);
       }
       g.doorHold = null;
