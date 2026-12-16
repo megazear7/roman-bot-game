@@ -39,7 +39,8 @@ test('the Rhine has five registered screens, paired trail signs and a final pali
     const screen = screenAt(rhine, i);
     assert.equal(screen.background.image, `./assets/${id}.webp`);
     accessSync(new URL(screen.background.image, new URL('../docs/', import.meta.url)));
-    assert.equal(screen.doors.length, i === 0 ? 1 : 0, id);
+    assert.deepEqual(screen.doors.map(door => door.id),
+      i === 0 ? ['gaul-trail'] : i === 4 ? ['roman-deserter'] : [], id);
     assert.equal(screen.hearts.length, i === 2 ? 1 : 0, id);
     assert.equal(!!screen.flag, i === 4, id);
   }

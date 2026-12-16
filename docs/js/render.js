@@ -3,7 +3,7 @@ import { DEFAULT_ENEMY_TIER, ENEMY_TIERS, enemyDamageState } from './enemy-tiers
 import { RUN_SPEED } from './world.js';
 import { ITEMS } from './items.js';
 import { INTRO_FADE, INTRO_GEAR_X, INTRO_IMPACT_X, introAllowsMovement, introSceneVisible } from './intro.js';
-import { W, H, PLAYER_H, MAX_LIVES, floatingHeartY, ATTACK, WOUNDED_DURATION, EDGE_HOLD, FLAG_HEIGHT, nearbyDoor, nearbyHoldTarget, doorPromptLabel, ringY, easeSlide, heartIsShielded, playerIsStill, VOYAGE_DURATION } from './game.js';
+import { W, H, PLAYER_H, MAX_LIVES, floatingHeartY, ATTACK, WOUNDED_DURATION, EDGE_HOLD, FLAG_HEIGHT, nearbyDoor, nearbyHoldTarget, doorPromptLabel, ringY, easeSlide, heartIsShielded, playerIsStill, VOYAGE_DURATION, CAPTURE_DURATION } from './game.js';
 
 const COIN_SIZE = 50; // world px
 const HEART_SIZE = 88; // includes room for the pickup animation around the heart
@@ -44,6 +44,7 @@ export function render(ctx, g, img, view, input) {
     drawVoyage(ctx, g, img);
   } else if (!prologue) {
     drawPlayer(ctx, g, img);
+    if (g.capture) drawCapture(ctx, g, img);
     drawParticles(ctx, g);
   }
   const target = nearbyHoldTarget(g);
@@ -64,7 +65,8 @@ export function render(ctx, g, img, view, input) {
     ctx.restore();
   }
   if (!g.voyage && (!g.intro || g.intro.phase === 'arrival')) drawHud(ctx, g, img, view);
-  if (g.state === 'playing' && !g.fade && !g.voyage && (!g.intro || introAllowsMovement(g.intro))) drawJoystick(ctx, input.joy);
+  if (g.state === 'playing' && !g.fade && !g.voyage && !g.capture &&
+      (!g.intro || introAllowsMovement(g.intro))) drawJoystick(ctx, input.joy);
   if (!g.reducedMotion && (g.intro?.phase === 'depart' || g.intro?.phase === 'arrival')) {
     const q = Math.min(1, g.intro.elapsed / INTRO_FADE);
     ctx.fillStyle = `rgba(22, 16, 11, ${g.intro.phase === 'depart' ? q : 1 - q})`;
@@ -75,6 +77,22 @@ export function render(ctx, g, img, view, input) {
     ctx.font = 'bold 16px monospace';
     ctx.textAlign = 'center';
     outlinedText(ctx, 'Loading…', view.vw / 2, view.vh / 2 + 44, '#fff');
+    ctx.restore();
+  }
+}
+
+function drawCapture(ctx, g, img) {
+  const { sprite, actors, y } = g.screen.capture;
+  const image = img[sprite.src];
+  if (!image) return;
+  const q = g.reducedMotion ? 1 : easeSlide(Math.min(1, g.capture.elapsed / CAPTURE_DURATION));
+  const height = 86, width = height * sprite.w / sprite.h;
+  for (const [from, to] of actors) {
+    const x = from + (to - from) * q;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(x < g.player.x ? 1 : -1, 1);
+    ctx.drawImage(image, -width / 2, -height, width, height);
     ctx.restore();
   }
 }

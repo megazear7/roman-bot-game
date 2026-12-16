@@ -12,6 +12,7 @@ export const HEAL_PRICE = 10;
 export const REPAIR_PRICE = 5;
 export const COASTAL_PRICE = 50;
 export const VOYAGE_DURATION = 3.2;
+export const CAPTURE_DURATION = .6;
 export const HEART_BOB = 5;
 export const floatingHeartY = (heart, time) => heart.y + Math.sin(time * 2.6) * HEART_BOB;
 export const touchesHeart = (p, x, y) => Math.hypot(p.x - x, p.y - PLAYER_H / 2 - y) < 34;
@@ -157,12 +158,14 @@ export function createGame({ legacy = true } = {}) {
     fade: null,
     slide: null,
     story: null,
+    capture: null,
     interaction: null,
     passageOffered: false,
     storiesSeen: new Set(),
     inventory: new Set(),
     shield: false,
     secondShield: false,
+    thirdShield: false,
     discoveredPorts: new Set(),
     voyage: null,
     collectedItems: new Set(),
@@ -200,6 +203,7 @@ export function startGame(g) {
   resetRun(g);
   g.shield = g.inventory.has('armor');
   g.secondShield = g.inventory.has('pyramid-armor');
+  g.thirdShield = g.inventory.has('lorica-x-fretensis');
   const { level, entry } = startingPoint(g.checkpoint);
   goToLevel(g, level.id, entry);
 }
@@ -219,22 +223,22 @@ function resetRun(g, progress) {
   g.heartGainAt.fill(-Infinity);
   g.toast.text = '';
   g.toast.t = 9;
-  g.interaction = g.voyage = null;
+  g.interaction = g.voyage = g.capture = null;
   g.player.attackId = 0;
   g.playerIdle.last = -1;
 }
 
 export function captureProgress(g) {
   const p = g.player;
-  // Commit the fare and its destination together, even during the fade.
-  const passage = g.fade?.paidPassage && !g.fade.entered ? g.fade : null;
-  const level = passage?.level ?? g.level;
-  const screen = passage ? screenAt(level, passage.entry.screen) : g.screen;
-  const point = passage?.entry ?? g.slide?.target ?? (!p.dead && canStand(g.screen, p) ? p : g.respawn);
+  // Commit a paid fare or scripted capture with its destination, even during the fade.
+  const transfer = g.fade?.saveDestination && !g.fade.entered ? g.fade : null;
+  const level = transfer?.level ?? g.level;
+  const screen = transfer ? screenAt(level, transfer.entry.screen) : g.screen;
+  const point = transfer?.entry ?? g.slide?.target ?? (!p.dead && canStand(g.screen, p) ? p : g.respawn);
   return {
     location: { level: level.id, screen: screen.id, x: point.x, y: point.y,
       facing: point.facing ?? (p.dir < 0 ? 'left' : 'right') },
-    respawn: passage ? undefined : g.respawn,
+    respawn: transfer ? undefined : g.respawn,
     lives: g.lives,
     score: g.score,
     coinCount: g.coinCount,
@@ -245,14 +249,15 @@ export function captureProgress(g) {
     inventory: [...g.inventory],
     shield: g.shield,
     secondShield: g.secondShield,
+    thirdShield: g.thirdShield,
     discoveredPorts: [...g.discoveredPorts],
     passageOffered: g.passageOffered,
     collectedItems: [...g.collectedItems],
     unlockedRoutes: [...g.unlockedRoutes],
     introDone: g.introDone,
     travelStack: !g.fade?.entered && g.fade?.originStack ? g.fade.originStack : g.travelStack.slice(),
-    returnEdge: passage ? null : g.returnEdge,
-    enemies: passage ? undefined : g.enemies.map(e => {
+    returnEdge: transfer ? null : g.returnEdge,
+    enemies: transfer ? undefined : g.enemies.map(e => {
       if (!e.alive) return null;
       const { tier, hp, x, y, min, max, dir, speed, phase, spawnT } = e;
       return { tier, hp, x, y, min, max, dir, speed, phase, spawnT, lane: g.screen.solids.indexOf(e.lane) };
@@ -281,6 +286,7 @@ export function restoreProgress(g, progress) {
   g.inventory = pickupKeys(progress?.inventory);
   g.shield = g.lives > 0 && g.inventory.has('armor') && progress?.shield !== false;
   g.secondShield = g.lives > 0 && g.inventory.has('pyramid-armor') && progress?.secondShield !== false;
+  g.thirdShield = g.lives > 0 && g.inventory.has('lorica-x-fretensis') && progress?.thirdShield !== false;
   g.discoveredPorts = pickupKeys(progress?.discoveredPorts);
   // Old slots have no discovery list, but their coastal Journal clues record visits.
   if (!Array.isArray(progress?.discoveredPorts)) {
@@ -368,6 +374,7 @@ function openStory(g, story) {
   // Record at opening so reloading an open parchment does not repeat it.
   g.storiesSeen.add(story.id);
   if (story.unlocks) g.unlockedRoutes.add(story.unlocks);
+  if (story.discovers) g.discoveredPorts.add(story.discovers);
   g.onProgress?.(g);
 }
 
@@ -401,6 +408,7 @@ function addItem(g, id) {
   g.inventory.add(id);
   if (id === 'armor') g.shield = true;
   if (id === 'pyramid-armor') g.secondShield = true;
+  if (id === 'lorica-x-fretensis') g.thirdShield = true;
   return true;
 }
 
@@ -414,6 +422,7 @@ export function removeItem(g, id) {
   if (!g.inventory.delete(id)) return false;
   if (id === 'armor') g.shield = false;
   if (id === 'pyramid-armor') g.secondShield = false;
+  if (id === 'lorica-x-fretensis') g.thirdShield = false;
   g.onProgress?.(g);
   return true;
 }
@@ -433,7 +442,8 @@ export function canBuyHealing(g) {
 
 export function canBuyRepair(g) {
   return g.interaction?.kind === 'shop' && g.coinCount >= REPAIR_PRICE &&
-    ((g.inventory.has('armor') && !g.shield) || (g.inventory.has('pyramid-armor') && !g.secondShield));
+    ((g.inventory.has('armor') && !g.shield) || (g.inventory.has('pyramid-armor') && !g.secondShield) ||
+      (g.inventory.has('lorica-x-fretensis') && !g.thirdShield));
 }
 
 export function buyService(g, service) {
@@ -443,7 +453,8 @@ export function buyService(g, service) {
   } else if (service === 'repair' && canBuyRepair(g)) {
     g.coinCount -= REPAIR_PRICE;
     if (g.inventory.has('armor') && !g.shield) g.shield = true;
-    else g.secondShield = true;
+    else if (g.inventory.has('pyramid-armor') && !g.secondShield) g.secondShield = true;
+    else g.thirdShield = true;
   } else return false;
   g.onProgress?.(g);
   return true;
@@ -460,7 +471,8 @@ export function acceptPassage(g) {
 
 export function coastalDestinations(g) {
   if (!g.screen.port || !g.unlockedRoutes.has('coastal-travel')) return [];
-  return Object.values(PORTS).filter(port => port.level !== g.screen.port.port && g.discoveredPorts.has(port.level));
+  return Object.values(PORTS).filter(port => port.level !== g.screen.port.port &&
+    g.discoveredPorts.has(port.level) && (!port.requires || g.unlockedRoutes.has(port.requires)));
 }
 
 export function bookCoastalPassage(g, destination) {
@@ -518,15 +530,15 @@ export function goToLevel(g, levelId, entryId, { via, door } = {}) {
     enterScreen(g, level, entry);
     g.onProgress?.(g);
   } else {
-    const paidPassage = via === 'paid-passage';
-    const originStack = paidPassage ? undefined : g.travelStack.slice();
+    const saveDestination = via === 'paid-passage' || via === 'capture';
+    const originStack = saveDestination ? undefined : g.travelStack.slice();
     if (via === 'return') g.travelStack.pop();
-    else if (paidPassage) g.travelStack.length = 0;
+    else if (saveDestination) g.travelStack.length = 0;
     else {
       g.travelStack.push({ level: g.level.id, entry: { screen: g.screenIndex, ...via } });
       if (g.travelStack.length > HISTORY_LIMIT) g.travelStack.shift();
     }
-    g.fade = { t: 0, half: FADE_HALF, level, entry, paidPassage, originStack };
+    g.fade = { t: 0, half: FADE_HALF, level, entry, saveDestination, originStack };
     if (door) {
       if (!g.reducedMotion) {
         g.fade.door = door;
@@ -544,6 +556,7 @@ export function goToLevel(g, levelId, entryId, { via, door } = {}) {
 }
 
 function enterScreen(g, level, entry, progress) {
+  g.capture = null;
   g.level = level;
   g.screenIndex = entry.screen;
   g.screen = screenAt(level, entry.screen);
@@ -717,6 +730,8 @@ function hitEnemy(g, e, tier, damage = 1) {
 function shieldSlot(g, index) {
   if (index === 0 && g.shield) return 'shield';
   if (index === Number(g.inventory.has('armor')) && g.secondShield) return 'secondShield';
+  if (index === Number(g.inventory.has('armor')) + Number(g.inventory.has('pyramid-armor')) &&
+      g.thirdShield) return 'thirdShield';
 }
 
 export const heartIsShielded = (g, index) => !!shieldSlot(g, index);
@@ -815,8 +830,14 @@ function gameOver(g) {
   if (g.onGameOver) g.onGameOver(g);
 }
 
+function pendingCapture(g) {
+  const scene = g.screen.capture;
+  if (scene && g.storiesSeen.has(scene.after) && !g.unlockedRoutes.has(scene.completes)) return scene;
+}
+
 function canTravel(g) {
-  return g.state === 'playing' && !g.player.dead && !g.slide && !g.fade && !g.story && !g.intro && !g.interaction && !g.voyage;
+  return g.state === 'playing' && !g.player.dead && !g.slide && !g.fade && !g.story && !g.intro &&
+    !g.interaction && !g.voyage && !pendingCapture(g);
 }
 
 export function nearbyDoor(g) {
@@ -834,6 +855,10 @@ function routeIsUnlocked(g, door) {
   return !door.requires || g.unlockedRoutes.has(door.requires);
 }
 
+function isStoryDoor(g, door) {
+  return door.story?.onTalk && (!door.target || !routeIsUnlocked(g, door));
+}
+
 export function doorPromptLabel(g, door) {
   if (!routeIsUnlocked(g, door)) return door.lockedLabel;
   if (door.passage && !g.passageOffered) return door.label;
@@ -848,7 +873,7 @@ export function doorPromptLabel(g, door) {
 export function nearbyHoldTarget(g) {
   const door = nearbyDoor(g);
   if (door && ((door.target && routeIsUnlocked(g, door)) ||
-      door.shop || door.chief || door.port || (door.passage && !g.passageOffered) ||
+      isStoryDoor(g, door) || door.shop || door.chief || door.port || (door.passage && !g.passageOffered) ||
       (door.requestedItem && !g.unlockedRoutes.has(door.unlocks)))) return door;
   const { flag, id } = g.screen;
   const p = g.player;
@@ -992,6 +1017,33 @@ function updateFade(g, dt) {
   if (f.t >= 2 * f.half) g.fade = null;
 }
 
+function updateCapture(g, dt, input) {
+  const scene = pendingCapture(g);
+  if (!scene) return false;
+  input.attack = false;
+  // A save made on the capture parchment resumes at the transfer.
+  if (g.storiesSeen.has(scene.story.id)) {
+    const { level, entry } = scene.destination;
+    if (goToLevel(g, level, entry, { via: 'capture' })) {
+      const point = g.fade.entry;
+      g.checkpoint = { level, screen: screenAt(g.fade.level, point.screen).id, x: point.x, y: point.y };
+      g.capture = null;
+      g.unlockedRoutes.add(scene.completes);
+      g.onProgress?.(g);
+    }
+  } else {
+    if (!g.capture) {
+      cancelGameplayInput(g);
+      cancelPlayerIdle(g);
+      g.player.attackT = 9;
+      g.capture = { elapsed: 0 };
+    }
+    g.capture.elapsed += dt;
+    if (g.reducedMotion || g.capture.elapsed >= CAPTURE_DURATION) openStory(g, scene.story);
+  }
+  return true;
+}
+
 export function update(g, dt, input) {
   if (g.story || g.interaction) { input.attack = false; return; }
   if (g.intro) {
@@ -1040,9 +1092,11 @@ export function update(g, dt, input) {
     if (p.deadT > 0.9) gameOver(g);
     return;
   }
+  if (updateCapture(g, dt, input)) return;
 
   // Screen entries trigger anywhere. A spot measures distance from the feet.
-  const story = g.screen.stories?.find(({ id, at, requires }) => !g.storiesSeen.has(id) &&
+  const story = g.screen.stories?.find(({ id, at, requires, onTalk }) => !onTalk &&
+    id !== g.screen.capture?.story.id && !g.storiesSeen.has(id) &&
     (!requires || g.unlockedRoutes.has(requires)) &&
     (!at || Math.hypot(p.x - at.x, p.y - at.y) <= at.radius));
   if (story) {
@@ -1202,11 +1256,13 @@ export function update(g, dt, input) {
   // An enemy hit even on the last tick interrupts the hold.
   if (g.doorHold && g.doorProgress === 1) {
     const { target } = g.doorHold;
-    if (target === g.screen.flag || target.requestedItem || target.shop || target.chief || target.port) {
+    if (target === g.screen.flag || isStoryDoor(g, target) ||
+        target.requestedItem || target.shop || target.chief || target.port) {
       if (nearbyHoldTarget(g) === target) {
         if (target === g.screen.flag) saveCheckpoint(g, target);
         else if (target.shop) g.interaction = { kind: 'shop' };
         else if (target.port) g.interaction = { kind: 'coastal' };
+        else if (isStoryDoor(g, target)) openStory(g, target.story);
         else if (target.chief) openStory(g, g.screen.stories.find(story =>
           story.id === (g.unlockedRoutes.has('nemesis-defeated') ? 'chief-opens-village' : 'chief-nemesis')));
         else if (target.passage && !g.passageOffered) {

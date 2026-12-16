@@ -83,13 +83,14 @@ const storyDialog = createStoryDialog({
   ready: () => !paused(),
   reducedMotion,
   pause() { syncControls(); pauseMedia(); },
-  dismiss: skip => skip ? skipIntro(game) : dismissStory(game),
+  dismiss: skip => skip && game.intro ? skipIntro(game) : dismissStory(game),
   reopen: () => ready && !overlayOpen() && reopenStory(game),
+  reread: chapter => journalEntries(game.storiesSeen).filter(story => story.chapter === chapter).reverse(),
   resume: resumePlay,
 });
 const storyOpen = storyDialog.isOpen;
 const canOpenInventory = () => ready && !paused() && !overlayOpen() &&
-  game.state === 'playing' && !game.intro && !game.story && !game.voyage;
+  game.state === 'playing' && !game.intro && !game.story && !game.voyage && !game.capture;
 const inventory = createInventoryDialog({
   canOpen: canOpenInventory,
   items: () => game.inventory,
@@ -224,6 +225,7 @@ function loadBackground(screen) {
     ...(screen.villagers ? [loadScreenSprite('pict-villager', M.equipment['pict-villager'].src)] : []),
     ...(screen.port?.port === 'north-coast' ? [loadScreenSprite('coastal-ship', M.equipment['coastal-ship'].src)] : []),
     ...(screen.soldiers ? [loadScreenSprite('roman-soldier', M.equipment['roman-soldier'].src)] : []),
+    ...(screen.capture ? [loadScreenSprite(screen.capture.sprite.src, screen.capture.sprite.src)] : []),
     ...enemySheets.map(src => loadScreenSprite(src, src)),
     ...damageSheets.map(src => loadScreenSprite(src, src).catch(() => { /* draw the crack overlay */ })),
   ]).then(() => {
@@ -394,13 +396,13 @@ function syncStoryControl() {
 
 function syncControls() {
   const blocked = overlayOpen() || !!game.story;
-  const enabled = !blocked && game.state === 'playing' && !game.voyage &&
+  const enabled = !blocked && game.state === 'playing' && !game.voyage && !game.capture &&
     (!game.intro || introAllowsMovement(game.intro));
   if (input.state.enabled !== enabled) input.reset();
   input.state.enabled = enabled;
   canvas.inert = overEl.inert = blocked;
   menuToggle.hidden = blocked;
-  inventoryToggle.hidden = blocked || game.state !== 'playing' || !!game.intro || !!game.voyage;
+  inventoryToggle.hidden = blocked || game.state !== 'playing' || !!game.intro || !!game.voyage || !!game.capture;
   introSkip.hidden = blocked || !game.intro;
   syncStoryControl();
 }
@@ -571,10 +573,15 @@ function frame(now) {
       input.poll();
       const introPhase = game.intro?.phase;
       const voyage = game.voyage;
+      const capture = game.capture;
       update(game, STEP, input.state);
-      if (game.story && !storyOpen()) storyDialog.show(game.story, !!game.intro);
+      if (game.story && !storyOpen()) {
+        const skipLabel = game.intro ? 'Skip Intro' :
+          game.capture && game.story === game.screen.capture.story ? 'Skip scene' : '';
+        storyDialog.show(game.story, skipLabel);
+      }
       else if (game.interaction) trade.show(game.interaction);
-      else if (introPhase !== game.intro?.phase || voyage !== game.voyage) syncControls();
+      else if (introPhase !== game.intro?.phase || voyage !== game.voyage || capture !== game.capture) syncControls();
       acc -= STEP;
     }
   }

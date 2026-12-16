@@ -208,6 +208,7 @@ plus `docs/js/asset-manifest.js` for the game.
 ./scripts/optimize-assets --mountain-trails  # Alpine Heights and Gaul pass WebPs
 ./scripts/optimize-assets --gen4     # armor, shield, merchant, general and soldier WebPs
 ./scripts/optimize-assets --gen5     # northern backgrounds, enemies, quest art and glowing blade sheets
+./scripts/optimize-assets --gen6     # Judaea backgrounds, sprites and current placeholders
 ./scripts/optimize-assets --egypt    # Egypt backgrounds, ship, entrances and scarab
 ./scripts/optimize-assets --north-africa  # Carthage backgrounds
 ./scripts/optimize-assets --rhine   # Rhine frontier backgrounds
@@ -611,6 +612,45 @@ still run their normal routes.
 | Coast of Gaul | `gaul-coast-5` | Between the general and Britain’s gangplank at `(748, 441)` |
 | Coast of Britain | `britain-coast-1` | West of the Gaul gangplank at `(68, 452)` |
 | Pict North Coast | `north-coast-5` | Below the jetty at `(787, 451)` |
+| Caesarea Maritima | `caesarea-1` | West quay at `(304, 432)`, unlocked by the Roman deserter |
+
+### Chapter I · Judaea
+
+After the voyage back to Ostia, follow the Mountain Pass to the Rhine
+Frontier. The Roman deserter waits on the low stone crossing of `rhine-5`
+at `(480, 482)`, west of the palisade and checkpoint. Hold the action
+control by him to learn where Zenon of Tyre took the children. The
+conversation adds Caesarea Maritima to the ports for that save. Return
+to any booking sign and pay the usual 50 coins to sail to Caesarea.
+
+| Route | Screens | How to proceed |
+| --- | --- | --- |
+| Caesarea Maritima | `caesarea-1` through `caesarea-5` | Land at the west quay. Follow the dockworker’s clue and head east. |
+| Judaean Hills | `judaean-hills-1` through `judaean-hills-5` | Follow the road east into Hierosolyma. |
+| Hierosolyma | `hierosolyma-1` through `hierosolyma-5` | Hold the action control beside Zenon at `(498, 468)` on the final screen. |
+| Prison of the Praetorium | `praetorium-prison-1-1` through `praetorium-prison-1-3` | Start in the cells with your equipment. Go east and use the cistern stairs. |
+| Cisterns | `praetorium-prison-2-1` through `praetorium-prison-2-3` | Go east and hold the action control at the outlet at `(797, 460)`. |
+| Wilderness of Judaea | `wilderness-1` through `wilderness-5` | Take the optional road east from Hierosolyma. Hold at the Masada entrance on screen 5. |
+| Masada | `masada-1-1` through `masada-1-3`, then `masada-2-1` through `masada-2-3` | Take the stairs to the lower ruins and jump for the Lorica of Legio X Fretensis on the last screen. |
+
+Zenon admits he sold the children to Gibuld, king of the Alamanni, and
+signals the city guards. The first capture sets a checkpoint in the
+Praetorium cells. At the cistern outlet, Vandal slavers seize the hero
+and take him in chains to Hispania. After the second capture, play
+resumes at a new checkpoint on the Caesarea docks. Chapter II opens
+in a later update. The prison can then be revisited via its entrance
+on `hierosolyma-5`.
+
+Each capture parchment offers **Continue** and **Skip scene**. Reduce
+Motion shows the captors already in position. Reloading after a capture
+parchment has opened resumes with the transfer. The Journal saves each
+beat per slot. On a screen with a seen Judaea clue, open **Story** and
+choose **Next clue** to read the other Judaea parchments.
+
+The Lorica shields one additional heart, up to three with the two earlier
+armor pieces. Alexandria’s merchant repairs a damaged shield for five
+coins. See [PLACEHOLDERS.md](PLACEHOLDERS.md) for the 35 temporary WebPs
+and the source filenames to use for replacement art.
 
 ### Egypt
 
@@ -865,6 +905,10 @@ Burial Mounds stairs, sword damage, both shields, the village gates, the
 per-slot Northman defeat and Journal clues, and the first voyage and paid
 port routes. The level checker verifies the new item jumps and both directions
 through every new screen.
+The Judaea tests cover the deserter’s per-slot unlock, the 50-coin booking,
+both captures and reloads, the prison returns, Journal entries, the Lorica,
+and the 35 placeholder assets. The travel test and level checker exercise
+all 32 Judaea screens in both directions.
 The deeper dungeon tests cover walking into pits, respawning on the arrival bank,
 preserving checkpoints and pickups, game over, and ground and stair clearance
 for both skeleton rosters. The level checker verifies the westbound wall-jump

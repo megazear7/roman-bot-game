@@ -296,7 +296,9 @@ test('first jetty arrival sails to Ostia once, then only discovered ports can ta
   const other = saves.create(captureProgress(g));
   g.onProgress = () => saves.update(slot, captureProgress(g));
   assert.equal(COASTAL_PRICE, 50);
-  assert.deepEqual(Object.keys(PORTS), ['docks', 'alexandria', 'carthage', 'gaul-coast', 'britain-coast', 'north-coast']);
+  assert.deepEqual(Object.keys(PORTS), [
+    'docks', 'alexandria', 'carthage', 'gaul-coast', 'britain-coast', 'north-coast', 'caesarea',
+  ]);
   for (const port of ['alexandria', 'gaul-coast', 'britain-coast']) {
     goToLevel(g, port, PORTS[port].entry);
     assert(g.discoveredPorts.has(port));

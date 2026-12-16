@@ -158,8 +158,11 @@ test('entry clues open once per save and the Journal keeps each slot’s discove
     ['north-coast', 'village-road', travelDoor, 'village-road', 'pict-village-1', 'chief-nemesis'],
   ];
   const triggers = SCREENS.flatMap(screen => (screen.stories ?? [])
-    .filter(story => !story.requires && !story.at).map(story => `${screen.id}:${story.id}`));
-  assert.deepEqual(triggers.sort(), routes.map(([, , , , screen, story]) => `${screen}:${story}`).sort());
+    .filter(story => !story.requires && !story.at && !story.onTalk && story !== screen.capture?.story)
+    .map(story => `${screen.id}:${story.id}`));
+  assert.deepEqual(triggers.sort(), [
+    ...routes.map(([, , , , screen, story]) => `${screen}:${story}`), 'caesarea-1:caesarea-arrival',
+  ].sort());
 
   const reversedRoutes = routes.slice().reverse();
   for (const [id, itinerary] of [[first, routes], [second, reversedRoutes]]) {

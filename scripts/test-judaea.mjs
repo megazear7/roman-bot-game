@@ -1,0 +1,394 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import M from '../docs/js/asset-manifest.js';
+import {
+  bookCoastalPassage, buyService, canBuyRepair, captureProgress, coastalDestinations, createGame,
+  dismissStory, goToLevel, heartIsShielded, nearbyHoldTarget, reopenStory, restoreProgress, startGame,
+  travelDoor, travelEdge, update,
+} from '../docs/js/game.js';
+import { H, LEVELS, PORTS, screenAt } from '../docs/js/screens.js';
+import { createSaveStore } from '../docs/js/saves.js';
+import { journalEntries } from '../docs/js/story.js';
+import { canStand, STEP } from '../docs/js/world.js';
+
+const regions = {
+  caesarea: 5,
+  'judaean-hills': 5,
+  hierosolyma: 5,
+  'praetorium-prison-1': 3,
+  'praetorium-prison-2': 3,
+  wilderness: 5,
+  'masada-1': 3,
+  'masada-2': 3,
+};
+const tick = (g, input) => update(g, STEP, { moveX: 0, ...input });
+
+function quiet(g) {
+  g.enemies.fill({ alive: false });
+  g.spawnTimer = Infinity;
+}
+
+function visit(g, level, screen, point) {
+  assert(goToLevel(g, level, { screen, ...point }));
+  quiet(g);
+}
+
+function settle(g) {
+  for (let i = 0; i < 240 && (g.slide || g.fade); i++) tick(g);
+  assert(!g.fade && !g.slide);
+  quiet(g);
+}
+
+function hold(g, target) {
+  assert.equal(nearbyHoldTarget(g), target);
+  for (let i = 0; i < 122 && !g.story && !g.fade && !g.interaction; i++) tick(g, { doorHeld: true });
+}
+
+function fresh(progress) {
+  const g = createGame({ legacy: false });
+  restoreProgress(g, progress);
+  return g;
+}
+
+function slots(g) {
+  let data = null;
+  const store = createSaveStore({ getItem: () => data, setItem: (_, next) => { data = next; } });
+  const selected = store.create(captureProgress(g));
+  const other = store.create(captureProgress(g));
+  g.onProgress = () => store.update(selected, captureProgress(g));
+  return { saved: () => store.load(selected).progress, other: () => store.load(other).progress };
+}
+
+function readStory(g, id) {
+  assert.equal(g.story?.id, id);
+  assert(dismissStory(g));
+}
+
+test('the Roman deserter unlocks Caesarea in just one slot and the normal booking charges 50 coins once', () => {
+  const g = fresh({ unlockedRoutes: ['coastal-travel'], storiesSeen: ['ostia-alexandria-rumor'] });
+  const { saved, other } = slots(g);
+  const ostia = screenAt(LEVELS.docks, 1).port;
+  visit(g, 'docks', 1, ostia);
+  assert(!coastalDestinations(g).some(port => port.level === 'caesarea'));
+
+  const deserter = screenAt(LEVELS.rhine, 4).doors.find(door => door.id === 'roman-deserter');
+  visit(g, 'rhine', 4, deserter);
+  tick(g);
+  assert.equal(g.story, null, 'approach alone does not start the conversation');
+  hold(g, deserter);
+  assert.match(g.story.text, /Zenon of Tyre.*Caesarea Maritima/);
+  readStory(g, 'rhine-deserter');
+  assert.deepEqual(journalEntries(g.storiesSeen).at(-1)?.title, 'The Deserter’s Testimony');
+  restoreProgress(g, saved());
+  assert(g.discoveredPorts.has('caesarea') && g.unlockedRoutes.has('caesarea-passage'));
+  assert(!other().discoveredPorts.includes('caesarea') && !other().unlockedRoutes.includes('caesarea-passage'));
+  tick(g);
+  assert.equal(g.story, null);
+  assert.equal(reopenStory(g)?.id, 'rhine-deserter');
+  dismissStory(g);
+  hold(g, deserter);
+  readStory(g, 'rhine-deserter');
+  assert.equal([...g.storiesSeen].filter(id => id === 'rhine-deserter').length, 1);
+
+  visit(g, 'docks', 1, ostia);
+  hold(g, ostia);
+  assert.deepEqual(coastalDestinations(g).find(port => port.level === 'caesarea'), PORTS.caesarea);
+  g.coinCount = 49;
+  assert(!bookCoastalPassage(g, 'caesarea'));
+  assert.equal(g.coinCount, 49);
+  g.coinCount = 73;
+  assert(bookCoastalPassage(g, 'caesarea'));
+  assert.equal(saved().location.screen, 'caesarea-1');
+  assert.equal(saved().coinCount, 23);
+  restoreProgress(g, saved());
+  assert.equal(g.screen.id, 'caesarea-1');
+  tick(g);
+  readStory(g, 'caesarea-arrival');
+  assert.equal(g.coinCount, 23);
+  assert(coastalDestinations(g).some(port => port.level === 'docks'));
+  assert.equal(reopenStory(g)?.id, 'caesarea-arrival');
+  dismissStory(g);
+});
+
+test('all eight Judaea levels have two-way links along the road and back up each dungeon stair', () => {
+  const g = fresh({ storiesSeen: ['caesarea-arrival'] });
+  for (const [id, count] of Object.entries(regions)) {
+    const level = LEVELS[id];
+    assert.deepEqual(level.screens, Array.from({ length: count }, (_, i) => `${id}-${i + 1}`));
+    assert(screenAt(level, 0).doors.some(door => door.id === `${id}-sign`));
+    assert(canStand(screenAt(level, count - 1), screenAt(level, count - 1).flag));
+    for (let i = 0; i < count - 1; i++) {
+      visit(g, id, i, screenAt(level, i).respawn.right);
+      assert(travelEdge(g, 'right'));
+      settle(g);
+      assert.equal(g.screenIndex, i + 1);
+      assert(travelEdge(g, 'left'));
+      settle(g);
+      assert.equal(g.screenIndex, i);
+    }
+  }
+  for (const [left, right] of [
+    ['caesarea', 'judaean-hills'], ['judaean-hills', 'hierosolyma'], ['hierosolyma', 'wilderness'],
+  ]) {
+    assert(goToLevel(g, left, 'east'));
+    assert(travelEdge(g, 'right'));
+    settle(g);
+    assert.equal(g.level.id, right);
+    assert(travelEdge(g, 'left'));
+    settle(g);
+    assert.equal(g.level.id, left);
+  }
+  for (const [upper, doorId, lower] of [
+    ['wilderness', 'masada-entrance', 'masada-1'], ['masada-1', 'masada-stairs', 'masada-2'],
+    ['praetorium-prison-1', 'cistern-stairs', 'praetorium-prison-2'],
+  ]) {
+    const i = LEVELS[upper].screens.length - 1;
+    const door = screenAt(LEVELS[upper], i).doors.find(item => item.id === doorId);
+    visit(g, upper, i, door);
+    hold(g, door);
+    settle(g);
+    assert.equal(g.level.id, lower);
+    assert(travelEdge(g, 'left'));
+    settle(g);
+    assert.equal(g.level.id, upper);
+    assert.equal(g.screenIndex, i);
+  }
+});
+
+test('Zenon’s confession leads to a scripted transfer saved with the cell checkpoint and equipment', () => {
+  const g = fresh({ inventory: ['armor', 'pyramid-armor', 'magic-sword'], shield: false });
+  const { saved } = slots(g);
+  const room = screenAt(LEVELS.hierosolyma, 4);
+  const zenon = room.doors.find(door => door.kind === 'zenon-trader');
+  visit(g, 'hierosolyma', 4, zenon);
+  assert.equal(g.enemies.length, 0);
+  assert(!travelDoor(g, 'praetorium-gate'));
+  tick(g);
+  assert.equal(g.story, null);
+  hold(g, zenon);
+  assert.match(g.story.text, /Gibuld, king of the Alamanni/);
+  readStory(g, 'zenon-confession');
+
+  restoreProgress(g, saved());
+  assert(!travelEdge(g, 'left'));
+  tick(g, { attack: true, moveX: 1 });
+  assert(g.capture && !g.story && !g.enemies.length);
+  assert.equal(g.player.x, zenon.x);
+  for (let i = 0; i < 120 && !g.story; i++) tick(g);
+  assert.equal(g.story?.id, 'praetorium-betrayal');
+
+  const onParchment = saved();
+  readStory(g, 'praetorium-betrayal');
+  tick(g);
+  settle(g);
+  assert.equal(g.screen.id, 'praetorium-prison-1-1', 'continuing sends the hero to the cells');
+
+  restoreProgress(g, onParchment);
+  assert.equal(g.story, null, 'a parchment already opened is not replayed on reload');
+  tick(g);
+  assert(g.fade && !g.fade.entered);
+  assert.equal(saved().location.screen, 'praetorium-prison-1-1');
+  assert.equal(saved().checkpoint.screen, 'praetorium-prison-1-1');
+  assert(saved().unlockedRoutes.includes('praetorium-entered'));
+  restoreProgress(g, saved());
+  assert.equal(g.screen.id, 'praetorium-prison-1-1');
+  assert.equal(g.checkpoint?.screen, 'praetorium-prison-1-1');
+  assert.deepEqual([...g.inventory], ['armor', 'pyramid-armor', 'magic-sword']);
+  assert.deepEqual([g.lives, g.shield, g.secondShield], [3, false, true]);
+  assert(!travelDoor(g, 'praetorium-return'));
+  assert.deepEqual(journalEntries(g.storiesSeen).map(({ id }) => id), ['zenon-confession', 'praetorium-betrayal']);
+});
+
+test('the cistern escape and Vandal capture return the saved hero to the docks and leave the full Journal readable', () => {
+  const g = fresh({
+    inventory: ['armor', 'magic-sword'],
+    unlockedRoutes: ['caesarea-passage', 'coastal-travel', 'praetorium-entered'],
+    storiesSeen: ['rhine-deserter', 'caesarea-arrival', 'zenon-confession', 'praetorium-betrayal'],
+  });
+  g.reducedMotion = true;
+  const { saved, other } = slots(g);
+  const outlet = screenAt(LEVELS['praetorium-prison-2'], 2).doors.find(door => door.id === 'cistern-exit');
+  visit(g, 'praetorium-prison-2', 2, outlet);
+  assert(!travelDoor(g, outlet.id));
+  hold(g, outlet);
+  readStory(g, 'cistern-escape');
+  tick(g, { attack: true });
+  assert.equal(g.capture.elapsed, STEP, 'reduced motion skips the approach');
+  assert(!g.enemies.some(enemy => enemy.alive));
+  assert.equal(g.story?.title, 'Taken in chains to Hispania');
+
+  restoreProgress(g, saved());
+  g.isScreenReady = () => false;
+  tick(g);
+  assert(g.fade && !g.fade.entered);
+  for (let i = 0; i < 120; i++) tick(g);
+  assert(!g.fade.entered, 'the fade waits for the docks to load');
+  assert.equal(saved().location.screen, 'caesarea-1');
+  assert.equal(saved().checkpoint.screen, 'caesarea-1');
+  assert(saved().unlockedRoutes.includes('judaea-complete'));
+  assert(!other().unlockedRoutes.includes('judaea-complete'));
+  restoreProgress(g, saved());
+  g.isScreenReady = () => true;
+  tick(g);
+  readStory(g, 'judaea-story-continues');
+  assert.deepEqual(journalEntries(g.storiesSeen).map(({ title }) => title), [
+    'The Deserter’s Testimony', 'Herod’s Harbour', 'Zenon’s Confession', 'Betrayed at Hierosolyma',
+    'Through the Cisterns', 'Taken in chains to Hispania', 'The Story Continues',
+  ]);
+  assert.deepEqual([...g.inventory], ['armor', 'magic-sword']);
+  restoreProgress(g, saved());
+  tick(g);
+  assert(!g.story && !g.capture);
+  assert.equal(reopenStory(g)?.id, 'judaea-story-continues');
+  dismissStory(g);
+  startGame(g);
+  assert.equal(g.screen.id, 'caesarea-1', 'checkpoint restart also returns to the docks');
+
+  assert(goToLevel(g, 'hierosolyma', 'praetorium-gate'));
+  tick(g);
+  assert(!g.story && !g.capture);
+  assert(travelDoor(g, 'praetorium-gate'));
+  settle(g);
+  assert(travelDoor(g, 'praetorium-return'));
+  settle(g);
+  assert.equal(g.level.id, 'hierosolyma');
+  visit(g, 'praetorium-prison-2', 2, outlet);
+  hold(g, outlet);
+  settle(g);
+  assert.equal(g.level.id, 'caesarea');
+  assert(!g.story && !g.capture);
+});
+
+const lorica = 'lorica-x-fretensis';
+const allArmors = ['armor', 'pyramid-armor', lorica];
+const shieldedHearts = g => [0, 1, 2].filter(i => heartIsShielded(g, i));
+
+function fall(g) {
+  g.player.y = H + 111;
+  tick(g);
+}
+
+for (const [name, inventory, expected] of [
+  ['Lorica alone', [lorica], ['heart', 'heart', 'thirdShield', 'heart']],
+  ['Bronze Armor and Lorica', ['armor', lorica], ['heart', 'thirdShield', 'heart', 'shield', 'heart']],
+  ['Egyptian Armor and Lorica', ['pyramid-armor', lorica], ['heart', 'thirdShield', 'heart', 'secondShield', 'heart']],
+  ['all three armors', allArmors, ['thirdShield', 'heart', 'secondShield', 'heart', 'shield', 'heart']],
+]) {
+  test(`damage absorption order with ${name}`, () => {
+    const g = fresh({ inventory });
+    quiet(g);
+    assert.deepEqual(shieldedHearts(g), inventory.map((_, i) => i));
+    for (const loss of expected) {
+      const before = { lives: g.lives, shield: g.shield, secondShield: g.secondShield, thirdShield: g.thirdShield };
+      fall(g);
+      if (loss === 'heart') before.lives--;
+      else {
+        assert.equal(before[loss], true);
+        before[loss] = false;
+      }
+      const { lives, shield, secondShield, thirdShield } = g;
+      assert.deepEqual({ lives, shield, secondShield, thirdShield }, before, `expected to lose ${loss}`);
+    }
+    assert(g.player.dead);
+  });
+}
+
+test('restarting at the checkpoint after game over restores all three shields', () => {
+  const room = screenAt(LEVELS.wilderness, 4);
+  const checkpoint = { level: 'wilderness', screen: room.id, ...room.flag };
+  const g = fresh({ inventory: allArmors, checkpoint });
+  quiet(g);
+  for (let i = 0; i < 6; i++) fall(g);
+  for (let i = 0; i < 120 && g.state !== 'over'; i++) tick(g);
+  assert.equal(g.state, 'over');
+  assert.deepEqual(shieldedHearts(g), []);
+
+  startGame(g);
+  assert.equal(g.state, 'playing');
+  assert.equal(g.screen, room);
+  assert.deepEqual([g.player.x, g.player.y, g.lives], [room.flag.x, room.flag.y, 3]);
+  assert.deepEqual(shieldedHearts(g), [0, 1, 2]);
+});
+
+test('the Alexandria merchant repairs the broken Lorica shield for five coins', () => {
+  const g = fresh({ inventory: allArmors, coinCount: 4 });
+  quiet(g);
+  fall(g);
+  assert.deepEqual(shieldedHearts(g), [0, 1]);
+
+  const room = screenAt(LEVELS.alexandria, 1);
+  assert.equal(room.id, 'alexandria-2');
+  const merchant = room.doors.find(door => door.id === 'merchant');
+  visit(g, 'alexandria', 1, merchant);
+  hold(g, merchant);
+  assert.equal(g.interaction?.kind, 'shop');
+  assert(!canBuyRepair(g));
+  assert(!buyService(g, 'repair'));
+  assert.equal(g.coinCount, 4);
+  assert.deepEqual(shieldedHearts(g), [0, 1]);
+
+  g.coinCount = 5;
+  assert(canBuyRepair(g));
+  assert(buyService(g, 'repair'));
+  assert.equal(g.coinCount, 0);
+  assert.deepEqual(shieldedHearts(g), [0, 1, 2]);
+});
+
+test('the Masada pickup and its intact and broken shield states persist only in the active slot', () => {
+  const g = fresh({ inventory: ['armor', 'pyramid-armor'] });
+  const { saved, other } = slots(g);
+  const room = screenAt(LEVELS['masada-2'], 2);
+  const item = room.items[0];
+  visit(g, 'masada-2', 2, { x: item.x, y: 352, facing: 'right' });
+  tick(g);
+  assert(g.inventory.has(lorica));
+  readStory(g, 'masada-lorica');
+  assert.equal(saved().thirdShield, true);
+  const intact = fresh(saved());
+  assert(intact.inventory.has(lorica));
+  assert.deepEqual(shieldedHearts(intact), [0, 1, 2]);
+
+  fall(g);
+  assert.equal(saved().thirdShield, false);
+  const broken = fresh(saved());
+  assert(broken.inventory.has(lorica));
+  assert.deepEqual(shieldedHearts(broken), [0, 1]);
+
+  const untouched = fresh(other());
+  assert(!untouched.inventory.has(lorica));
+  assert(!untouched.collectedItems.has(lorica));
+  assert.equal(other().thirdShield, false);
+  assert.deepEqual(shieldedHearts(untouched), [0, 1]);
+});
+
+const asset = name => readFileSync(new URL(`../docs/assets/${name}.webp`, import.meta.url));
+
+test('all 35 placeholders ship under their final filenames and the seven supplied sprites have alpha', () => {
+  const placeholderSprites = { 'vandal-slaver': 'doors', 'lorica-x-fretensis': 'equipment', 'masada-bot': 'bots' };
+  const rooms = Object.keys(regions).flatMap(level => LEVELS[level].screens);
+  assert.equal(rooms.length, 32);
+  assert.deepEqual(Object.keys(M.placeholderAssets).sort(), [...rooms, ...Object.keys(placeholderSprites)].sort());
+  const notes = readFileSync(new URL('../PLACEHOLDERS.md', import.meta.url), 'utf8');
+  for (const [name, original] of Object.entries(M.placeholderAssets)) {
+    assert(notes.split('\n').some(line => line.startsWith(`| ${name}.webp |`) &&
+      line.endsWith(` ${original}.webp |`)), name);
+    assert.deepEqual(asset(name), asset(original));
+  }
+  for (const name of rooms) {
+    const bytes = asset(name);
+    assert.equal(M.backgrounds[name].image, `./assets/${name}.webp`);
+    assert.equal(bytes.toString('ascii', 8, 16), 'WEBPVP8 ');
+    assert.deepEqual([bytes.readUInt16LE(26) & 0x3fff, bytes.readUInt16LE(28) & 0x3fff], [960, 540]);
+  }
+  const realSprites = {
+    'zenon-trader': 'doors', 'caesarea-bot': 'bots', 'judaean-hills-bot': 'bots', 'city-guard-bot': 'bots',
+    'prison-bot': 'bots', 'cistern-rat-bot': 'bots', 'wilderness-bot': 'bots',
+  };
+  for (const [name, group] of Object.entries({ ...placeholderSprites, ...realSprites })) {
+    const bytes = asset(name);
+    assert.equal(M[group][name].src, `./assets/${name}.webp`);
+    assert.equal(bytes.toString('ascii', 8, 16), 'WEBPVP8X');
+    assert(bytes[20] & 0x10, `${name} needs transparency`);
+  }
+});

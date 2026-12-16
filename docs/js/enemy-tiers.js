@@ -33,7 +33,7 @@ const mummy = {
   woundChip: { color: '#dfc99a', shape: 'chip' },
 };
 
-function northernBot(id, width, height, hp, contactDamage, speed, score, color) {
+function patrolBot(id, width, height, hp, contactDamage, speed, score, color) {
   return {
     id, sprite: botSprite(id), width, height, hp, contactDamage, speed, score,
     chaseRange: 240, chaseMultiplier: 1.38, hitFlash: { duration: .12, color },
@@ -41,14 +41,21 @@ function northernBot(id, width, height, hp, contactDamage, speed, score, color) 
 }
 
 export const ENEMY_TIERS = {
-  'pict-lands-bot': northernBot('pict-lands-bot', 59, 73, 3, 1, [94, 118], 40, '#b3caff'),
-  'barrow-wight-bot': northernBot('barrow-wight-bot', 58, 77, 4, 1, [95, 122], 55, '#a5ffc9'),
-  'barrow-guardian-bot': northernBot('barrow-guardian-bot', 74, 92, 6, 2, [105, 132], 85, '#91ffbe'),
-  'highlands-bot': northernBot('highlands-bot', 67, 84, 4, 1, [104, 130], 50, '#ffce9e'),
-  'mountain-bot': northernBot('mountain-bot', 66, 84, 4, 2, [101, 126], 60, '#a9eafa'),
-  'north-coast-bot': northernBot('north-coast-bot', 68, 82, 5, 2, [112, 139], 65, '#afd9e8'),
+  'caesarea-bot': patrolBot('caesarea-bot', 53, 68, 2, 1, [73, 94], 25, '#f9d693'),
+  'judaean-hills-bot': patrolBot('judaean-hills-bot', 59, 73, 3, 1, [88, 112], 35, '#ffcf99'),
+  'city-guard-bot': patrolBot('city-guard-bot', 64, 81, 4, 1, [98, 123], 50, '#fbb6a1'),
+  'prison-bot': patrolBot('prison-bot', 62, 78, 4, 2, [92, 119], 55, '#ffce9e'),
+  'cistern-rat-bot': patrolBot('cistern-rat-bot', 49, 45, 3, 1, [125, 154], 42, '#afcada'),
+  'wilderness-bot': patrolBot('wilderness-bot', 64, 80, 5, 2, [100, 126], 65, '#ffd088'),
+  'masada-bot': patrolBot('masada-bot', 74, 92, 6, 2, [105, 132], 85, '#f7cd91'),
+  'pict-lands-bot': patrolBot('pict-lands-bot', 59, 73, 3, 1, [94, 118], 40, '#b3caff'),
+  'barrow-wight-bot': patrolBot('barrow-wight-bot', 58, 77, 4, 1, [95, 122], 55, '#a5ffc9'),
+  'barrow-guardian-bot': patrolBot('barrow-guardian-bot', 74, 92, 6, 2, [105, 132], 85, '#91ffbe'),
+  'highlands-bot': patrolBot('highlands-bot', 67, 84, 4, 1, [104, 130], 50, '#ffce9e'),
+  'mountain-bot': patrolBot('mountain-bot', 66, 84, 4, 2, [101, 126], 60, '#a9eafa'),
+  'north-coast-bot': patrolBot('north-coast-bot', 68, 82, 5, 2, [112, 139], 65, '#afd9e8'),
   'nemesis-northman': {
-    ...northernBot('nemesis-northman', 90, 114, 12, 2, [117, 143], 350, '#ffbe83'),
+    ...patrolBot('nemesis-northman', 90, 114, 12, 2, [117, 143], 350, '#ffbe83'),
     chaseRange: 340, chaseMultiplier: 1.5, defeatUnlock: 'nemesis-defeated',
   },
   slime: {

@@ -473,6 +473,102 @@ export default {
     },
     "burial-mounds-3-3": {
       "image": "./assets/burial-mounds-3-3.webp"
+    },
+    "caesarea-1": {
+      "image": "./assets/caesarea-1.webp"
+    },
+    "caesarea-2": {
+      "image": "./assets/caesarea-2.webp"
+    },
+    "caesarea-3": {
+      "image": "./assets/caesarea-3.webp"
+    },
+    "caesarea-4": {
+      "image": "./assets/caesarea-4.webp"
+    },
+    "caesarea-5": {
+      "image": "./assets/caesarea-5.webp"
+    },
+    "judaean-hills-1": {
+      "image": "./assets/judaean-hills-1.webp"
+    },
+    "judaean-hills-2": {
+      "image": "./assets/judaean-hills-2.webp"
+    },
+    "judaean-hills-3": {
+      "image": "./assets/judaean-hills-3.webp"
+    },
+    "judaean-hills-4": {
+      "image": "./assets/judaean-hills-4.webp"
+    },
+    "judaean-hills-5": {
+      "image": "./assets/judaean-hills-5.webp"
+    },
+    "hierosolyma-1": {
+      "image": "./assets/hierosolyma-1.webp"
+    },
+    "hierosolyma-2": {
+      "image": "./assets/hierosolyma-2.webp"
+    },
+    "hierosolyma-3": {
+      "image": "./assets/hierosolyma-3.webp"
+    },
+    "hierosolyma-4": {
+      "image": "./assets/hierosolyma-4.webp"
+    },
+    "hierosolyma-5": {
+      "image": "./assets/hierosolyma-5.webp"
+    },
+    "praetorium-prison-1-1": {
+      "image": "./assets/praetorium-prison-1-1.webp"
+    },
+    "praetorium-prison-1-2": {
+      "image": "./assets/praetorium-prison-1-2.webp"
+    },
+    "praetorium-prison-1-3": {
+      "image": "./assets/praetorium-prison-1-3.webp"
+    },
+    "praetorium-prison-2-1": {
+      "image": "./assets/praetorium-prison-2-1.webp"
+    },
+    "praetorium-prison-2-2": {
+      "image": "./assets/praetorium-prison-2-2.webp"
+    },
+    "praetorium-prison-2-3": {
+      "image": "./assets/praetorium-prison-2-3.webp"
+    },
+    "wilderness-1": {
+      "image": "./assets/wilderness-1.webp"
+    },
+    "wilderness-2": {
+      "image": "./assets/wilderness-2.webp"
+    },
+    "wilderness-3": {
+      "image": "./assets/wilderness-3.webp"
+    },
+    "wilderness-4": {
+      "image": "./assets/wilderness-4.webp"
+    },
+    "wilderness-5": {
+      "image": "./assets/wilderness-5.webp"
+    },
+    "masada-1-1": {
+      "image": "./assets/masada-1-1.webp"
+    },
+    "masada-1-2": {
+      "image": "./assets/masada-1-2.webp"
+    },
+    "masada-1-3": {
+      "image": "./assets/masada-1-3.webp"
+    },
+    "masada-2-1": {
+      "image": "./assets/masada-2-1.webp"
+    },
+    "masada-2-2": {
+      "image": "./assets/masada-2-2.webp"
+    },
+    "masada-2-3": {
+      "image": "./assets/masada-2-3.webp"
     }
   },
   "doors": {
@@ -529,6 +625,16 @@ export default {
     "pict-chief": {
       "src": "./assets/pict-chief.webp",
       "w": 189,
+      "h": 192
+    },
+    "zenon-trader": {
+      "src": "./assets/zenon-trader.webp",
+      "w": 192,
+      "h": 189
+    },
+    "vandal-slaver": {
+      "src": "./assets/vandal-slaver.webp",
+      "w": 178,
       "h": 192
     }
   },
@@ -1013,6 +1119,41 @@ export default {
       "src": "./assets/nemesis-northman.webp",
       "w": 224,
       "h": 219
+    },
+    "caesarea-bot": {
+      "src": "./assets/caesarea-bot.webp",
+      "w": 192,
+      "h": 179
+    },
+    "judaean-hills-bot": {
+      "src": "./assets/judaean-hills-bot.webp",
+      "w": 192,
+      "h": 176
+    },
+    "city-guard-bot": {
+      "src": "./assets/city-guard-bot.webp",
+      "w": 185,
+      "h": 192
+    },
+    "prison-bot": {
+      "src": "./assets/prison-bot.webp",
+      "w": 192,
+      "h": 190
+    },
+    "cistern-rat-bot": {
+      "src": "./assets/cistern-rat-bot.webp",
+      "w": 192,
+      "h": 177
+    },
+    "wilderness-bot": {
+      "src": "./assets/wilderness-bot.webp",
+      "w": 189,
+      "h": 192
+    },
+    "masada-bot": {
+      "src": "./assets/masada-bot.webp",
+      "w": 192,
+      "h": 186
     }
   },
   "equipment": {
@@ -1050,6 +1191,11 @@ export default {
       "src": "./assets/coastal-ship.webp",
       "w": 440,
       "h": 418
+    },
+    "lorica-x-fretensis": {
+      "src": "./assets/lorica-x-fretensis.webp",
+      "w": 192,
+      "h": 183
     }
   },
   "magicBlade": {
@@ -1061,5 +1207,42 @@ export default {
       "./assets/magic-idle-3.webp",
       "./assets/magic-idle-4.webp"
     ]
+  },
+  "placeholderAssets": {
+    "caesarea-1": "carthage-1",
+    "caesarea-2": "carthage-2",
+    "caesarea-3": "carthage-3",
+    "caesarea-4": "carthage-4",
+    "caesarea-5": "carthage-5",
+    "judaean-hills-1": "highlands-1",
+    "judaean-hills-2": "highlands-2",
+    "judaean-hills-3": "highlands-3",
+    "judaean-hills-4": "highlands-4",
+    "judaean-hills-5": "highlands-5",
+    "hierosolyma-1": "gaul-coast-1",
+    "hierosolyma-2": "gaul-coast-2",
+    "hierosolyma-3": "gaul-coast-3",
+    "hierosolyma-4": "gaul-coast-4",
+    "hierosolyma-5": "gaul-coast-5",
+    "praetorium-prison-1-1": "burial-mounds-1-1",
+    "praetorium-prison-1-2": "burial-mounds-1-2",
+    "praetorium-prison-1-3": "burial-mounds-1-3",
+    "praetorium-prison-2-1": "burial-mounds-3-1",
+    "praetorium-prison-2-2": "burial-mounds-3-2",
+    "praetorium-prison-2-3": "burial-mounds-3-3",
+    "wilderness-1": "desert-1",
+    "wilderness-2": "desert-2",
+    "wilderness-3": "desert-3",
+    "wilderness-4": "desert-4",
+    "wilderness-5": "desert-5",
+    "masada-1-1": "pyramid-d1-1",
+    "masada-1-2": "pyramid-d1-2",
+    "masada-1-3": "pyramid-d1-3",
+    "masada-2-1": "pyramid-d2-1",
+    "masada-2-2": "pyramid-d2-2",
+    "masada-2-3": "pyramid-d2-3",
+    "vandal-slaver": "pict-villager",
+    "masada-bot": "barrow-guardian-bot",
+    "lorica-x-fretensis": "pyramid-armor"
   }
 };

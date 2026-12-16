@@ -244,7 +244,10 @@ function checkSpawns() {
 // input, including every interior slide. Start each return run at its
 // opposite edge so the traversal also covers the dead ends and shortcuts.
 g.collectedItems.add('pyramid-armor');
-for (const route of ['village-open', 'wife-freed', 'family-voyage-arrived']) g.unlockedRoutes.add(route);
+g.collectedItems.add('lorica-x-fretensis');
+for (const route of ['village-open', 'wife-freed', 'family-voyage-arrived', 'praetorium-entered', 'judaea-complete']) {
+  g.unlockedRoutes.add(route);
+}
 for (const level of Object.values(LEVELS)) {
   for (const dir of [1, -1]) {
     const from = dir > 0 ? 'left' : 'right';

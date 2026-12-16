@@ -98,7 +98,8 @@ const levelsWithoutHearts = new Set([
   'armor-cave', 'alexandria', 'pyramids', 'pyramid-d1', 'pyramid-d3', 'burial-mounds-1', 'pict-village',
 ]);
 const shortLevels = { 'armor-cave': 1, 'burial-mounds-1': 3, 'burial-mounds-2': 3,
-  'burial-mounds-3': 3, 'pict-village': 3 };
+  'burial-mounds-3': 3, 'pict-village': 3, 'praetorium-prison-1': 3, 'praetorium-prison-2': 3,
+  'masada-1': 3, 'masada-2': 3 };
 for (const [id, level] of Object.entries(LEVELS)) {
   assert.equal(level.id, id);
   assert((shortLevels[id] ? level.screens.length === shortLevels[id] : level.screens.length >= 4) && level.name, id);
@@ -317,6 +318,18 @@ for (const sc of SCREENS) {
   }
   for (const npc of [...(sc.soldiers ?? []), ...(sc.villagers ?? []), sc.wife].filter(Boolean)) {
     assert(canStand(sc, npc), `${id}: NPC needs safe footing`);
+  }
+  if (sc.capture) {
+    checkLink(sc.capture.destination, `${id} capture`);
+    const { level, entry } = sc.capture.destination;
+    const arrival = LEVELS[level].entries[entry];
+    assert.deepEqual(screenAt(LEVELS[level], arrival.screen).flag, { x: arrival.x, y: arrival.y },
+      `${id}: the capture destination must be a valid checkpoint`);
+    for (const ends of sc.capture.actors) {
+      const [left, right] = [...ends].sort((a, b) => a - b);
+      assert(sc.solids.some(solid => solid.top === sc.capture.y && solid.x0 < left && solid.x1 > right),
+        `${id}: scripted actors need continuous footing`);
+    }
   }
   for (const heart of sc.hearts ?? []) {
     const { id: heartId, x, y } = heart;
