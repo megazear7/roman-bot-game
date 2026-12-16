@@ -1,4 +1,4 @@
-# Roman Bot
+# Last Legionary
 
 A small, mobile-first 2D platformer starring a round orange bot in a Roman helmet.
 Run along sunny Roman ruins, jump up the stone staircase, slash angry purple slimes
@@ -62,7 +62,7 @@ saved flag, it takes you to Rome.
 
 ### Menus and saved games
 
-Roman Bot opens to the main menu over the original Rome scenery. **New Game**
+Last Legionary opens to the main menu over the original Rome scenery. **New Game**
 creates a fresh slot in Rome. **Continue** opens the most recently saved slot
 and **Load Game** lists all slots. Each slot gets a unique Roman-themed name
 drawn from 48 adjectives and 48 nouns. Use **Delete** beside a slot and confirm
@@ -832,7 +832,7 @@ copy only if the network request fails. Images (including app icons), video,
 audio and range requests bypass the worker. It provides no offline copy of
 sprites or backgrounds.
 
-Activation clears previous Roman Bot caches. Updates take effect on the next
+Activation clears previous service worker caches for the game. Updates take effect on the next
 natural page load without interrupting play (bump `CACHE_VERSION` in `docs/sw.js`
 for each release).
 
@@ -913,11 +913,18 @@ door holds, the Alpine round trip and westbound return routes. Screenshots go to
 
 ## Hosting
 
-Deployed to GitHub Pages by the Actions workflow `.github/workflows/pages.yml` on every
+[Play Last Legionary](https://lastlegionary.megazear7.com/).
+
+The Actions workflow `.github/workflows/pages.yml` deploys to GitHub Pages on every
 push to `main` (or manually via "Run workflow"). It uploads `docs/` as the Pages artifact
 (`docs/.nojekyll` disables Jekyll). In the repo settings, Pages → Source must be
-"GitHub Actions". Live at https://megazear7.github.io/roman-bot-game/. All asset paths
-are relative, so it works under `/roman-bot-game/`.
+"GitHub Actions". All asset paths are relative, so the game works at the site root
+and under `/roman-bot-game/`.
 
-Pull-request deploy previews are built by Netlify (site roman-bot,
-https://roman-bot.netlify.app); GitHub Pages remains the production deploy.
+Netlify builds pull-request deploy previews.
+
+## Project history
+
+“Roman Bot” was the original project name. The name changed to “Last Legionary”
+for release. The old name still appears in the GitHub repo name (`roman-bot-game`)
+and the Netlify project name (`roman-bot`).
