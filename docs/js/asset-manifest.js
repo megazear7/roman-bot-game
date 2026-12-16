@@ -634,8 +634,8 @@ export default {
     },
     "vandal-slaver": {
       "src": "./assets/vandal-slaver.webp",
-      "w": 178,
-      "h": 192
+      "w": 192,
+      "h": 190
     }
   },
   "floatingHeart": {
@@ -1152,8 +1152,8 @@ export default {
     },
     "masada-bot": {
       "src": "./assets/masada-bot.webp",
-      "w": 192,
-      "h": 186
+      "w": 181,
+      "h": 192
     }
   },
   "equipment": {
@@ -1195,7 +1195,7 @@ export default {
     "lorica-x-fretensis": {
       "src": "./assets/lorica-x-fretensis.webp",
       "w": 192,
-      "h": 183
+      "h": 187
     }
   },
   "magicBlade": {
@@ -1208,41 +1208,5 @@ export default {
       "./assets/magic-idle-4.webp"
     ]
   },
-  "placeholderAssets": {
-    "caesarea-1": "carthage-1",
-    "caesarea-2": "carthage-2",
-    "caesarea-3": "carthage-3",
-    "caesarea-4": "carthage-4",
-    "caesarea-5": "carthage-5",
-    "judaean-hills-1": "highlands-1",
-    "judaean-hills-2": "highlands-2",
-    "judaean-hills-3": "highlands-3",
-    "judaean-hills-4": "highlands-4",
-    "judaean-hills-5": "highlands-5",
-    "hierosolyma-1": "gaul-coast-1",
-    "hierosolyma-2": "gaul-coast-2",
-    "hierosolyma-3": "gaul-coast-3",
-    "hierosolyma-4": "gaul-coast-4",
-    "hierosolyma-5": "gaul-coast-5",
-    "praetorium-prison-1-1": "burial-mounds-1-1",
-    "praetorium-prison-1-2": "burial-mounds-1-2",
-    "praetorium-prison-1-3": "burial-mounds-1-3",
-    "praetorium-prison-2-1": "burial-mounds-3-1",
-    "praetorium-prison-2-2": "burial-mounds-3-2",
-    "praetorium-prison-2-3": "burial-mounds-3-3",
-    "wilderness-1": "desert-1",
-    "wilderness-2": "desert-2",
-    "wilderness-3": "desert-3",
-    "wilderness-4": "desert-4",
-    "wilderness-5": "desert-5",
-    "masada-1-1": "pyramid-d1-1",
-    "masada-1-2": "pyramid-d1-2",
-    "masada-1-3": "pyramid-d1-3",
-    "masada-2-1": "pyramid-d2-1",
-    "masada-2-2": "pyramid-d2-2",
-    "masada-2-3": "pyramid-d2-3",
-    "vandal-slaver": "pict-villager",
-    "masada-bot": "barrow-guardian-bot",
-    "lorica-x-fretensis": "pyramid-armor"
-  }
+  "placeholderAssets": {}
 };

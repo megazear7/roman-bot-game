@@ -325,11 +325,15 @@ def save_room_backgrounds(prefix, paintings):
     backgrounds = {}
     for i, painting in enumerate(paintings, 1):
         name = f"{prefix}-{i}"
-        image = Image.fromarray(np.uint8(np.clip(np.rint(painting), 0, 255)))
-        image.save(os.path.join(OUT, f"{name}.webp"), quality=82, method=6)
-        backgrounds[name] = {"image": f"./assets/{name}.webp"}
+        backgrounds[name] = save_room_background(name, painting)
 
     return backgrounds
+
+
+def save_room_background(name, painting):
+    image = Image.fromarray(np.uint8(np.clip(np.rint(painting), 0, 255)))
+    image.save(os.path.join(OUT, f"{name}.webp"), quality=82, method=6)
+    return {"image": f"./assets/{name}.webp"}
 
 
 def door_sprite(raw, name, source_name=None):
@@ -718,6 +722,7 @@ def build_gen6(manifest):
     raw = os.path.join(SRC, "gen6")
     placeholders = {}
     for region, (source, rooms) in GEN6_BACKGROUNDS.items():
+        paintings = {}
         for i, room in enumerate(rooms, 1):
             name = f"{region}-{i}"
             original = f"{source}-{room}"
@@ -726,8 +731,8 @@ def build_gen6(manifest):
             png = os.path.join(raw, f"{name}-raw.png")
             if os.path.isfile(jpg) or os.path.isfile(png):
                 with Image.open(jpg if os.path.isfile(jpg) else png) as image:
-                    image.convert("RGB").resize((960, 540), Image.Resampling.LANCZOS).save(
-                        target, quality=82, method=6)
+                    painting = image.convert("RGB").resize((960, 540), Image.Resampling.LANCZOS)
+                    paintings[i] = np.array(painting, dtype=np.float32)
             else:
                 placeholders[name] = original
                 donor = os.path.join(OUT, f"{original}.webp")
@@ -738,6 +743,13 @@ def build_gen6(manifest):
                     else:
                         shutil.copyfile(donor, target)
             manifest["backgrounds"][name] = {"image": f"./assets/{name}.webp"}
+        # Rooms within a region slide together. Region and floor changes fade.
+        for i in paintings:
+            if i + 1 in paintings:
+                match_room_seams([paintings[i], paintings[i + 1]])
+        for i, painting in paintings.items():
+            name = f"{region}-{i}"
+            manifest["backgrounds"][name] = save_room_background(name, painting)
     for group, sprites in GEN6_SPRITES.items():
         for name, original in sprites.items():
             if original and not os.path.isfile(os.path.join(raw, f"{name}-raw.png")):

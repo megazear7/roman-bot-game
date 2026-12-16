@@ -1283,131 +1283,145 @@ const judaeaTiers = {
   prisoner: 'prison-bot', rat: 'cistern-rat-bot', wild: 'wilderness-bot', masada: 'masada-bot',
 };
 
-// Match the walking surfaces and coin trails to the current placeholder paintings.
-function judaeaRooms(prefix, name, models, patrols, heart, { doors = {}, ...options } = {}) {
+// The foreground lanes are continuous in the Judaea paintings. The old solids
+// identify saved footing and set the original pickup heights above ground.
+function judaeaRooms(prefix, name, floor, models, patrols, heart, { doors = {}, ...options } = {}) {
   const layouts = models.map(({ solids, coins }, i) => [
-    solids.map(({ x0, x1, top, bottom }) => [x0, x1, top, bottom]),
-    patrols[i],
-    coins.map(({ x, y }) => [x, y]),
+    [[0, W, floor]],
+    patrols[i].map(([role, left, right]) => [role, 0, left, right]),
+    coins.map(({ x, y }) => {
+      const oldGround = solids.find(solid => solid.x0 <= x && x < solid.x1);
+      const height = Math.max(40, Math.min(150, oldGround ? oldGround.top - y : 110));
+      return [x, floor - height];
+    }),
   ]);
-  const [heartRoom, x, y] = heart;
-  const [, , firstY] = layouts[0][0][0];
-  const [last] = layouts.at(-1);
-  const [, , lastY] = last.at(-1);
-  return terrainRooms(prefix, layouts, {
+  const [heartRoom, x, height] = heart;
+  const rooms = terrainRooms(prefix, layouts, {
     ...options,
     tiers: judaeaTiers,
-    doors: { ...doors, 0: [roadSign(`${prefix}-sign`, 130, firstY, name), ...(doors[0] ?? [])] },
-    hearts: { [heartRoom]: [{ id: `${prefix}-heart`, x, y }] },
-    flag: [943, lastY],
+    doors: { ...doors, 0: [roadSign(`${prefix}-sign`, 130, floor, name), ...(doors[0] ?? [])] },
+    hearts: { [heartRoom]: [{ id: `${prefix}-heart`, x, y: floor - height }] },
+    flag: [943, floor],
   });
+  for (const [i, room] of rooms.entries()) {
+    room.legacySolids = models[i].solids;
+  }
+  return rooms;
 }
 
-const CAESAREA = judaeaRooms('caesarea', 'Caesarea Maritima', CARTHAGE, [
-  [['slime', 2, 766, 955]],
-  [['slime', 0, 172, 351], ['harbour', 3, 768, 944]],
-  [['harbour', 0, 162, 327], ['slime', 1, 390, 580], ['harbour', 2, 708, 919]],
-  [['harbour', 0, 160, 366], ['slime', 1, 421, 619], ['harbour', 2, 679, 923]],
-  [['harbour', 0, 160, 328], ['slime', 0, 352, 506], ['harbour', 0, 530, 702], ['harbour', 0, 730, 895]],
-], [3, 521, 225]);
-CAESAREA.at(-1).solids[0].x1 = W;
-CAESAREA[0].stories = [CAESAREA_ARRIVAL, JUDAEA_EPILOGUE];
-CAESAREA[0].flag = { x: 251, y: 432 };
+const CAESAREA_FLOOR = 432;
+const HILLS_FLOOR = 490;
+const HIEROSOLYMA_FLOOR = 492;
+const PRISON_UPPER_FLOOR = 515;
+const PRISON_LOWER_FLOOR = 520;
+const WILDERNESS_FLOOR = 506;
+const MASADA_UPPER_FLOOR = 495;
+const MASADA_LOWER_FLOOR = 523;
 
-const JUDAEAN_HILLS = judaeaRooms('judaean-hills', 'The Judaean Hills', HIGHLANDS, [
-  [['hills', 0, 261, 446], ['hills', 0, 630, 876]],
-  [['hills', 0, 161, 347], ['hills', 0, 402, 588], ['hills', 0, 674, 896]],
-  [['hills', 0, 187, 420], ['hills', 0, 543, 757], ['hills', 1, 789, 898]],
-  [['hills', 0, 150, 333], ['hills', 0, 373, 553], ['hills', 0, 650, 867]],
-  [['hills', 0, 168, 328], ['hills', 0, 374, 544], ['hills', 0, 582, 750], ['hills', 0, 779, 897]],
-], [2, 858, 218], { speedScale: 1.06 });
+const CAESAREA = judaeaRooms('caesarea', 'Caesarea Maritima', CAESAREA_FLOOR, CARTHAGE, [
+  [['slime', 766, 955]],
+  [['slime', 172, 351], ['harbour', 768, 944]],
+  [['harbour', 162, 327], ['slime', 390, 580], ['harbour', 708, 919]],
+  [['harbour', 160, 366], ['slime', 421, 619], ['harbour', 679, 923]],
+  [['harbour', 160, 328], ['slime', 352, 506], ['harbour', 530, 702], ['harbour', 730, 895]],
+], [3, 521, 207]);
+CAESAREA[0].stories = [CAESAREA_ARRIVAL, JUDAEA_EPILOGUE];
+CAESAREA[0].flag = { x: 251, y: CAESAREA_FLOOR };
+
+const JUDAEAN_HILLS = judaeaRooms('judaean-hills', 'The Judaean Hills', HILLS_FLOOR, HIGHLANDS, [
+  [['hills', 261, 446], ['hills', 630, 876]],
+  [['hills', 161, 347], ['hills', 402, 588], ['hills', 674, 896]],
+  [['hills', 187, 420], ['hills', 543, 757], ['hills', 789, 898]],
+  [['hills', 150, 333], ['hills', 373, 553], ['hills', 650, 867]],
+  [['hills', 168, 328], ['hills', 374, 544], ['hills', 582, 750], ['hills', 779, 897]],
+], [2, 858, 193], { speedScale: 1.06 });
 
 const ZENON = {
-  id: 'zenon-of-tyre', kind: 'zenon-trader', x: 498, y: 468, w: 77,
+  id: 'zenon-of-tyre', kind: 'zenon-trader', x: 498, y: HIEROSOLYMA_FLOOR, w: 77,
   h: 77 * M.doors['zenon-trader'].h / M.doors['zenon-trader'].w,
   label: 'Talk to Zenon of Tyre', target: null, story: ZENON_CONFESSION,
 };
 const PRAETORIUM_GATE = {
-  ...routeDoor('praetorium-gate', 'stairs-down', 829, 441, 108,
+  ...routeDoor('praetorium-gate', 'stairs-down', 829, HIEROSOLYMA_FLOOR, 108,
     'Descend to the Prison of the Praetorium', 'praetorium-prison-1', 'cell'),
   requires: 'judaea-complete',
   lockedLabel: 'The praetorium is closed',
 };
-const HIEROSOLYMA = judaeaRooms('hierosolyma', 'Hierosolyma', GAUL_COAST, [
-  [['guard', 0, 180, 340], ['guard', 1, 420, 615]],
-  [['guard', 0, 183, 411], ['guard', 1, 625, 874]],
-  [['guard', 0, 161, 330], ['guard', 1, 373, 623], ['guard', 2, 691, 904]],
-  [['guard', 0, 151, 247], ['guard', 1, 306, 472], ['guard', 1, 524, 714], ['guard', 2, 779, 915]],
+const HIEROSOLYMA = judaeaRooms('hierosolyma', 'Hierosolyma', HIEROSOLYMA_FLOOR, GAUL_COAST, [
+  [['guard', 180, 340], ['guard', 420, 615]],
+  [['guard', 183, 411], ['guard', 625, 874]],
+  [['guard', 161, 330], ['guard', 373, 623], ['guard', 691, 904]],
+  [['guard', 151, 247], ['guard', 306, 472], ['guard', 524, 714], ['guard', 779, 915]],
   [],
-], [2, 561, 303], { doors: { 4: [ZENON, PRAETORIUM_GATE] } });
+], [2, 561, 165], { doors: { 4: [ZENON, PRAETORIUM_GATE] } });
 HIEROSOLYMA[4].stories = [ZENON_CONFESSION, CITY_CAPTURE];
 HIEROSOLYMA[4].capture = {
   after: ZENON_CONFESSION.id, story: CITY_CAPTURE, completes: 'praetorium-entered',
-  destination: PRAETORIUM_GATE.target, y: 468,
+  destination: PRAETORIUM_GATE.target, y: HIEROSOLYMA_FLOOR,
   sprite: M.bots['city-guard-bot'],
   actors: [[365, 404], [443, 450], [644, 601]],
 };
 
-const PRISON_STAIRS = routeDoor('cistern-stairs', 'stairs-down', 815, 462, 104,
+const PRISON_STAIRS = routeDoor('cistern-stairs', 'stairs-down', 815, PRISON_UPPER_FLOOR, 104,
   'Descend to the cisterns', 'praetorium-prison-2', 'west');
 const PRISON_RETURN = {
-  ...routeDoor('praetorium-return', 'stairs-up', 370, 462, 82,
+  ...routeDoor('praetorium-return', 'stairs-up', 370, PRISON_UPPER_FLOOR, 82,
     'Climb to Hierosolyma', 'hierosolyma', 'praetorium-gate'),
   requires: 'judaea-complete',
   lockedLabel: 'The cell passage is locked. Find the cisterns.',
 };
-const PRISON_UPPER = judaeaRooms('praetorium-prison-1', 'Prison of the Praetorium · Cells', MOUNDS_D1, [
-  [['prisoner', 0, 535, 716], ['guard', 0, 751, 895]],
-  [['prisoner', 0, 164, 347], ['guard', 0, 396, 605], ['prisoner', 0, 664, 904]],
-  [['guard', 0, 152, 325], ['prisoner', 0, 360, 536], ['guard', 0, 576, 741]],
-], [1, 610, 300], { darkness: .18, doors: { 0: [PRISON_RETURN], 2: [PRISON_STAIRS] } });
-PRISON_UPPER[0].flag = { x: 243, y: 462 };
+const PRISON_UPPER = judaeaRooms('praetorium-prison-1', 'Prison of the Praetorium · Cells', PRISON_UPPER_FLOOR, MOUNDS_D1, [
+  [['prisoner', 535, 716], ['guard', 751, 895]],
+  [['prisoner', 164, 347], ['guard', 396, 605], ['prisoner', 664, 904]],
+  [['guard', 152, 325], ['prisoner', 360, 536], ['guard', 576, 741]],
+], [1, 610, 162], { darkness: .18, doors: { 0: [PRISON_RETURN], 2: [PRISON_STAIRS] } });
+PRISON_UPPER[0].flag = { x: 243, y: PRISON_UPPER_FLOOR };
 
 const CISTERN_EXIT = {
-  id: 'cistern-exit', kind: 'gate', x: 797, y: 460, w: 108, h: 98,
+  id: 'cistern-exit', kind: 'gate', x: 797, y: PRISON_LOWER_FLOOR, w: 108, h: 98,
   label: 'Return to the docks of Caesarea', target: { level: 'caesarea', entry: 'chapter-end' },
   story: CISTERN_ESCAPE, requires: 'judaea-complete',
   lockedLabel: 'Slip out through the cistern outlet',
 };
-const PRISON_LOWER = judaeaRooms('praetorium-prison-2', 'Prison of the Praetorium · Cisterns', MOUNDS_D3, [
-  [['rat', 0, 183, 328], ['prisoner', 0, 382, 543], ['rat', 0, 569, 732]],
-  [['prisoner', 0, 166, 315], ['rat', 0, 340, 443], ['rat', 2, 708, 839], ['guard', 2, 859, 996]],
-  [['rat', 0, 169, 338], ['prisoner', 0, 394, 553]],
-], [1, 538, 270], { darkness: .34, doors: { 2: [CISTERN_EXIT] } });
+const PRISON_LOWER = judaeaRooms('praetorium-prison-2', 'Prison of the Praetorium · Cisterns', PRISON_LOWER_FLOOR, MOUNDS_D3, [
+  [['rat', 183, 328], ['prisoner', 382, 543], ['rat', 569, 732]],
+  [['prisoner', 166, 315], ['rat', 340, 443], ['rat', 708, 839], ['guard', 859, 996]],
+  [['rat', 169, 338], ['prisoner', 394, 553]],
+], [1, 538, 190], { darkness: .34, doors: { 2: [CISTERN_EXIT] } });
 PRISON_LOWER[2].stories = [CISTERN_ESCAPE, VANDAL_CAPTURE];
 PRISON_LOWER[2].capture = {
   after: CISTERN_ESCAPE.id, story: VANDAL_CAPTURE, completes: 'judaea-complete',
-  destination: CISTERN_EXIT.target, y: 460,
+  destination: CISTERN_EXIT.target, y: PRISON_LOWER_FLOOR,
   sprite: M.doors['vandal-slaver'],
   actors: [[575, 675], [965, 930], [1000, 983]],
 };
 
-const MASADA_ENTRANCE = routeDoor('masada-entrance', 'stairs-down-sand', 881, 445, 104,
+const MASADA_ENTRANCE = routeDoor('masada-entrance', 'stairs-down-sand', 881, WILDERNESS_FLOOR, 104,
   'Descend into the ruins of Masada', 'masada-1', 'west');
-const MASADA_STAIRS = routeDoor('masada-stairs', 'stairs-down-sand', 919, 427, 104,
+const MASADA_STAIRS = routeDoor('masada-stairs', 'stairs-down-sand', 919, MASADA_UPPER_FLOOR, 104,
   'Descend to the lower ruins', 'masada-2', 'west');
-const WILDERNESS = judaeaRooms('wilderness', 'The Wilderness of Judaea', DESERT.slice(0, 5), [
-  [['wild', 0, 206, 375], ['wild', 0, 421, 579]],
-  [['wild', 0, 169, 363], ['wild', 3, 797, 971]],
-  [['wild', 0, 168, 353], ['wild', 0, 381, 477], ['wild', 3, 767, 968]],
-  [['wild', 0, 165, 356], ['wild', 0, 374, 483], ['wild', 4, 801, 973]],
-  [['wild', 0, 152, 290], ['wild', 0, 318, 473]],
-], [2, 617, 229], { doors: { 4: [MASADA_ENTRANCE] } });
+const WILDERNESS = judaeaRooms('wilderness', 'The Wilderness of Judaea', WILDERNESS_FLOOR, DESERT.slice(0, 5), [
+  [['wild', 206, 375], ['wild', 421, 579]],
+  [['wild', 169, 363], ['wild', 797, 971]],
+  [['wild', 168, 353], ['wild', 381, 477], ['wild', 767, 968]],
+  [['wild', 165, 356], ['wild', 374, 483], ['wild', 801, 973]],
+  [['wild', 152, 290], ['wild', 318, 473]],
+], [2, 617, 190], { doors: { 4: [MASADA_ENTRANCE] } });
 
-const MASADA_UPPER = judaeaRooms('masada-1', 'Masada · Upper Ruins', PYRAMID_D1.slice(0, 3), [
-  [['masada', 0, 208, 455], ['masada', 2, 727, 966]],
-  [['masada', 0, 165, 410], ['masada', 2, 698, 968]],
-  [['masada', 0, 160, 280], ['masada', 0, 294, 415], ['masada', 2, 690, 824]],
-], [1, 596, 280], { darkness: .15, doors: { 2: [MASADA_STAIRS] } });
+const MASADA_UPPER = judaeaRooms('masada-1', 'Masada · Upper Ruins', MASADA_UPPER_FLOOR, PYRAMID_D1.slice(0, 3), [
+  [['masada', 208, 455], ['masada', 727, 966]],
+  [['masada', 165, 410], ['masada', 698, 968]],
+  [['masada', 160, 280], ['masada', 294, 415], ['masada', 690, 824]],
+], [1, 596, 150], { darkness: .15, doors: { 2: [MASADA_STAIRS] } });
 MASADA_UPPER[2].flag.x = 793;
 
-const MASADA_LOWER = judaeaRooms('masada-2', 'Masada · Lower Ruins', PYRAMID_D2.slice(0, 3), [
-  [['masada', 0, 213, 437], ['masada', 4, 869, 999]],
-  [['masada', 0, 21, 147], ['masada', 6, 883, 1000]],
-  [['masada', 0, 17, 163], ['masada', 5, 829, 913], ['masada', 5, 922, 1008]],
-], [1, 511, 218], { darkness: .30, speedScale: 1.09 });
+const MASADA_LOWER = judaeaRooms('masada-2', 'Masada · Lower Ruins', MASADA_LOWER_FLOOR, PYRAMID_D2.slice(0, 3), [
+  [['masada', 213, 437], ['masada', 869, 999]],
+  [['masada', 21, 147], ['masada', 883, 1000]],
+  [['masada', 17, 163], ['masada', 829, 913], ['masada', 922, 1008]],
+], [1, 511, 148], { darkness: .30, speedScale: 1.09 });
 MASADA_LOWER[2].items = [{
-  id: 'lorica-x-fretensis', x: 550, y: 292,
+  id: 'lorica-x-fretensis', x: 550, y: MASADA_LOWER_FLOOR - 150,
   story: judaeaStory('masada-lorica', 'Lorica of Legio X Fretensis',
     'In the ruins you find the lorica of the legion that took Masada. It shields an additional heart. The merchant in Alexandria can repair it for five coins.'),
 }];
@@ -1615,7 +1629,7 @@ export const PORTS = Object.fromEntries([
   ['gaul-coast', 4, GAUL_COAST[4], 748, 441, 'Coast of Gaul', 'gaul-general-passage'],
   ['britain-coast', 0, BRITAIN_COAST[0], 68, 452, 'Coast of Britain', 'britain-captives-north'],
   ['north-coast', 4, NORTH_COAST[4], 787, 451, 'Pict North Coast'],
-  ['caesarea', 0, CAESAREA[0], 304, 432, 'Caesarea Maritima', 'caesarea-arrival', 'caesarea-passage'],
+  ['caesarea', 0, CAESAREA[0], 304, CAESAREA_FLOOR, 'Caesarea Maritima', 'caesarea-arrival', 'caesarea-passage'],
 ].map(([level, index, room, x, y, name, discoveryClue, requires]) => {
   const marker = { ...roadSign('coastal-travel', x, y, 'Book coastal passage'), port: level };
   room.port = marker;

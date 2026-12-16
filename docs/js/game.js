@@ -111,10 +111,19 @@ function savedScreen(point) {
   return screenAt(level, level.screens.indexOf(point.screen));
 }
 
+function savedFooting(screen, point) {
+  if (canStand(screen, point)) return point;
+  if (screen.legacySolids && canStand({ ...screen, solids: screen.legacySolids }, point)) {
+    return { ...point, y: screen.solids[0].top };
+  }
+  return null;
+}
+
 function validCheckpoint(saved) {
   const screen = savedScreen(saved);
-  if (screen?.flag && saved.x === screen.flag.x && saved.y === screen.flag.y && canStand(screen, saved)) return saved;
-  return null;
+  if (!screen?.flag || saved.x !== screen.flag.x) return null;
+  const point = savedFooting(screen, saved);
+  return point?.y === screen.flag.y ? point : null;
 }
 
 export function readLegacyProgress(storage) {
@@ -267,9 +276,9 @@ export function captureProgress(g) {
 }
 
 function progressEntry(progress, checkpoint) {
-  const point = progress?.location;
-  const screen = savedScreen(point);
-  if (!screen || !canStand(screen, point)) return startingPoint(checkpoint);
+  const screen = savedScreen(progress?.location);
+  const point = screen && savedFooting(screen, progress.location);
+  if (!point) return startingPoint(checkpoint);
   const level = LEVELS[point.level];
   return { level, entry: { ...point, screen: level.screens.indexOf(point.screen) } };
 }
@@ -306,10 +315,11 @@ export function restoreProgress(g, progress) {
   g.slide = g.fade = null;
   g.prepareLevel?.(level, entry.screen);
   g.travelStack = (Array.isArray(progress?.travelStack) ? progress.travelStack.slice(-HISTORY_LIMIT) : [])
-    .filter(origin => {
-      if (!Object.hasOwn(LEVELS, origin?.level) || !origin.entry) return false;
+    .flatMap(origin => {
+      if (!Object.hasOwn(LEVELS, origin?.level) || !origin.entry) return [];
       const screen = screenAt(LEVELS[origin.level], origin.entry.screen);
-      return screen && canStand(screen, origin.entry);
+      const entry = screen && savedFooting(screen, origin.entry);
+      return entry ? [{ ...origin, entry }] : [];
     });
   const sameScreen = screenAt(level, entry.screen) === savedScreen(progress?.location);
   enterScreen(g, level, entry, sameScreen ? progress : null);
@@ -322,6 +332,10 @@ function restoreEnemies(g, screen, saved) {
     const configured = screen.enemies.fixedRoster && ENEMY_TIERS[enemySpawn(screen.enemies.lanes[index]).tier];
     if (e === null || (configured?.defeatUnlock &&
         (e?.tier !== configured.id || g.unlockedRoutes.has(configured.defeatUnlock)))) return { alive: false };
+    const oldLane = screen.legacySolids?.[e?.lane];
+    if (oldLane && e.y === oldLane.top && oldLane.x0 <= e.min && e.max <= oldLane.x1) {
+      e = { ...e, lane: 0, y: screen.solids[0].top };
+    }
     const lane = screen.solids[e?.lane];
     if (!lane || !Object.hasOwn(ENEMY_TIERS, e.tier)) return null;
     // Preserve the wounds, patrol and defeated slots when replacing old enemies.
@@ -572,8 +586,8 @@ function enterScreen(g, level, entry, progress) {
   g.doorProgress = 0;
   g.doorBlocked = false;
   const { left, right } = g.screen.respawn;
-  g.respawn = Math.abs(entry.x - right.x) < Math.abs(entry.x - left.x) ? right : left;
-  if (progress?.respawn && canStand(g.screen, progress.respawn)) g.respawn = progress.respawn;
+  const fallback = Math.abs(entry.x - right.x) < Math.abs(entry.x - left.x) ? right : left;
+  g.respawn = (progress?.respawn && savedFooting(g.screen, progress.respawn)) || fallback;
   placePlayer(g, entry, 0.8);
   // Place first so the spawn exclusion zone surrounds the landing point.
   const sc = g.screen;

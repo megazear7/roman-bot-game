@@ -208,7 +208,7 @@ plus `docs/js/asset-manifest.js` for the game.
 ./scripts/optimize-assets --mountain-trails  # Alpine Heights and Gaul pass WebPs
 ./scripts/optimize-assets --gen4     # armor, shield, merchant, general and soldier WebPs
 ./scripts/optimize-assets --gen5     # northern backgrounds, enemies, quest art and glowing blade sheets
-./scripts/optimize-assets --gen6     # Judaea backgrounds, sprites and current placeholders
+./scripts/optimize-assets --gen6     # Judaea backgrounds and sprites
 ./scripts/optimize-assets --egypt    # Egypt backgrounds, ship, entrances and scarab
 ./scripts/optimize-assets --north-africa  # Carthage backgrounds
 ./scripts/optimize-assets --rhine   # Rhine frontier backgrounds
@@ -907,7 +907,7 @@ port routes. The level checker verifies the new item jumps and both directions
 through every new screen.
 The Judaea tests cover the deserter’s per-slot unlock, the 50-coin booking,
 both captures and reloads, the prison returns, Journal entries, the Lorica,
-and the 35 placeholder assets. The travel test and level checker exercise
+and the 42 chapter art assets. The travel test and level checker exercise
 all 32 Judaea screens in both directions.
 The deeper dungeon tests cover walking into pits, respawning on the arrival bank,
 preserving checkpoints and pickups, game over, and ground and stair clearance
