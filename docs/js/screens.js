@@ -984,8 +984,11 @@ const BRITAIN_SHIP = {
     { y: 441, w: 138 }),
   requires: 'britain-passage', lockedLabel: 'Passage requires the Holy Grail',
 };
-const GAUL_SHIP = routeDoor('gaul-ship', 'ship', 225, 452, 104,
-  'Sail back to the Coast of Gaul', 'gaul-coast', 'britain-ship', { y: 452, w: 138 });
+const GAUL_SHIP = {
+  ...routeDoor('gaul-ship', 'ship', 225, 452, 104,
+    'Sail back to the Coast of Gaul', 'gaul-coast', 'britain-ship', { y: 452, w: 138 }),
+  embedded: true,
+};
 const GENERAL_STORY = {
   id: 'gaul-general-passage',
   title: 'The General’s Price',
@@ -1034,10 +1037,10 @@ GAUL_COAST[4].stories = [GENERAL_STORY];
 GAUL_COAST[4].soldiers = [{ x: 190, y: 441 }, { x: 396, y: 468 }, { x: 730, y: 441 }];
 
 const BRITAIN_COAST = terrainRooms('britain-coast', [
-  [[[0, 335, 452], [335, 674, 479], [674, W, 449]],
-    [['slime', 1, 430, 620]], [[382, 435], [545, 411], [784, 404]]],
-  [[[0, 339, 449], [339, 669, 478], [669, W, 446]],
-    [['slime', 0, 161, 314], ['guard', 2, 698, 864]], [[242, 404], [510, 326], [839, 400]]],
+  [[[0, 335, 452], [335, 500, 480], [586, 674, 462], [674, W, 449]],
+    [['slime', 1, 388, 464]], [[382, 435], [545, 411], [784, 404]]],
+  [[[0, 345, 449], [345, 692, 480], [500, 640, 365, 392], [692, W, 446]],
+    [['slime', 0, 161, 314], ['guard', 3, 714, 864]], [[242, 404], [510, 326], [839, 400]]],
   [[[0, 334, 446], [334, 675, 474], [675, W, 442]],
     [['slime', 0, 135, 301], ['guard', 1, 369, 621], ['guard', 2, 696, 865]],
     [[202, 401], [414, 429], [568, 406], [788, 398]]],
@@ -1053,6 +1056,13 @@ const BRITAIN_COAST = terrainRooms('britain-coast', [
   hearts: { 1: [{ id: 'britain-lookout', x: 598, y: 280 }] },
   flag: [960, 443],
 });
+// Keep saved positions on this coast when replacing the original shallow profiles.
+BRITAIN_COAST[0].previousSolids = [
+  { x0: 0, x1: 335, top: 452 }, { x0: 335, x1: 674, top: 479 }, { x0: 674, x1: W, top: 449 },
+];
+BRITAIN_COAST[1].previousSolids = [
+  { x0: 0, x1: 339, top: 449 }, { x0: 339, x1: 669, top: 478 }, { x0: 669, x1: W, top: 446 },
+];
 BRITAIN_COAST[0].stories = [{
   id: 'britain-captives-north',
   title: 'Toward the Great Wall',

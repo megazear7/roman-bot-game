@@ -14,6 +14,10 @@ The map defines 247 screen placements. Of those, 104 have a single uninterrupted
 | 6 | Ruined Rome gate and Judaea art repairs | Paint a ruined city gate around Rome 3’s existing target (746, 444), pair it with an entrance on Fields 1 and preserve the fields arrival. Make Praetorium lower 1–2 read as cisterns, using lower 3 as a reference and retaining the capture outlet. Repair the Hierosolyma 4–5 gate seam and Wilderness 4–5 cliff seam. Keep the other shipped Judaea paintings. |
 | 7 | Remaining live entrances and repetitive clusters, one region at a time | First cover Rome/dungeon/Alps stairs, Ostia and other harbour boarding points, pyramid stairs, and Masada. Then cover the arena hatch, cells and drain, Meseta road, Rhine approaches, Fabrica and mine markers, flat forest stretches, hillfort pits, and side-quest cave stairs. Give each cross-level link a held route in both directions. Leave signs that orient the player and keep stateful actors, locks and transport feedback. |
 
+## Britannia checkpoint
+
+Britain 1–2 have the tidal cut, a raised lookout deck, and the return ship painted into the landing. Britain 1 exits east at y449 and Britain 2 exits east at y446. Continue from the new Britain 2 painting when rebuilding Britain 3, 4 and 5. Keep the Britain 5 flag at (960, 443) and finish the paired held northern crossing at Hadrian’s Wall 1. Preserve the existing Gaul ship lock and the route between the two harbours.
+
 ## Acceptance for each batch
 
 - Overlay collision on the candidate painting at 1024 × 576 and review at a phone landscape size. Use the previous approved painting for each adjacent continuation. Match both floor heights and background seams. Keep scenery behind the travel lane visually distinct from walkable platforms.

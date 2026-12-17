@@ -119,6 +119,14 @@ function savedFooting(screen, point) {
   if (screen.legacySolids && canStand({ ...screen, solids: screen.legacySolids }, point)) {
     return { ...point, y: screen.solids[0].top };
   }
+  if (screen.previousSolids && canStand({ ...screen, solids: screen.previousSolids }, point)) {
+    const landings = screen.solids.map(solid => {
+      const left = solid.x0 + PLAYER_W / 2, right = solid.x1 - PLAYER_W / 2;
+      return { ...point, x: Math.max(left, Math.min(right, point.x)), y: solid.top };
+    }).filter(landing => canStand(screen, landing));
+    const distance = landing => Math.hypot(landing.x - point.x, landing.y - point.y);
+    return landings.sort((a, b) => distance(a) - distance(b))[0] ?? null;
+  }
   return null;
 }
 

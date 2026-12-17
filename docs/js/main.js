@@ -249,7 +249,7 @@ function loadBackground(screen) {
   if (screen.items?.some(item => item.id === 'magic-sword')) loadMagicBlade();
   const job = Promise.all([
     ...images.map(el => el.decode()),
-    ...screen.doors.map(({ kind }) => loadScreenSprite(kind, M.doors[kind].src)),
+    ...screen.doors.filter(door => !door.embedded).map(({ kind }) => loadScreenSprite(kind, M.doors[kind].src)),
     ...(screen.items ?? []).filter(({ id }) => ITEMS[id].sprite)
       .map(({ id }) => loadScreenSprite(id, ITEMS[id].sprite.src)),
     ...(screen.port ? [loadScreenSprite('sign', M.doors.sign.src)] : []),

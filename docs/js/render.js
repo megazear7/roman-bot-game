@@ -118,6 +118,7 @@ function drawScreen(ctx, g, img, { screen, coins, hearts, enemies }, offset) {
   const doors = screen.port && g.unlockedRoutes.has('coastal-travel')
     ? [...screen.doors, screen.port] : screen.doors;
   for (const door of doors) {
+    if (door.embedded) continue;
     const { kind, x } = door;
     const { y, w, h } = door.painting ?? door;
     if (!img[kind]) continue; // a debug teleport can precede decoding

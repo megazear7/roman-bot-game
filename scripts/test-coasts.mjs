@@ -11,7 +11,7 @@ import {
 import { createSaveStore } from '../docs/js/saves.js';
 import { H, LEVELS, screenAt } from '../docs/js/screens.js';
 import { journalEntries } from '../docs/js/story.js';
-import { besideDoor, edgePoint, STEP } from '../docs/js/world.js';
+import { besideDoor, canStand, edgePoint, STEP } from '../docs/js/world.js';
 import { planCrossing } from './screen-crossing.mjs';
 
 const { 'gaul-coast': gaul, 'britain-coast': britain, 'hadrians-wall': wall } = LEVELS;
@@ -436,6 +436,28 @@ test('the Alexandria merchant pauses play and spends only the slot wallet', () =
   assert(g.collectedCoins.has('existing-coin'));
   restoreProgress(g, saves.load(other).progress);
   assert(!g.inventory.has('armor'));
+});
+
+test('old Britannia saves resume safely at the revised tidal cut and lookout floor', () => {
+  const game = createGame({ legacy: false });
+  for (const [screen, x, y, expectedX] of [
+    ['britain-coast-1', 400, 479, 400],
+    ['britain-coast-1', 545, 479, 616],
+    ['britain-coast-2', 594, 478, 594],
+  ]) {
+    restoreProgress(game, {
+      location: { level: britain.id, screen, x, y, facing: 'left' },
+      checkpoint: { level: britain.id, screen: 'britain-coast-5', x: 960, y: 443 },
+      coinCount: 37,
+    });
+    assert.equal(game.screen.id, screen);
+    assert.equal(game.player.x, expectedX);
+    assert(canStand(game.screen, game.player));
+    assert.equal(captureProgress(game).location.facing, 'left');
+    assert.equal(game.coinCount, 37);
+    assert.equal(game.checkpoint.screen, 'britain-coast-5');
+  }
+  assert(screenAt(britain, 0).doors.find(door => door.id === 'gaul-ship').embedded);
 });
 
 test('Britain leads to the Wall and the north road leads to the Pict Lands', () => {
