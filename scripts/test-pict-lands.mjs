@@ -101,7 +101,7 @@ test('all 32 northern rooms have optimized backgrounds, land links, checkpoints 
   for (const id of ['magic-sword', 'pyramid-armor', 'pict-villager', 'coastal-ship']) webp(M.equipment[id].src);
   webp(M.doors['pict-chief'].src);
   for (const src of [M.magicBlade.idle, M.magicBlade.attack, ...M.magicBlade.idleAnimations]) webp(src);
-  assert.equal(LEVELS['pict-village'].edges.left.level, 'north-coast');
+  assert.equal(LEVELS['pict-village'].edges.left, 'wall');
   assert(LEVELS['pict-village'].screens.every((_, i) => !screenAt(LEVELS['pict-village'], i).enemies.max));
 });
 
@@ -126,6 +126,25 @@ test('all three upland passes use held travel and return to their original appro
     assert.equal(g.screen.id, room.id);
     assert.equal(g.travelStack.length, 0);
   }
+});
+
+test('the village approach uses a paired hold while the jetty keeps its story lock', () => {
+  const g = fresh();
+  const approach = visit(g, 'north-coast', 3);
+  peaceful(g);
+  assert.equal(travelEdge(g, 'right'), false);
+  hold(g, approach.doors.find(door => door.id === 'village-road'));
+  settle(g);
+  tick(g);
+  assert.equal(g.screen.id, 'pict-village-1');
+  assert.equal(g.story.id, 'chief-nemesis');
+  dismissStory(g);
+  assert.equal(travelEdge(g, 'left'), false);
+  hold(g, g.screen.doors.find(door => door.id === 'coast-return'));
+  settle(g);
+  assert.equal(g.screen.id, approach.id);
+  assert.equal(g.travelStack.length, 0);
+  assert.equal(travelEdge(g, 'right'), false);
 });
 
 test('the Burial Mounds descend in three holds, preserve their returns and save the sword', () => {
@@ -230,7 +249,8 @@ test('the village gate, Egypt boss and family rescue persist in Journal order pe
   run(g, 2, { moveX: 1, jumpHeld: true });
   assert(g.player.x + g.player.w / 2 <= g.screen.gate.x);
   assert(!travelEdge(g, 'right'));
-  assert(travelEdge(g, 'left'));
+  assert(!travelEdge(g, 'left'));
+  hold(g, g.screen.doors.find(door => door.id === 'coast-return'));
   settle(g);
   assert.equal(g.screen.id, 'north-coast-4');
 
@@ -281,7 +301,8 @@ test('the village gate, Egypt boss and family rescue persist in Journal order pe
   assert.equal(g.story.id, 'chief-opens-village');
   assert.equal(g.interaction, null);
   dismissStory(g);
-  assert(travelEdge(g, 'left'));
+  assert(!travelEdge(g, 'left'));
+  hold(g, g.screen.doors.find(door => door.id === 'coast-return'));
   settle(g);
   const balance = g.coinCount;
   assert(travelEdge(g, 'right'));

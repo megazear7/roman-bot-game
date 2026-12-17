@@ -1163,8 +1163,8 @@ const MOUNDS_D3_RETURN = {
   id: 'stairs-up', x: 220, y: 460, w: 100, h: 126, embedded: true, returnToOrigin: true,
   label: 'Climb to the lower chambers', target: { level: 'burial-mounds-2', entry: 'stairs-down' },
 };
-const VILLAGE_ROAD = roadSign('village-road', 825, 451, 'Road to the Pict Village',
-  { level: 'pict-village', entry: 'west' });
+const VILLAGE_ROAD = embeddedPass('village-road', 739, 451, 'Road to the Pict Village', 'pict-village', 'coast-return');
+const VILLAGE_COAST_RETURN = { ...embeddedPass('coast-return', 109, 456, 'Return to the North Coast', 'north-coast', 'village-road'), returnToOrigin: true };
 
 function embeddedPass(id, x, y, label, level, entry) {
   return { id, x, y, w: 104, h: 145, embedded: true, label, target: { level, entry } };
@@ -1260,13 +1260,17 @@ const NORTH_COAST = terrainRooms('north-coast', [
   [[[0, 329, 460], [329, 492, 409], [492, 685, 473], [685, 852, 419], [852, W, 451]],
     [['bot', 1, 351, 475], ['bot', 2, 512, 665], ['bot', 3, 705, 832]],
     [[269, 415], [579, 428], [806, 374]]],
-  [[[0, W, 451]], [['bot', 0, 164, 339], ['bot', 0, 373, 562], ['bot', 0, 667, 892]],
-    [[242, 404], [495, 405], [798, 404]]],
-  [[[0, W, 451]], [['bot', 0, 174, 333], ['bot', 0, 360, 542], ['bot', 0, 590, 767], ['bot', 0, 801, 968]],
-    [[248, 405], [465, 404], [672, 405], [900, 405]]],
-  [[[0, W, 451]], [['bot', 0, 159, 353], ['bot', 0, 396, 551], ['bot', 0, 574, 731]],
-    [[219, 405], [521, 404], [681, 404]]],
-  [[[0, W, 451]], [], [[271, 404], [465, 405], [928, 405]]],
+  [[[0, 258, 451], [258, 422, 408], [422, 640, 471], [640, 835, 432], [835, W, 451]],
+    [['bot', 0, 131, 235], ['bot', 2, 443, 621], ['bot', 3, 663, 815]],
+    [[227, 405], [497, 426], [798, 387]]],
+  [[[0, 310, 451], [310, 463, 419], [463, 649, 374], [649, 812, 466], [812, W, 451]],
+    [['bot', 0, 152, 280], ['bot', 1, 330, 446], ['bot', 2, 486, 628], ['bot', 3, 673, 793]],
+    [[248, 405], [430, 374], [595, 329], [900, 405]]],
+  [[[0, 241, 451], [241, 414, 414], [414, 617, 473], [617, W, 451]],
+    [['bot', 0, 130, 220], ['bot', 1, 263, 399], ['bot', 2, 435, 597]],
+    [[219, 405], [521, 428], [681, 406]]],
+  [[[0, 214, 451], [214, 371, 409], [371, 548, 473], [548, W, 451]],
+    [], [[271, 364], [465, 428], [928, 405]]],
 ], {
   tiers: { bot: 'north-coast-bot' }, doors: {
     0: [MOUNTAINS_RETURN],
@@ -1278,6 +1282,7 @@ const NORTH_COAST = terrainRooms('north-coast', [
   hearts: { 2: [{ id: 'north-coast-heart', x: 555, y: 254 }] }, flag: [948, 451],
 });
 NORTH_COAST[0].previousSolids = [{ x0: 0, x1: 152, top: 460 }, { x0: 152, x1: W, top: 451 }];
+NORTH_COAST.slice(1).forEach(room => { room.previousSolids = [{ x0: 0, x1: W, top: 451 }]; });
 NORTH_COAST[3].rightRequires = 'wife-freed';
 
 const moundTiers = { wight: 'barrow-wight-bot', guardian: 'barrow-guardian-bot' };
@@ -1358,7 +1363,7 @@ const PICT_VILLAGE = terrainRooms('pict-village', [
   [[[0, W, 456]], [], [[264, 408], [540, 408], [779, 407]]],
   [[[0, W, 456]], [], [[251, 408], [473, 408]]],
 ], { doors: {
-  0: [roadSign('village-sign', 58, 456, 'The Pict Village')],
+  0: [VILLAGE_COAST_RETURN],
 }, flag: [939, 456] });
 PICT_VILLAGE[0].doors.push({
   id: 'chief', kind: 'pict-chief', x: 499, y: 456, w: 85, h: 99, target: null,
@@ -2083,8 +2088,7 @@ export const LEVELS = {
   highlands: terrainLevel(HIGHLANDS, 'The Highlands', 'wall', 'wall', { exitDoor: MOUNTAINS_PASS }),
   mountains: terrainLevel(MOUNTAINS, 'The Mountains', 'wall', 'wall', { exitDoor: NORTH_COAST_PASS }),
   'north-coast': terrainLevel(NORTH_COAST, 'The Pict North Coast', 'wall', 'wall'),
-  'pict-village': terrainLevel(PICT_VILLAGE, 'The Pict Village',
-    { level: 'north-coast', entry: 'village-road' }, 'wall'),
+  'pict-village': terrainLevel(PICT_VILLAGE, 'The Pict Village', 'wall', 'wall'),
   alexandria: terrainLevel(ALEXANDRIA, 'Alexandria', 'wall', { level: 'desert', entry: 'west' },
     { arrivalDoors: { 0: ALEXANDRIA_SHIP, 4: ALEXANDRIA_CARTHAGE_SHIP } }),
   carthage: terrainLevel(CARTHAGE, 'North Africa · Carthage', 'wall', 'wall',
@@ -2188,6 +2192,7 @@ for (const [level, index, door] of [
   LEVELS[level].entries[door.id] = { screen: index, ...besideDoor(room, door, door.x) };
 }
 LEVELS['pict-village'].entries.west = { screen: 0, x: 328, y: 456, facing: 'right' };
+LEVELS['pict-village'].entries[VILLAGE_COAST_RETURN.id] = LEVELS['pict-village'].entries.west;
 
 export const PORTS = Object.fromEntries([
   ['docks', 1, DOCKS_2, 651, 338, 'Port of Ostia', 'ostia-alexandria-rumor'],
