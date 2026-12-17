@@ -7,7 +7,7 @@ const TAP_MS = 180;
 const GAME_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'];
 const CONTROL_KEYS = [...GAME_KEYS, 'KeyA', 'KeyD', 'KeyW', 'KeyE', 'KeyS', 'KeyJ', 'KeyV'];
 
-export function createInput(canvas, game, view, abilityButton) {
+export function createInput(canvas, game, view, abilityButtons = []) {
   const joy = { cx: 0, cy: 0, r: 55, knobR: 24, max: 44, id: -1, dx: 0, dy: 0 };
   const state = {
     moveX: 0, jumpHeld: false, attack: false, active: false, joy, enabled: false,
@@ -17,13 +17,14 @@ export function createInput(canvas, game, view, abilityButton) {
   let press = null;
 
   function releaseAbility() {
-    const id = state.abilityPress?.pointer;
+    const { pointer: id, slot } = state.abilityPress ?? {};
+    const button = abilityButtons[slot];
     state.abilityPress = null;
-    if (id != null && abilityButton.hasPointerCapture?.(id)) abilityButton.releasePointerCapture(id);
+    if (id != null && button?.hasPointerCapture?.(id)) button.releasePointerCapture(id);
   }
 
   function beginAbility(source) {
-    if (state.enabled && !abilityButton?.hidden && !state.abilityPress && canActivateAbility(game)) {
+    if (state.enabled && !abilityButtons[source.slot]?.hidden && !state.abilityPress && canActivateAbility(game, source.slot)) {
       state.abilityPress = source;
       cancelPlayerIdle(game);
       return true;
@@ -97,32 +98,34 @@ export function createInput(canvas, game, view, abilityButton) {
   canvas.addEventListener('pointercancel', release);
   canvas.addEventListener('lostpointercapture', release);
 
-  abilityButton?.addEventListener('pointerdown', e => {
-    e.preventDefault();
-    if (e.button !== 0 || !beginAbility({ pointer: e.pointerId })) return;
-    try { abilityButton.setPointerCapture(e.pointerId); } catch { releaseAbility(); }
-  });
-  abilityButton?.addEventListener('pointermove', e => {
-    if (state.abilityPress?.pointer !== e.pointerId) return;
-    const { left, right, top, bottom } = abilityButton.getBoundingClientRect();
-    if (e.clientX < left || e.clientX > right || e.clientY < top || e.clientY > bottom) releaseAbility();
-  });
-  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-    abilityButton?.addEventListener(event, e => {
-      if (state.abilityPress?.pointer === e.pointerId) releaseAbility();
+  abilityButtons.forEach((abilityButton, slot) => {
+    abilityButton.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      if (e.button !== 0 || !beginAbility({ pointer: e.pointerId, slot })) return;
+      try { abilityButton.setPointerCapture(e.pointerId); } catch { releaseAbility(); }
     });
-  }
-  abilityButton?.addEventListener('contextmenu', e => e.preventDefault());
-  abilityButton?.addEventListener('blur', () => {
-    if (state.abilityPress?.key) releaseAbility();
+    abilityButton.addEventListener('pointermove', e => {
+      if (state.abilityPress?.pointer !== e.pointerId) return;
+      const { left, right, top, bottom } = abilityButton.getBoundingClientRect();
+      if (e.clientX < left || e.clientX > right || e.clientY < top || e.clientY > bottom) releaseAbility();
+    });
+    for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      abilityButton.addEventListener(event, e => {
+        if (state.abilityPress?.pointer === e.pointerId) releaseAbility();
+      });
+    }
+    abilityButton.addEventListener('contextmenu', e => e.preventDefault());
+    abilityButton.addEventListener('blur', () => {
+      if (state.abilityPress?.key && state.abilityPress.slot === slot) releaseAbility();
+    });
   });
 
   addEventListener('keydown', (e) => {
-    const abilityKey = abilityButton && (e.code === 'KeyQ' ||
-      (e.target === abilityButton && (e.code === 'Space' || e.code === 'Enter')));
-    if (abilityKey && state.enabled && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    const slot = e.code === 'KeyQ' ? 0 : e.code === 'KeyR' ? 1 :
+      ['Space', 'Enter'].includes(e.code) ? abilityButtons.indexOf(e.target) : -1;
+    if (slot !== -1 && state.enabled && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
-      if (!e.repeat) beginAbility({ key: e.code });
+      if (!e.repeat) beginAbility({ key: e.code, slot });
       return;
     }
     if (!state.enabled || e.target?.closest?.('button')) return;

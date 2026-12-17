@@ -127,7 +127,7 @@ test('keyboard and pointer holds stay on the ability control and release on canc
     delete globalThis.addEventListener;
     delete globalThis.matchMedia;
   });
-  const input = createInput(new EventTarget(), g, { scale: 1, ox: 0, oy: 0 }, button);
+  const input = createInput(new EventTarget(), g, { scale: 1, ox: 0, oy: 0 }, [button]);
   input.state.enabled = true;
   const tick = n => {
     for (let i = 0; i < n; i++) {
@@ -204,6 +204,30 @@ test('slots save learned abilities, selection, Journal and active or recharging 
   restoreProgress(g, JSON.parse(JSON.stringify(captureProgress(g))));
   assert(Math.abs(g.abilityTimers.ward - 85) < 1e-6);
   assert(canActivateAbility(g));
+});
+
+test('a legacy ability migrates to slot 1 and both slots retain independent timers through reload', () => {
+  const g = game({ lives: 2, ownedAbilities: ['ward', 'draught'], slottedAbility: 'ward' });
+  assert.equal(g.secondSlottedAbility, null);
+  assert(slotAbility(g, 'draught', 1));
+  seconds(g, ABILITY_HOLD, { abilityPress: { slot: 0 } });
+  assert(!canActivateAbility(g, 1), 'a second equipped ability cannot chain into an active effect');
+  seconds(g, 20);
+  assert(!canActivateAbility(g, 0));
+  assert(canActivateAbility(g, 1));
+  seconds(g, ABILITY_HOLD, { abilityPress: { slot: 1 } });
+  assert.equal(g.lives, 3);
+  restoreProgress(g, JSON.parse(JSON.stringify(captureProgress(g))));
+  assert.equal(g.slottedAbility, 'ward');
+  assert.equal(g.secondSlottedAbility, 'draught');
+  assert(g.abilityTimers.ward < 90 && g.abilityTimers.ward > 89);
+  assert.equal(g.abilityTimers.draught, 60);
+  assert(slotAbility(g, null, 0));
+  restoreProgress(g, captureProgress(g));
+  assert.equal(g.slottedAbility, null, 'an explicitly empty first slot stays empty');
+  assert.equal(g.secondSlottedAbility, 'draught');
+  restoreProgress(g, { ...captureProgress(g), slottedAbility: 'draught' });
+  assert.equal(g.secondSlottedAbility, null, 'duplicate saved choices are repaired');
 });
 
 test('the Sibyl awards the Ward, which blocks contact and fall damage for exactly 20 seconds', () => {

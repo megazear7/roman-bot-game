@@ -210,12 +210,12 @@ test('the Story button reopens the current clue without writing to the save', as
   assert(elements['story-skip'].hidden);
 });
 
-test('Story, Inventory and Menu share a wrapping row of distinct buttons', () => {
+test('Story, Inventory, Menu and both ability slots share a wrapping row', () => {
   const html = readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../docs/style.css', import.meta.url), 'utf8');
   const controls = html.match(/<div id="game-controls">([\s\S]*?)<\/div>/)?.[1];
   assert.deepEqual([...controls.matchAll(/<button id="([^"]+)"/g)].map(match => match[1]),
-    ['story-reopen', 'inventory-toggle', 'menu-toggle']);
+    ['story-reopen', 'inventory-toggle', 'menu-toggle', 'ability-slot', 'ability-slot-2']);
   const layout = css.match(/#game-controls\s*\{([^}]+)\}/)?.[1];
   assert.match(layout, /display:\s*flex\b/);
   assert.match(layout, /flex-wrap:\s*wrap\b/);

@@ -3,7 +3,7 @@ import { createInput } from './input.js';
 import { abilityEffectRemaining, activeAbility, canActivateAbility, acceptPassage, beginIntro, bookCoastalPassage,
   coastalDestinations, buyAbility, buyService, canBuyAbility, canBuyHealing, canBuyRepair, cancelGameplayInput,
   cancelPlayerIdle, captureProgress, closeInteraction, createGame, dismissStory, progressScreen,
-  readLegacyProgress, reopenStory, replayableStory, restoreProgress, skipIntro, slotAbility, startGame, update,
+  readLegacyProgress, reopenStory, replayableStory, restoreProgress, skipIntro, slotAbility, slottedAbilityAt, startGame, update,
   goToLevel, travelDoor, travelEdge, MAX_LIVES, W, H } from './game.js';
 import { INTRO_BACKGROUND_SCREEN, introAllowsMovement, introSceneVisible } from './intro.js';
 import { drawStoryIllustration, render } from './render.js';
@@ -24,10 +24,11 @@ const overEl = $('gameover');
 const menuEl = $('menu');
 const menuToggle = $('menu-toggle');
 const inventoryToggle = $('inventory-toggle');
-const abilityButton = $('ability-slot');
-const abilityIcon = $('ability-icon');
-const abilityRing = $('ability-ring');
-const abilityStatus = $('ability-status');
+const abilityButtons = [$('ability-slot'), $('ability-slot-2')];
+const abilityControls = abilityButtons.map(button => ({
+  button, icon: button.querySelector('img'), ring: button.querySelector('.ability-ring'),
+  status: button.querySelector('.ability-status'), key: button.getAttribute('aria-keyshortcuts'),
+}));
 const introSkip = $('intro-skip');
 const game = createGame({ legacy: false });
 const startScreen = game.screen;
@@ -42,7 +43,7 @@ setMuted(muted);
 setAudioPaused(true);
 canvas.hidden = true;
 const view = { dpr: 1, scale: 1, ox: 0, oy: 0, vw: 0, vh: 0, safe: { top: 0, right: 0, bottom: 0, left: 0 } };
-const input = createInput(canvas, game, view, abilityButton);
+const input = createInput(canvas, game, view, abilityButtons);
 const img = {};
 const portrait = matchMedia('(orientation: portrait)');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -387,12 +388,12 @@ const fullscreenOnClick = target => target.closest?.(
   '#menu button, #story button, #inventory button, #trade-dialog button, #intro-skip, #inventory-toggle, #story-reopen',
 );
 document.addEventListener('pointerdown', (e) => {
-  if (e.target.closest?.('#ability-slot')) { if (ready) unlockAudio(); return; }
+  if (e.target.closest?.('.ability-control')) { if (ready) unlockAudio(); return; }
   if (e.pointerType === 'mouse' && !overlayOpen() && !fullscreenOnClick(e.target)) onGesture();
   else if (ready) unlockAudio();
 }, true);
 document.addEventListener('pointerup', (e) => {
-  if (e.target.closest?.('#ability-slot')) return;
+  if (e.target.closest?.('.ability-control')) return;
   if (e.pointerType !== 'mouse' && !overlayOpen() && !fullscreenOnClick(e.target)) onGesture();
 }, true);
 document.addEventListener('click', (e) => {
@@ -429,27 +430,37 @@ function syncStoryControl() {
 }
 
 function syncAbilityControl() {
-  abilityButton.hidden = !ready || paused() || mainBackdrop || overlayOpen() || !!game.story ||
+  const hidden = !ready || paused() || mainBackdrop || overlayOpen() || !!game.story ||
     game.state !== 'playing' || game.player.dead || !!game.intro || !!game.voyage || !!game.capture;
-  if (abilityButton.hidden) return;
-  const id = game.slottedAbility;
-  const ability = ABILITIES[id];
   const active = activeAbility(game);
-  const recharge = game.abilityTimers[id];
-  const enabled = canActivateAbility(game);
-  const fullHealth = id === 'draught' && game.lives === MAX_LIVES;
-  const status = active ? `Active ${Math.ceil(abilityEffectRemaining(game, active))}s` :
-    recharge ? `Recharge ${Math.ceil(recharge)}s` : fullHealth ? 'Full health' : id ? 'Hold · Q' : 'Empty';
-  const label = ability ? `${ability.name}. ${active && active !== id ? ABILITIES[active].name + ' ' : ''}${status}` :
-    'Ability slot empty. Learn an ability to select it in the menu.';
-  if (abilityStatus.textContent !== status) abilityStatus.textContent = status;
-  if (abilityButton.getAttribute('aria-label') !== label) abilityButton.setAttribute('aria-label', label);
-  if (abilityButton.getAttribute('aria-disabled') !== String(!enabled)) {
-    abilityButton.setAttribute('aria-disabled', String(!enabled));
-  }
-  abilityIcon.hidden = !ability;
-  if (ability && abilityIcon.getAttribute('src') !== ability.icon.src) abilityIcon.src = ability.icon.src;
-  abilityRing.style.setProperty('--hold-fill', `${game.abilityProgress * 100}%`);
+  abilityControls.forEach(({ button, icon, ring, status, key }, slot) => {
+    const id = slottedAbilityAt(game, slot);
+    const ability = ABILITIES[id];
+    button.hidden = hidden || !ability;
+    if (button.hidden) return;
+    const remaining = abilityEffectRemaining(game, id);
+    const recharge = game.abilityTimers[id];
+    const enabled = canActivateAbility(game, slot);
+    const fullHealth = id === 'draught' && game.lives === MAX_LIVES;
+    const state = remaining ? 'active' : recharge ? 'recharge' : enabled ? 'ready' : 'blocked';
+    const value = remaining ? `${Math.ceil(remaining)}s` : recharge ? `${Math.ceil(recharge)}s` :
+      fullHealth ? 'Full' : key;
+    const detail = remaining ? `Active ${value}` : recharge ? `Recharge ${value}` :
+      fullHealth ? 'Full health' : active ? `${ABILITIES[active].name} active` : `Hold · ${key}`;
+    const label = `Slot ${slot + 1}: ${ability.name}. ${detail}`;
+    if (status.textContent !== value) status.textContent = value;
+    if (button.dataset.state !== state) button.dataset.state = state;
+    if (button.getAttribute('aria-label') !== label) {
+      button.setAttribute('aria-label', label);
+      button.title = label;
+    }
+    if (button.getAttribute('aria-disabled') !== String(!enabled)) {
+      button.setAttribute('aria-disabled', String(!enabled));
+    }
+    if (icon.getAttribute('src') !== ability.icon.src) icon.src = ability.icon.src;
+    const holding = game.abilityHold?.press && (game.abilityHold.press.slot ?? 0) === slot;
+    ring.style.setProperty('--hold-fill', `${holding ? game.abilityProgress * 100 : 0}%`);
+  });
 }
 
 function syncControls() {
@@ -478,7 +489,7 @@ function pauseForMenu() {
   pauseMedia();
   canvas.inert = overEl.inert = true;
   menuToggle.hidden = inventoryToggle.hidden = true;
-  abilityButton.hidden = true;
+  for (const button of abilityButtons) button.hidden = true;
   introSkip.hidden = true;
   storyDialog.syncReopen(false);
 }
@@ -514,8 +525,8 @@ const menu = createMenu({ saves, actions: {
   activeId: () => activeId,
   stats: () => ({ score: game.score, coins: game.coinCount }),
   journal: () => journalEntries(game.storiesSeen),
-  abilities: () => [...game.ownedAbilities].map(id => ({ id, ...ABILITIES[id], slotted: id === game.slottedAbility })),
-  slotAbility: id => slotAbility(game, id),
+  abilities: () => [...game.ownedAbilities].map(id => ({ id, ...ABILITIES[id], slot: [game.slottedAbility, game.secondSlottedAbility].indexOf(id) })),
+  slotAbility: (id, slot) => slotAbility(game, id, slot),
   replay(story) {
     if (reopenStory(game, story)) storyDialog.show(story);
     else resumePlay();
@@ -629,7 +640,7 @@ function frame(now) {
   if (paused()) {
     acc = 0;
     storyDialog.syncReopen(false);
-    abilityButton.hidden = true;
+    for (const button of abilityButtons) button.hidden = true;
     return;
   }
   if (overlayOpen()) acc = 0;

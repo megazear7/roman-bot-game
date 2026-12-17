@@ -17,7 +17,7 @@ but also playable with keyboard/mouse on desktop.
 | Wall jump | Push the joystick away from the wall while touching it in midair | Press the direction away from the wall with `A`/`D` or `←`/`→` |
 | Sword attack | Tap anywhere else (works with a second finger while moving) | `J` or left click |
 | Enter a door | Stand at the door and hold the sprite, its ring or the right half of the screen for about a second | Hold `E`, `↓` or `S`, or click and hold |
-| Use the slotted ability | Hold the top-center ability button for about 0.6 seconds | Hold `Q` or click and hold the ability button |
+| Use a slotted ability | Hold its button to the right of Menu for about 0.6 seconds | Hold `Q` for slot 1 or `R` for slot 2, or click and hold its button |
 | Open the menu | Tap **Menu** in the top-right | Press `Escape` |
 | Open or close inventory | Tap **Inventory** beside **Menu**, then **Close** in the panel | Press `I` to toggle or `Escape` to close |
 

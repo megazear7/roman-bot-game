@@ -87,20 +87,34 @@ export function createMenu({ saves, actions }) {
     } else if (page === 'abilities') {
       heading.textContent = 'Abilities';
       const list = group('ability-list');
-      for (const { id, name, description, recharge, icon, slotted } of actions.abilities()) {
-        const row = button(name, () => {
-          if (!actions.slotAbility(id)) return;
-          for (const choice of list.children) choice.setAttribute('aria-pressed', String(choice === row));
-        });
-        row.setAttribute('aria-pressed', String(slotted));
+      const abilities = actions.abilities();
+      const choices = [];
+      const syncChoices = () => {
+        const equipped = actions.abilities();
+        for (const { id, name, slot, control } of choices) {
+          const selected = equipped.some(ability => ability.id === id && ability.slot === slot);
+          control.setAttribute('aria-pressed', String(selected));
+          control.setAttribute('aria-label', `${selected ? 'Unequip' : 'Equip'} ${name} in slot ${slot + 1}`);
+        }
+      };
+      for (const { id, name, description, recharge, icon } of abilities) {
         const image = document.createElement('img');
         image.src = icon.src;
         image.alt = '';
-        row.replaceChildren(image, group('ability-details', text('strong', name),
-          text('small', `${description} ${recharge}s recharge.`)));
-        list.append(row);
+        const buttons = ['Q', 'R'].map((key, slot) => {
+          const control = button(`Slot ${slot + 1} · ${key}`, () => {
+            const selected = actions.abilities().some(ability => ability.id === id && ability.slot === slot);
+            if (actions.slotAbility(selected ? null : id, slot)) syncChoices();
+          });
+          choices.push({ id, name, slot, control });
+          return control;
+        });
+        list.append(group('ability-row', image, group('ability-details', text('strong', name),
+          text('small', `${description} ${recharge}s recharge.`)), group('ability-choices', ...buttons)));
       }
-      content.append(list.childElementCount ? list : text('p', 'No abilities learned yet.'),
+      syncChoices();
+      content.append(abilities.length ? text('p', 'Choose a slot for each ability. Select it again to clear it. Moving an ability swaps the slots.') :
+        text('p', 'No abilities learned yet.'), list,
         group('menu-footer', button('Back', () => change('home'), { quiet: true })));
     } else if (page === 'journal') {
       heading.textContent = 'Journal';
@@ -165,7 +179,7 @@ export function createMenu({ saves, actions }) {
       content.append(
         text('p', 'On touch, drag the stick to move, pull it up to jump, and tap the playfield to slash.'),
         text('p', 'On keyboard, use A/D or ←/→ to move, W/↑/Space to jump, J/V to slash, I for inventory, and Escape for the menu.'),
-        text('p', 'Hold the ability button or Q to use the ability you selected in the menu.'),
+        text('p', 'Hold a slotted ability button, or hold Q for slot 1 and R for slot 2.'),
         text('p', 'At doors and flags, hold the target, its ring, or the right half of the playfield. On keyboard, hold E, S or ↓.'),
         group('menu-footer', button('Back', () => change('home'), { quiet: true })));
     }

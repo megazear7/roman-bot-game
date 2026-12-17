@@ -41,8 +41,8 @@ function menuFixture(t, game, reducedMotion = false) {
     ready: () => true,
     stats: () => ({ score: game.score, coins: game.coinCount }),
     journal: () => journalEntries(game.storiesSeen),
-    abilities: () => [...game.ownedAbilities].map(id => ({ id, ...ABILITIES[id], slotted: game.slottedAbility === id })),
-    slotAbility: id => slotAbility(game, id),
+    abilities: () => [...game.ownedAbilities].map(id => ({ id, ...ABILITIES[id], slot: [game.slottedAbility, game.secondSlottedAbility].indexOf(id) })),
+    slotAbility: (id, slot) => slotAbility(game, id, slot),
     replay(story) {
       assert(root.hidden);
       events.push(reopenStory(game, story)?.id);
@@ -102,7 +102,7 @@ test('coins appear in the canvas HUD and the pause menu, with score only in the 
   assert.deepEqual(events, ['pause', 'resume']);
 });
 
-test('Abilities opens and closes with fades in reduced motion and selects one owned slot', async t => {
+test('Abilities opens and closes with fades in reduced motion and equips, swaps, and clears owned slots', async t => {
   const game = createGame({ legacy: false });
   restoreProgress(game, { ownedAbilities: ['ward', 'draught'], slottedAbility: 'ward' });
   const { menu, root, content, heading, escape, finish } = menuFixture(t, game, true);
@@ -112,18 +112,23 @@ test('Abilities opens and closes with fades in reduced motion and selects one ow
   assert.equal(heading.textContent, 'Game Menu');
   await finish(1);
   assert.equal(heading.textContent, 'Abilities');
-  const choices = content.children[0].children;
-  assert.equal(choices.length, 2);
-  assert.match(choices[0].textContent, /Ward of the Sibyl/);
-  assert.match(choices[1].textContent, /Healing Draught/);
-  assert.deepEqual(choices.map(choice => choice.attributes.get('aria-pressed')), ['true', 'false']);
-  choices[1].click();
-  assert.equal(game.slottedAbility, 'ward', 'opening is still modal');
+  const rows = content.children[1].children;
+  assert.equal(rows.length, 2);
+  assert.match(rows[0].textContent, /Ward of the Sibyl/);
+  assert.match(rows[1].textContent, /Healing Draught/);
+  const [ward, draught] = rows.map(row => row.children[2].children);
+  assert.deepEqual(ward.map(choice => choice.attributes.get('aria-pressed')), ['true', 'false']);
+  draught[1].click();
+  assert.equal(game.secondSlottedAbility, null, 'opening is still modal');
   await finish(1);
-  choices[1].click();
-  assert.equal(game.slottedAbility, 'draught');
-  assert.deepEqual(choices.map(choice => choice.attributes.get('aria-pressed')), ['false', 'true']);
+  draught[1].click();
+  assert.equal(game.secondSlottedAbility, 'draught');
+  ward[1].click();
   assert.equal(captureProgress(game).slottedAbility, 'draught');
+  assert.equal(captureProgress(game).secondSlottedAbility, 'ward');
+  assert.deepEqual(ward.map(choice => choice.attributes.get('aria-pressed')), ['false', 'true']);
+  ward[1].click();
+  assert.equal(captureProgress(game).secondSlottedAbility, null);
   escape();
   await finish(1);
   assert.equal(heading.textContent, 'Game Menu');

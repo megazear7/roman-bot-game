@@ -183,6 +183,7 @@ export function createGame({ legacy = true } = {}) {
     gildedShields: Array(MAX_LIVES).fill(false),
     ownedAbilities: new Set(),
     slottedAbility: null,
+    secondSlottedAbility: null,
     abilityTimers: {},
     abilityHold: null,
     abilityProgress: 0,
@@ -281,6 +282,7 @@ export function captureProgress(g) {
     gildedShields: g.gildedShields.slice(),
     ownedAbilities: [...g.ownedAbilities],
     slottedAbility: g.slottedAbility,
+    secondSlottedAbility: g.secondSlottedAbility,
     abilityTimers: { ...g.abilityTimers },
     discoveredPorts: [...g.discoveredPorts],
     passageOffered: g.passageOffered,
@@ -322,8 +324,12 @@ export function restoreProgress(g, progress) {
   g.gildedShields = Array.from({ length: MAX_LIVES }, (_, i) =>
     g.lives > 0 && g.inventory.has('gilded-lorica') && progress?.gildedShields?.[i] !== false);
   g.ownedAbilities = new Set([...pickupKeys(progress?.ownedAbilities)].filter(id => Object.hasOwn(ABILITIES, id)));
-  g.slottedAbility = g.ownedAbilities.has(progress?.slottedAbility)
-    ? progress.slottedAbility : g.ownedAbilities.values().next().value ?? null;
+  g.slottedAbility = g.ownedAbilities.has(progress?.slottedAbility) ? progress.slottedAbility : null;
+  if (!Object.hasOwn(progress ?? {}, 'secondSlottedAbility') && !g.slottedAbility) {
+    g.slottedAbility = g.ownedAbilities.values().next().value ?? null;
+  }
+  const second = progress?.secondSlottedAbility;
+  g.secondSlottedAbility = second !== g.slottedAbility && g.ownedAbilities.has(second) ? second : null;
   g.abilityTimers = {};
   let activeRestored = false;
   for (const id of g.ownedAbilities) {
@@ -549,8 +555,8 @@ export function buyService(g, service) {
 }
 
 function learnAbility(g, id) {
+  if (!g.ownedAbilities.size) g.slottedAbility = id;
   g.ownedAbilities.add(id);
-  g.slottedAbility ??= id;
   g.storiesSeen.add(ABILITIES[id].story.id);
 }
 
@@ -567,9 +573,18 @@ export function buyAbility(g, id) {
   return true;
 }
 
-export function slotAbility(g, id) {
-  if (!g.ownedAbilities.has(id) || g.slottedAbility === id) return false;
-  g.slottedAbility = id;
+const ABILITY_SLOTS = ['slottedAbility', 'secondSlottedAbility'];
+
+export function slottedAbilityAt(g, slot) {
+  return g[ABILITY_SLOTS[slot]];
+}
+
+export function slotAbility(g, id, slot = 0) {
+  const field = ABILITY_SLOTS[slot];
+  const other = ABILITY_SLOTS[1 - slot];
+  if (!field || (id !== null && !g.ownedAbilities.has(id)) || g[field] === id) return false;
+  if (id !== null && g[other] === id) g[other] = g[field];
+  g[field] = id;
   g.abilityProgress = 0;
   if (g.abilityHold) g.abilityHold.eligible = false;
   g.onProgress?.(g);
@@ -584,8 +599,8 @@ export function activeAbility(g) {
   return Object.keys(g.abilityTimers).find(id => abilityEffectRemaining(g, id) > 0);
 }
 
-export function canActivateAbility(g) {
-  const id = g.slottedAbility;
+export function canActivateAbility(g, slot = 0) {
+  const id = slottedAbilityAt(g, slot);
   return g.ownedAbilities.has(id) && !g.abilityTimers[id] && !activeAbility(g) &&
     canTravel(g) && !g.capture &&
     (id !== 'draught' || g.lives < MAX_LIVES);
@@ -606,12 +621,13 @@ function updateAbilityHold(g, dt, press) {
     g.abilityProgress = 0;
     return;
   }
+  const slot = press.slot ?? 0;
   if (g.abilityHold?.press !== press) {
-    g.abilityHold = { press, eligible: canActivateAbility(g) };
+    g.abilityHold = { press, eligible: canActivateAbility(g, slot) };
     g.abilityProgress = 0;
   }
   if (!g.abilityHold.eligible) return;
-  if (!canActivateAbility(g)) {
+  if (!canActivateAbility(g, slot)) {
     g.abilityHold.eligible = false;
     g.abilityProgress = 0;
     return;
@@ -620,7 +636,7 @@ function updateAbilityHold(g, dt, press) {
   if (g.abilityProgress < 1 - 1e-9) return;
   g.abilityProgress = 0;
   g.abilityHold.eligible = false;
-  const id = g.slottedAbility;
+  const id = slottedAbilityAt(g, slot);
   const { duration, recharge } = ABILITIES[id];
   // Keep the active interval at the front of the saved recharge timer.
   g.abilityTimers[id] = duration + recharge;
