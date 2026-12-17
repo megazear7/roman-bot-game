@@ -44,7 +44,10 @@ function settle(g) {
 }
 
 function pathToEdge(g, dir) {
-  for (const input of planCrossing(g.screen, g.player, dir)) tick(g, input);
+  for (const input of planCrossing(g.screen, g.player, dir)) {
+    tick(g, input);
+    if (g.story?.awardsAbility === 'bow') dismissStory(g);
+  }
 }
 
 function pushEdge(g, dir) {

@@ -35,6 +35,8 @@ const ENEMY_CONTACT_PADDING = 24 - 6;
 const ENEMY_SPAWN_RADIUS = 230;
 const DEEP_RESPAWN_CLEARANCE = 100;
 const STOMP_BOUNCE_V = 360;
+const BOW_RANGE = 390;
+const ARROW_SPEED = 760;
 export const WOUNDED_DURATION = 0.32;
 const WOUND_KNOCKBACK_TIME = 0.10;
 const WOUND_KNOCKBACK_DIST = 16;
@@ -195,6 +197,7 @@ export function createGame({ legacy = true } = {}) {
     abilityTimers: {},
     abilityHold: null,
     abilityProgress: 0,
+    arrow: null,
     discoveredPorts: new Set(),
     voyage: null,
     collectedItems: new Set(),
@@ -649,6 +652,10 @@ function updateAbilityHold(g, dt, press) {
   // Keep the active interval at the front of the saved recharge timer.
   g.abilityTimers[id] = duration + recharge;
   if (id === 'draught') gainHeart(g);
+  if (id === 'bow') {
+    const { x, y, dir } = g.player;
+    g.arrow = { x, y: y - 20, dir, remaining: BOW_RANGE };
+  }
   g.onProgress?.(g);
 }
 
@@ -690,7 +697,7 @@ function collectItem(g) {
   if (!item) return false;
   const { id, x, y, story } = item;
   // Save the grant, world pickup and story seen flag together.
-  addItem(g, id);
+  if (!story?.awardsAbility) addItem(g, id);
   g.collectedItems.add(id);
   if (!g.reducedMotion) {
     burst(g, x, y, '#ffcf56', 20, 250);
@@ -748,7 +755,7 @@ export function goToLevel(g, levelId, entryId, { via, door } = {}) {
 }
 
 function enterScreen(g, level, entry, progress) {
-  g.capture = null;
+  g.capture = g.arrow = null;
   g.level = level;
   g.screenIndex = entry.screen;
   g.screen = screenAt(level, entry.screen);
@@ -921,6 +928,42 @@ function hitEnemy(g, e, tier, damage = 1) {
   }
 }
 
+function updateArrow(g, dt) {
+  const arrow = g.arrow;
+  if (!arrow) return;
+  const { x, y, dir } = arrow;
+  const { bounds, solids } = g.screen;
+  const boundary = dir > 0 ? bounds.right - x : x - bounds.left;
+  let limit = Math.min(arrow.remaining, boundary);
+  for (const solid of solids) {
+    if (y <= solid.top || y >= (solid.bottom ?? Infinity)) continue;
+    const face = dir > 0 ? solid.x0 - x : x - solid.x1;
+    const farSide = dir > 0 ? solid.x1 - x : x - solid.x0;
+    if (farSide > 0) limit = Math.min(limit, Math.max(0, face));
+  }
+  const step = ARROW_SPEED * dt;
+  let nearest = Math.min(step, limit);
+  let target;
+  for (const enemy of g.enemies) {
+    if (!enemy.alive) continue;
+    const tier = ENEMY_TIERS[enemy.tier ?? DEFAULT_ENEMY_TIER];
+    if (y <= enemy.y - tier.height || y >= enemy.y) continue;
+    const offset = (enemy.x - x) * dir;
+    const half = tier.width / 2;
+    const distance = Math.max(0, offset - half);
+    if (offset + half > 0 && distance < nearest) {
+      nearest = distance;
+      target = { enemy, tier };
+    }
+  }
+  if (target) hitEnemy(g, target.enemy, target.tier);
+  if (target || step >= limit) g.arrow = null;
+  else {
+    arrow.x += step * dir;
+    arrow.remaining -= step;
+  }
+}
+
 function shieldSlot(g, index) {
   if (g.inventory.has('gilded-lorica')) return g.gildedShields[index] ? index : undefined;
   if (index === 0 && g.shield) return 'shield';
@@ -1012,6 +1055,7 @@ function takeDeathCoins(g) {
 
 function killPlayer(g) {
   g.player.dead = true;
+  g.arrow = null;
   const active = activeAbility(g);
   if (active) g.abilityTimers[active] = ABILITIES[active].recharge;
   takeDeathCoins(g);
@@ -1387,6 +1431,7 @@ export function update(g, dt, input) {
 
   // --- fell into the gap
   if (p.y > H + 110) {
+    g.arrow = null;
     if (!warded) loseHearts(g);
     if (g.lives <= 0) {
       killPlayer(g);
@@ -1430,6 +1475,9 @@ export function update(g, dt, input) {
     hitEnemy(g, stomped, tier, attackMultiplier);
     if (g.story) return;
   }
+
+  updateArrow(g, dt);
+  if (g.story) return;
 
   const hitting = p.attackT >= ATTACK.hitFrom && p.attackT <= ATTACK.hitTo;
   const ax0 = p.dir > 0 ? p.x - 12 : p.x - ATTACK.reach;

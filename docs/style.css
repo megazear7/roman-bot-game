@@ -316,9 +316,15 @@ body { position: fixed; inset: 0; }
 .ability-control[data-state="active"] .ability-ring { outline: 1px solid #ffdf83; }
 .ability-control[data-state="recharge"] .ability-ring,
 .ability-control[data-state="blocked"] .ability-ring { opacity: .65; }
-@media (max-width: 440px) {
+@media (max-width: 660px) {
   #game-controls { gap: 4px; }
   #game-controls button { padding-inline: .45rem; }
+  #game-controls button:not(.ability-control) { font-size: .9rem; }
+}
+@media (max-width: 510px) {
+  #story-reopen { position: absolute; top: 48px; right: 0; }
+  #game-controls button:not(.ability-control) { padding-inline: .38rem; font-size: .86rem; }
+  #game-controls .ability-control { min-width: 54px; }
 }
 
 #menu[data-page="abilities"] .menu-panel {

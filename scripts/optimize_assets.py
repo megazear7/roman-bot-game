@@ -758,6 +758,7 @@ GEN9_SPRITES = {
         "mine-bot": "barrow-guardian-bot",
     },
     "equipment": {
+        "ability-bow": None,
         "ability-ward": "shield-heart-icon",
         "ability-draught": "heart",
         "ability-fleet-foot": "magic-sword",

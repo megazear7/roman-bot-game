@@ -606,12 +606,22 @@ try {
     await fixture.keyboard.down('ArrowLeft');
     for (let jumps = 0; jumps <= 3; jumps++) {
       const event = await fixture.waitForFunction(() => {
-        const { player: p, slide, fade } = romanBot.game;
+        const { player: p, slide, fade, story } = romanBot.game;
         if (slide || fade) return 'cross';
+        if (story?.id === 'ability-bow-learned') return 'bow';
         const moving = romanBot.input.moveX === -1 && p.dir === -1;
         if (moving && p.onGround && p.vx === 0 && p.x > 50) return 'jump';
       }, null, { timeout: 8000 });
-      if (await event.jsonValue() === 'cross') break;
+      const outcome = await event.jsonValue();
+      if (outcome === 'cross') break;
+      if (outcome === 'bow') {
+        await fixture.keyboard.up('ArrowLeft');
+        await fixture.locator('#story-next').click();
+        await fixture.waitForFunction(() => romanBot.input.enabled && !romanBot.game.story);
+        await fixture.keyboard.down('ArrowLeft');
+        jumps--;
+        continue;
+      }
       await fixture.keyboard.down('ArrowUp');
       await fixture.waitForFunction(() => !romanBot.game.player.onGround, null, { timeout: 1000 });
       await fixture.keyboard.up('ArrowUp');

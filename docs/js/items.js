@@ -9,6 +9,8 @@ function ability(id, name, description, duration, recharge, text, price) {
 }
 
 export const ABILITIES = {
+  bow: ability('bow', 'Bow & Arrow', 'Fire one arrow in the direction you face.', 0, 20,
+    'A leather bow case lies at the side of the north road. The patrol that left it is long gone. You take the bow and a bundle of arrows.'),
   ward: ability('ward', 'Ward of the Sibyl', 'Become invincible for 20 seconds.', 20, 90,
     'In the innermost cave at Cumae, the Sibyl spoke a verse and had you repeat it. When you recite it, a golden light turns harm aside. A fall still sends you back to safe ground.'),
   draught: ability('draught', 'Healing Draught', 'Restore one heart.', 0, 60,
@@ -20,6 +22,11 @@ export const ABILITIES = {
 };
 
 export const ITEMS = {
+  'bow-kit': {
+    name: ABILITIES.bow.name,
+    description: ABILITIES.bow.description,
+    sprite: ABILITIES.bow.icon,
+  },
   'gilded-lorica': {
     name: 'Gilded Lorica',
     description: 'Shields all three heart slots on its own. Repair each broken shield for five coins at the Fabrica or in Alexandria.',

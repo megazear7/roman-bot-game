@@ -45,6 +45,7 @@ export function render(ctx, g, img, view, input) {
     drawVoyage(ctx, g, img);
   } else if (!prologue) {
     drawPlayer(ctx, g, img);
+    if (g.arrow && !g.slide) drawArrow(ctx, g.arrow);
     if (g.capture) drawCapture(ctx, g, img);
     drawParticles(ctx, g);
   }
@@ -80,6 +81,35 @@ export function render(ctx, g, img, view, input) {
     outlinedText(ctx, 'Loading…', view.vw / 2, view.vh / 2 + 44, '#fff');
     ctx.restore();
   }
+}
+
+function drawArrow(ctx, { x, y, dir }) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(dir, 1);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-30, 0);
+  ctx.lineTo(-4, 0);
+  ctx.strokeStyle = '#4e2c20';
+  ctx.lineWidth = 6;
+  ctx.stroke();
+  ctx.strokeStyle = '#ffd087';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.fillStyle = '#fff4cc';
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(-10, -5);
+  ctx.lineTo(-10, 5);
+  ctx.closePath();
+  ctx.moveTo(-23, 0);
+  ctx.lineTo(-34, -4);
+  ctx.lineTo(-31, 0);
+  ctx.lineTo(-34, 4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
 }
 
 function drawCapture(ctx, g, img) {

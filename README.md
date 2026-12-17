@@ -24,6 +24,8 @@ but also playable with keyboard/mouse on desktop.
 A wall jump sends you back away from a solid ledge and a little higher than a
 regular jump. Land before you can wall jump again.
 
+- **Bow & Arrow** is a free pickup on the first Italian Countryside terrace.
+  Hold its ability slot to fire one arrow. Each shot recharges in 20 seconds.
 - **Coins** give 25 points each. Once collected, a coin stays gone when you
   revisit a screen or respawn after losing a heart. Starting a new run restores
   every coin. The counter next to the hearts shows the spendable balance.
@@ -90,7 +92,7 @@ saves at game over, when you open the pause menu, and when the page
 goes into the background. Each slot in `localStorage` (`romanBot.saves.v1`)
 holds the level and screen, a safe landing position and facing, respawn point,
 lives, score, the spendable coin balance, coin and heart pickups, the last flag,
-inventory and shield condition, learned abilities, the slotted ability, remaining
+inventory and shield condition, learned abilities, both ability slots, remaining
 ability and recharge time, the one-time offer, return route history,
 unlocked routes, discovered ports, the Northman’s defeat, and the current screen's enemy roster and respawn timer. Airborne saves load at the
 screen's respawn point. Enemies on other screens still spawn as you enter.

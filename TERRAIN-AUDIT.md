@@ -2,7 +2,7 @@
 
 Hispania, Germania, the ending, and the ability quests are playable and have final art. The remaining work here is to improve repetitive routes and integrate travel entrances into their scenes. The flatter combat arena, story village, and family villa serve deliberate gameplay purposes. Keep open space where fights, conversations, and the ending need it.
 
-The map defines 247 screen placements. Of those, 104 have a single uninterrupted full-width floor. The entrance review found 52 travel targets or architectural door props to classify and 62 directed cross-level edge links. These are working inventories. Some signs convey a route, some ships represent transport, and a shallow set of walkable steps can still feel flat.
+The baseline had 247 screen placements, with 104 on a single uninterrupted full-width floor. The initial entrance review found 52 travel targets or architectural door props to classify and 62 directed cross-level edge links. The Britannia–Wall pair now uses two of the painted passages. Some signs convey a route, some ships represent transport, and a shallow set of walkable steps can still feel flat.
 
 | Order | Screens and batch boundary | Work to verify |
 | --- | --- | --- |

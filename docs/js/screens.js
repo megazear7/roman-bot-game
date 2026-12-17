@@ -150,6 +150,7 @@ const FIELDS_1 = screen('fields-1', [
   { x: 198, y: 287 }, { x: 342, y: 209 }, { x: 478, y: 291 },
   { x: 604, y: 345 }, { x: 780, y: 327 }, { x: 908, y: 401 },
 ], { max: 3, lanes: [0, 1, 2] });
+FIELDS_1.items = [{ id: 'bow-kit', x: 260, y: 281, story: ABILITIES.bow.story }];
 FIELDS_1.stories = [{
   id: 'fields-northbound',
   title: 'The North Road',

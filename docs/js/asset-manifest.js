@@ -1536,6 +1536,11 @@ export default {
       "src": "./assets/villa-supper.webp",
       "w": 192,
       "h": 73
+    },
+    "ability-bow": {
+      "src": "./assets/ability-bow.webp",
+      "w": 169,
+      "h": 192
     }
   },
   "magicBlade": {

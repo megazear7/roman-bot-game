@@ -230,6 +230,84 @@ test('a legacy ability migrates to slot 1 and both slots retain independent time
   assert.equal(g.secondSlottedAbility, null, 'duplicate saved choices are repaired');
 });
 
+test('the free early bow pickup teaches and equips the ability once under the original save', () => {
+  const g = game({ coinCount: 37, storiesSeen: ['fields-northbound'] });
+  assert(goToLevel(g, 'fields', 'west'));
+  safe(g);
+  stand(g, { x: 319, y: 333 });
+  for (let i = 0; i < 90 && !g.story; i++) frames(g, 1, { moveX: -1 });
+  assert.equal(g.story?.id, ABILITIES.bow.story.id);
+  assert.equal(g.coinCount, 37);
+  assert.equal(g.slottedAbility, 'bow');
+  assert(!g.inventory.has('bow-kit'));
+  const saved = JSON.parse(JSON.stringify(captureProgress(g)));
+  restoreProgress(g, saved);
+  safe(g);
+  stand(g, { x: 260, y: 333 });
+  frames(g, 1);
+  assert.equal(g.story, null);
+  assert.deepEqual([...g.ownedAbilities], ['bow']);
+  assert(g.collectedItems.has('bow-kit'));
+  assert.equal(journalEntries(g.storiesSeen).filter(entry => entry.id === ABILITIES.bow.story.id).length, 1);
+});
+
+test('a completed bow hold sends one forward shot with exactly twenty seconds of recharge', () => {
+  const g = game({ ownedAbilities: ['ward', 'bow'], slottedAbility: 'ward', secondSlottedAbility: 'bow',
+    storiesSeen: ['fields-northbound'] });
+  assert(goToLevel(g, 'fields', 'west'));
+  safe(g);
+  stand(g, { x: 100, y: 333 });
+  const target = enemyAt(g, 340, 333, 'slime');
+  frames(g, holdFrames - 1, { abilityPress: { slot: 1 } });
+  assert.equal(g.arrow, null);
+  frames(g, 1);
+  const hold = { slot: 1 };
+  frames(g, holdFrames, { abilityPress: hold });
+  assert.equal(g.abilityTimers.bow, 20);
+  assert(g.arrow?.x > g.player.x);
+  seconds(g, 1, { abilityPress: hold });
+  assert.equal(target.hp, 7);
+  assert.equal(g.player.attackId, 0);
+  assert.equal(g.arrow, null);
+  assert(canActivateAbility(g, 0));
+  const state = captureProgress(g);
+  assert(!Object.hasOwn(state, 'arrow'));
+  restoreProgress(g, state);
+  safe(g);
+  assert.equal(g.secondSlottedAbility, 'bow');
+  frames(g, Math.round(19 / STEP) - 1, { abilityPress: hold });
+  assert(!canActivateAbility(g, 1));
+  frames(g, 1, { abilityPress: hold });
+  assert(canActivateAbility(g, 1));
+  assert.equal(g.arrow, null, 'a hold started during recharge needs a fresh press');
+  frames(g, 1);
+  frames(g, holdFrames, { abilityPress: { slot: 1 } });
+  assert.equal(g.abilityTimers.bow, 20);
+});
+
+test('bow shots miss behind the hero and stop at raised terrain', () => {
+  const g = game({ ownedAbilities: ['bow'], slottedAbility: 'bow', storiesSeen: ['fields-northbound'] });
+  assert(goToLevel(g, 'fields', 'west'));
+  safe(g);
+  stand(g, { x: 350, y: 333 });
+  g.player.dir = -1;
+  const behind = enemyAt(g, 416, 333);
+  frames(g, holdFrames, { abilityPress: {} });
+  assert(g.arrow?.x < g.player.x);
+  seconds(g, 1);
+  assert.equal(behind.hp, 8);
+  assert.equal(g.arrow, null);
+  seconds(g, 19);
+
+  assert(goToLevel(g, 'hadrians-wall', { screen: 1, x: 220, y: 438, facing: 'right' }));
+  safe(g);
+  const blocked = enemyAt(g, 540, 476);
+  frames(g, holdFrames, { abilityPress: {} });
+  seconds(g, 1);
+  assert.equal(blocked.hp, 8);
+  assert.equal(g.arrow, null);
+});
+
 test('the Sibyl awards the Ward, which blocks contact and fall damage for exactly 20 seconds', () => {
   const g = game();
   assert(goToLevel(g, 'fields', 'cumae-road'));
@@ -424,7 +502,7 @@ test('returning the lost standard teaches the rally and doubles sword and stomp 
   assert.equal(journalEntries(g.storiesSeen).filter(entry => entry.id === ABILITIES.standard.story.id).length, 1);
 });
 
-test('all thirteen side-quest backgrounds and twelve transparent sprites ship with final art', () => {
+test('side-quest backgrounds and ability sprites ship with final art', () => {
   const backgrounds = { 'fabrica-1': 'alexandria-2' };
   const levels = { 'sibyl-cave-1': 1, 'sibyl-cave-2': 2, 'mine-1': 2, 'mine-2': 3 };
   for (const [level, formerDepth] of Object.entries(levels)) {
@@ -438,7 +516,7 @@ test('all thirteen side-quest backgrounds and twelve transparent sprites ship wi
     doors: { 'sibyl-npc': 'pict-villager', 'smith-npc': 'merchant-bot', 'signifer-npc': 'roman-soldier' },
     bots: { 'sibyl-cave-bot': 'barrow-wight-bot', 'mine-bot': 'barrow-guardian-bot' },
     equipment: {
-      'ability-ward': 'shield-heart-icon', 'ability-draught': 'heart', 'ability-fleet-foot': 'magic-sword',
+      'ability-bow': 'ability-standard', 'ability-ward': 'shield-heart-icon', 'ability-draught': 'heart', 'ability-fleet-foot': 'magic-sword',
       'ability-standard': 'door-sign', 'gilded-lorica': 'lorica-x-fretensis', 'iron-ore': 'armor-pickup',
       'legion-standard': 'door-sign',
     },
@@ -454,7 +532,7 @@ test('all thirteen side-quest backgrounds and twelve transparent sprites ship wi
     ])),
   ];
   assert.equal(Object.keys(backgrounds).length, 13);
-  assert.equal(finals.length, 25);
+  assert.equal(finals.length, 26);
   for (const [name, donor, path, sprite] of finals) {
     assert.equal(path, `./assets/${name}.webp`);
     assert(!Object.hasOwn(M.placeholderAssets, name), name);
