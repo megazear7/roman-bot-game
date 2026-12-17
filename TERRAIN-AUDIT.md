@@ -7,7 +7,7 @@ The baseline had 247 screen placements, with 104 on a single uninterrupted full-
 | Order | Screens and batch boundary | Work to verify |
 | --- | --- | --- |
 | 1 | Coast of Britain 1–5 and Hadrian’s Wall 1 crossing | Complete. The landing has a tidal cut and painted return ship, the lookout has a climbable deck, and the rest of the coast adds village steps, a ravine and the stone gate. Both sides of the crossing use a deliberate hold. |
-| 2 | Hadrian’s Wall 1–5 and Pict Lands 1 | Wall 1–2 are complete, including the signifer, standard and rebuilt ramparts. Next add the Wall 3 watchtower heart approach, Wall 4 platforms and the paired north gate between Wall 5 and Pict Lands 1. |
+| 2 | Hadrian’s Wall 1–5 and Pict Lands 1 | Complete. Wall 3 climbs to the watchtower heart, Wall 4 crosses a breach, and the two faces of the north gate link Wall 5 and Pict Lands 1 by a deliberate hold. The signifer, standard, checkpoint and Pict story remain in place. |
 | 3 | Pict Lands 1–5 and the Burial Mounds entrance and return pair | Add raised heath and boulders, expand the existing ravine on Pict Lands 3, and vary the uninterrupted floors on 2, 4 and 5. Put a readable barrow mouth at (720, 452) on Pict Lands 4. In a follow-up pass, tier the largely flat eight of nine Burial Mounds rooms and pair each stair with a matching return. Preserve the Magic Sword reward and dungeon depths. |
 | 4 | Highlands 1–5, Mountains 1–5 and their connecting approaches | Give the Highlands short climbs with landings and the Mountains a sustained ascent and descent. Seven of ten screens have one uninterrupted floor. Preserve the high rock and ice hearts, flags, and edge heights at unchanged neighbours. |
 | 5 | Pict North Coast 1–5, village entrance and jetty | Add shore shelves and short jumps to the four uninterrupted coastal screens. Integrate the village approach at (825, 451) and preserve the wife-gated jetty, return and voyage sequence. Keep the village’s story spaces open. |
@@ -16,7 +16,7 @@ The baseline had 247 screen placements, with 104 on a single uninterrupted full-
 
 ## Route checkpoint
 
-Britain 5’s flag remains at (960, 443). The coastal gate is centered at (848, 443) and the Wall gate at (205, 443). Both use the existing hold and range rules with the architecture painted into the scene. Use the new Wall 2 painting as the reference for Wall 3’s west edge at y439. Preserve the watchtower heart, Wall 5 flag and Pict story, and Gibuld’s Hillfort’s independent collision and art.
+Britain 5’s flag remains at (960, 443). The coastal gate is centered at (848, 443) and the Wall gate at (205, 443). Both use the existing hold and range rules with the architecture painted into the scene. Wall 5’s north gate is at (691, 440), with its checkpoint at (864, 440). Pict Lands 1 ends east on open heath at y452. Its final painting is the west reference for Pict Lands 2. Gibuld’s Hillfort and the Hercynian Forest retain their original collision and art.
 
 ## Acceptance for each batch
 

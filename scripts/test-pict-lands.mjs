@@ -63,8 +63,13 @@ test('all 32 northern rooms have optimized backgrounds, land links, checkpoints 
   for (const [index, id] of route.entries()) {
     const level = LEVELS[id];
     assert.equal(level.screens.length, 5);
-    const back = index ? { level: route[index - 1], entry: 'east' } : { level: 'hadrians-wall', entry: 'north-road' };
+    const back = index ? { level: route[index - 1], entry: 'east' } : 'wall';
     assert.deepEqual(level.edges.left, back);
+    if (!index) {
+      const gate = screenAt(level, 0).doors.find(door => door.id === 'wall-return');
+      assert(gate?.embedded);
+      assert.deepEqual(gate.target, { level: 'hadrians-wall', entry: 'north-road' });
+    }
     if (route[index + 1]) assert.deepEqual(level.edges.right, { level: route[index + 1], entry: 'west' });
     for (const i of level.screens.keys()) {
       const room = screenAt(level, i);

@@ -1009,8 +1009,12 @@ const AVITUS = {
   label: 'Shop with Avitus', target: null, shop: { name: 'Avitus' },
 };
 const NORTH_ROAD = {
-  id: 'north-road', kind: 'sign', x: 928, y: 440, w: 56, h: 119,
-  label: 'Road to the Pict Lands', target: { level: 'pict-lands', entry: 'west' },
+  id: 'north-road', x: 691, y: 440, w: 108, h: 150, embedded: true,
+  label: 'Road to the Pict Lands', target: { level: 'pict-lands', entry: 'wall-return' },
+};
+const PICT_WALL_RETURN = {
+  id: 'wall-return', x: 164, y: 440, w: 110, h: 150, embedded: true, returnToOrigin: true,
+  label: 'Return to Hadrian’s Wall', target: { level: 'hadrians-wall', entry: 'north-road' },
 };
 
 // The foreground banks and lower paths carry the route. The coastal ravine
@@ -1094,27 +1098,37 @@ const HADRIANS_WALL = terrainRooms('hadrians-wall', [
   [[[0, 270, 438], [270, 426, 410], [426, 673, 476], [673, 798, 373], [798, W, 439]],
     [['guard', 0, 145, 247], ['guard', 2, 449, 645], ['guard', 4, 826, 930]],
     [[222, 393], [378, 365], [577, 431], [749, 328]]],
-  [[[0, 319, 439], [319, 676, 475], [676, W, 440]],
-    [['guard', 0, 149, 301], ['guard', 1, 345, 491], ['guard', 1, 522, 654], ['guard', 2, 705, 875]],
-    [[224, 394], [410, 430], [584, 404], [798, 395]]],
-  [[[0, 327, 440], [327, 677, 474], [677, W, 440]],
-    [['guard', 0, 152, 310], ['guard', 1, 350, 493], ['guard', 1, 520, 655], ['guard', 2, 700, 885]],
-    [[218, 395], [417, 429], [590, 402], [800, 395], [930, 395]]],
-  [[[0, 317, 440], [317, 676, 473], [676, W, 440]],
-    [['guard', 0, 113, 300], ['guard', 1, 338, 500], ['guard', 1, 516, 651], ['guard', 2, 690, 837]],
-    [[212, 395], [411, 427], [579, 400], [761, 395], [981, 395]]],
+  [[[0, 263, 439], [263, 388, 394], [388, 582, 365], [582, 720, 441], [720, 867, 401], [867, W, 440]],
+    [['guard', 0, 123, 242], ['guard', 2, 406, 553], ['guard', 3, 602, 704], ['guard', 4, 736, 851]],
+    [[224, 394], [410, 320], [651, 396], [798, 356]]],
+  [[[0, 283, 440], [283, 448, 403], [556, 704, 452], [704, 853, 369], [853, W, 440]],
+    [['guard', 0, 139, 259], ['guard', 1, 304, 430], ['guard', 2, 568, 686], ['guard', 3, 720, 835]],
+    [[218, 395], [417, 358], [510, 342], [800, 324], [930, 395]]],
+  [[[0, 265, 440], [265, 433, 398], [433, 646, 471], [646, W, 440]],
+    [['guard', 0, 111, 248], ['guard', 1, 284, 419], ['guard', 2, 451, 530], ['guard', 2, 541, 621]],
+    [[212, 395], [411, 353], [579, 426], [761, 395], [981, 395]]],
 ], {
   tiers: { guard: 'wall-bot' }, speedScale: 1.08,
   doors: { 0: [COAST_GATE], 4: [NORTH_ROAD] },
   hearts: { 2: [{ id: 'wall-watchtower', x: 477, y: 296 }] },
   flag: [864, 440],
 });
-HADRIANS_WALL[0].previousSolids = [
-  { x0: 0, x1: 331, top: 443 }, { x0: 331, x1: 674, top: 476 }, { x0: 674, x1: W, top: 438 },
+// Gibuld’s Hillfort retains the profiles and pickups its original paintings show.
+function roomModel(slabs, points) {
+  return {
+    solids: slabs.map(([x0, x1, top, bottom]) => ({ x0, x1, top, ...(bottom == null ? {} : { bottom }) })),
+    coins: points.map(([x, y]) => ({ x, y })),
+  };
+}
+
+const hillfortModels = [
+  roomModel([[0, 331, 443], [331, 674, 476], [674, W, 438]], [[228, 398], [498, 430], [793, 393]]),
+  roomModel([[0, 332, 438], [332, 673, 476], [673, W, 439]], [[222, 393], [425, 431], [577, 407], [798, 394]]),
+  roomModel([[0, 319, 439], [319, 676, 475], [676, W, 440]], [[224, 394], [410, 430], [584, 404], [798, 395]]),
+  roomModel([[0, 327, 440], [327, 677, 474], [677, W, 440]], [[218, 395], [417, 429], [590, 402], [800, 395], [930, 395]]),
+  roomModel([[0, 317, 440], [317, 676, 473], [676, W, 440]], [[212, 395], [411, 427], [579, 400], [761, 395], [981, 395]]),
 ];
-HADRIANS_WALL[1].previousSolids = [
-  { x0: 0, x1: 332, top: 438 }, { x0: 332, x1: 673, top: 476 }, { x0: 673, x1: W, top: 439 },
-];
+HADRIANS_WALL.forEach((room, i) => { room.previousSolids = hillfortModels[i].solids; });
 HADRIANS_WALL[4].stories = [{
   id: 'wall-captives-beyond',
   title: 'Beyond the Wall',
@@ -1135,8 +1149,8 @@ const VILLAGE_ROAD = roadSign('village-road', 825, 451, 'Road to the Pict Villag
   { level: 'pict-village', entry: 'west' });
 
 const PICT_LANDS = terrainRooms('pict-lands', [
-  [[[0, 160, 440], [160, W, 452]], [['bot', 1, 207, 405], ['bot', 1, 612, 850]],
-    [[253, 405], [452, 405], [753, 405]]],
+  [[[0, 335, 440], [335, 493, 396], [493, 684, 464], [684, 846, 410], [846, W, 452]],
+    [['bot', 2, 515, 662], ['bot', 3, 704, 829]], [[281, 395], [452, 351], [753, 365]]],
   [[[0, W, 452]], [['bot', 0, 181, 390], ['bot', 0, 486, 663], ['bot', 0, 760, 927]],
     [[277, 405], [528, 405], [835, 402]]],
   [[[0, 455, 452], [589, W, 452]], [['bot', 0, 199, 430], ['bot', 1, 626, 831]],
@@ -1147,10 +1161,14 @@ const PICT_LANDS = terrainRooms('pict-lands', [
     [[253, 405], [532, 406], [771, 406], [952, 405]]],
 ], {
   tiers: { bot: 'pict-lands-bot' }, doors: {
-    0: [roadSign('pict-lands-sign', 105, 440, 'The Pict Lands')], 3: [MOUNDS_ENTRANCE],
+    0: [PICT_WALL_RETURN], 3: [MOUNDS_ENTRANCE],
   },
   hearts: { 2: [{ id: 'pict-ravine-heart', x: 517, y: 278 }] }, flag: [902, 452],
 });
+
+const pictForestModels = PICT_LANDS.slice();
+pictForestModels[0] = roomModel([[0, 160, 440], [160, W, 452]], [[253, 405], [452, 405], [753, 405]]);
+PICT_LANDS[0].previousSolids = pictForestModels[0].solids;
 
 const HIGHLANDS = terrainRooms('highlands', [
   [[[0, W, 452]], [['bot', 0, 190, 379], ['bot', 0, 497, 680], ['bot', 0, 754, 913]],
@@ -1648,7 +1666,7 @@ LIMES_RHINE[2].doors.push({
   requires: 'hispania-complete', lockedLabel: 'Follow the captives’ trail through the Pyrenees first',
 });
 
-const SILVA_HERCYNIA = paintedRooms('silva-hercynia', 'Silva Hercynia', PICT_LANDS, [
+const SILVA_HERCYNIA = paintedRooms('silva-hercynia', 'Silva Hercynia', pictForestModels, [
   [['forest', 1, 188, 382], ['forest', 1, 428, 622], ['forest', 1, 684, 886]],
   [['forest', 0, 165, 358], ['forest', 0, 397, 568], ['forest', 0, 628, 806], ['warrior', 0, 838, 973]],
   [['forest', 0, 158, 295], ['forest', 0, 318, 443], ['warrior', 1, 616, 761], ['forest', 1, 790, 946]],
@@ -1670,16 +1688,6 @@ TEUTOBURG[0].stories = [germaniaStory('teutoburg-marshes', 'The Teutoburg Marshe
 
 const HILLFORT_ENTRANCE = routeDoor('pits-entrance', 'stairs-down', 939, 440, 100,
   'Descend into the hillfort pits', 'hillfort-pits-1', 'west');
-// The finished Hillfort paintings still show the original rampart profiles.
-const hillfortModels = HADRIANS_WALL.slice();
-hillfortModels[0] = {
-  solids: HADRIANS_WALL[0].previousSolids,
-  coins: [{ x: 228, y: 398 }, { x: 498, y: 430 }, { x: 793, y: 393 }],
-};
-hillfortModels[1] = {
-  solids: HADRIANS_WALL[1].previousSolids,
-  coins: [{ x: 222, y: 393 }, { x: 425, y: 431 }, { x: 577, y: 407 }, { x: 798, y: 394 }],
-};
 const HILLFORT = paintedRooms('hillfort', 'Gibuld’s Hillfort', hillfortModels, [
   [['guard', 0, 162, 309], ['guard', 1, 358, 631], ['warrior', 2, 702, 882]],
   [['guard', 0, 149, 311], ['guard', 1, 357, 493], ['guard', 1, 511, 647], ['warrior', 2, 704, 885]],
@@ -1986,8 +1994,7 @@ export const LEVELS = {
     { arrivalDoors: { 0: GAUL_SHIP }, exitDoor: WALL_GATE }),
   'hadrians-wall': terrainLevel(HADRIANS_WALL, 'Hadrian’s Wall', 'wall', 'wall',
     { exitDoor: NORTH_ROAD }),
-  'pict-lands': terrainLevel(PICT_LANDS, 'The Pict Lands',
-    { level: 'hadrians-wall', entry: 'north-road' }, { level: 'highlands', entry: 'west' }),
+  'pict-lands': terrainLevel(PICT_LANDS, 'The Pict Lands', 'wall', { level: 'highlands', entry: 'west' }),
   'burial-mounds-1': terrainLevel(MOUNDS_D1, 'Burial Mounds · Upper Chambers',
     { level: 'pict-lands', entry: 'mounds-entrance' }, 'wall', { exitDoor: MOUNDS_D2_STAIRS }),
   'burial-mounds-2': terrainLevel(MOUNDS_D2, 'Burial Mounds · Lower Mounds',
@@ -2073,6 +2080,9 @@ export const LEVELS = {
 LEVELS['britain-coast'].entries.east = { screen: 4, ...BRITAIN_COAST[4].respawn.right };
 LEVELS['hadrians-wall'].entries[COAST_GATE.id] = {
   screen: 0, ...besideDoor(HADRIANS_WALL[0], COAST_GATE, COAST_GATE.x + 1),
+};
+LEVELS['pict-lands'].entries[PICT_WALL_RETURN.id] = {
+  screen: 0, ...besideDoor(PICT_LANDS[0], PICT_WALL_RETURN, PICT_WALL_RETURN.x + 1),
 };
 LEVELS.villa.entries.homecoming = { screen: 0, ...VILLA[0].flag, facing: 'right' };
 LEVELS['slave-ship'].entries.hold = { screen: 0, ...SLAVE_SHIP[0].flag, facing: 'right' };
