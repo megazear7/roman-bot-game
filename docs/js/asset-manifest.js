@@ -65,6 +65,11 @@ export default {
       "video": "./assets/rome-3.mp4",
       "overlap": 24
     },
+    "rome-3-ruined-gate": {
+      "poster": "./assets/rome-3-ruined-gate.webp",
+      "video": "./assets/rome-3-ruined-gate.mp4",
+      "overlap": 24
+    },
     "fields-1": {
       "image": "./assets/fields-1.webp"
     },

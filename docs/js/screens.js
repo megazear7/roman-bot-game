@@ -104,9 +104,9 @@ const ROME_3 = screen('rome-3', [
   { x: 155, y: 198 }, { x: 248, y: 123 }, { x: 335, y: 276 },
   { x: 462, y: 312 }, { x: 585, y: 396 }, { x: 950, y: 323 },
 ], { max: 2, lanes: [0, 1, 2] }, [{
-  id: 'gate', kind: 'gate', x: 746, y: 444, w: 197, h: 179,
+  id: 'gate', x: 746, y: 444, w: 112, h: 144, embedded: true,
   label: 'Porta - to the Italian countryside', target: { level: 'fields', entry: 'west' },
-}]);
+}], [], M.backgrounds['rome-3-ruined-gate']);
 
 const STAIRS_DOWN = {
   id: 'stairs-down', kind: 'stairs-down', x: 883, y: 243, w: 144, h: 111,
@@ -149,7 +149,10 @@ const FIELDS_1 = screen('fields-1', [
 ], [
   { x: 198, y: 287 }, { x: 342, y: 209 }, { x: 478, y: 291 },
   { x: 604, y: 345 }, { x: 780, y: 327 }, { x: 908, y: 401 },
-], { max: 3, lanes: [0, 1, 2] });
+], { max: 3, lanes: [0, 1, 2] }, [{
+  ...embeddedPass('rome-return', 188, 333, 'Return to the Ruins of Rome', 'rome', 'gate'),
+  w: 84, returnToOrigin: true,
+}]);
 FIELDS_1.items = [{ id: 'bow-kit', x: 260, y: 281, story: ABILITIES.bow.story }];
 FIELDS_1.stories = [{
   id: 'fields-northbound',
@@ -1989,7 +1992,7 @@ export const LEVELS = {
       'stairs-up': { screen: 4, x: 72, y: STAIRS_UP.y, facing: 'left' },
       'villa-road': { screen: 2, ...besideDoor(FIELDS_3, VILLA_ROAD, VILLA_ROAD.x) },
     },
-    edges: { left: { level: 'rome', entry: 'gate' }, right: 'wall' },
+    edges: { left: 'wall', right: 'wall' },
   },
   docks: {
     id: 'docks', name: 'Port of Ostia',

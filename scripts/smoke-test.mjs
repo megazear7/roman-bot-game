@@ -637,7 +637,8 @@ try {
   await west('fields-2');
   await arrive('fields', 'ostia-path');
   await west('fields-1');
-  await west('rome-3');
+  check('the countryside edge does not travel to Rome', await fixture.evaluate(() => !romanBot.travelEdge('left')));
+  await holdDoor('rome-return', 'e');
   await arrive('rome', 'gate');
   check('door sprites slide with their screens in both directions', await fixture.evaluate(() =>
     doorSlides.has(1) && doorSlides.has(-1) && !doorSlides.has('misaligned')));

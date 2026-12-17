@@ -145,7 +145,8 @@ assert.equal(g.edgeT, 0);
 g.isScreenReady = () => true;
 console.log('PASS fade waits for media and pending edge holds can be cancelled');
 
-cross(travelEdge, 'left', 'rome-3');
+assert(!travelEdge(g, 'left'));
+cross(travelDoor, 'rome-return', 'rome-3');
 cross(travelDoor, 'gate', 'fields-1');
 cross(travelEdge, 'right', 'fields-2');
 cross(travelEdge, 'right', 'fields-3');
@@ -371,7 +372,8 @@ walkOut(1, 'fields-3');
 walkOut(-1, 'fields-2');
 console.log('PASS Ostia west-edge round trip, saved return and both countryside neighbors');
 walkOut(-1, 'fields-1');
-walkOut(-1, 'rome-3');
+assert(!travelEdge(g, 'left'));
+cross(travelDoor, 'rome-return', 'rome-3');
 landed('rome', 'gate');
 goToLevel(g, 'docks', 'east');
 walkOut(1, 'screen-2');
@@ -501,13 +503,13 @@ advance(1, -1);
 assert(!g.fade && !g.edgeT);
 advance(.3, 1);
 assert(p.x > 50);
-walkOut(-1, 'rome-3');
+assert(!travelEdge(g, 'left'));
+g.travelStack.length = 0;
+cross(travelDoor, 'rome-return', 'rome-3');
 landed('rome', 'gate');
 
-// Enter for real and temporarily remove the static link to test the
-// recorded approach side, including an input held through the fade.
-const staticLink = LEVELS.fields.edges.left;
-LEVELS.fields.edges.left = null;
+// Enter for real to test the recorded approach side, including input
+// held through the fade.
 standAt('gate');
 p.x += 20;
 const key = (type, code) => win.dispatchEvent(Object.assign(new Event(type), { code }));
@@ -521,11 +523,14 @@ poll(2);
 key('keyup', 'ArrowLeft');
 key('keyup', 'KeyE');
 landed('fields', 'west');
-walkOut(-1, 'rome-3');
+assert(!travelEdge(g, 'left'));
+standAt('rome-return');
+hold(1.1);
+assert(g.fade?.door.id === 'rome-return');
+finishTravel();
 position(origin.entry.x, origin.entry.y, 1);
 assert(!nearbyDoor(g) && g.travelStack.at(-1) !== origin);
-LEVELS.fields.edges.left = staticLink;
-console.log('PASS edge rearming, keyboard input lock and history return beside the gate');
+console.log('PASS gate hold, keyboard input lock and history return beside the gate');
 
 // Temporarily allow returns to exercise the optional history policy.
 LEVELS.rome.edges.left = null;
