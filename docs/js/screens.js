@@ -1036,23 +1036,33 @@ const GAUL_COAST = terrainRooms('gaul-coast', [
 GAUL_COAST[4].stories = [GENERAL_STORY];
 GAUL_COAST[4].soldiers = [{ x: 190, y: 441 }, { x: 396, y: 468 }, { x: 730, y: 441 }];
 
+const WALL_GATE = {
+  id: 'wall-gate', x: 848, y: 443, w: 112, h: 148, embedded: true,
+  label: 'Pass through to Hadrian’s Wall', target: { level: 'hadrians-wall', entry: 'coast-gate' },
+};
+const COAST_GATE = {
+  id: 'coast-gate', x: 205, y: 443, w: 112, h: 148, embedded: true, returnToOrigin: true,
+  label: 'Pass through to the Coast of Britain', target: { level: 'britain-coast', entry: 'wall-gate' },
+};
+
 const BRITAIN_COAST = terrainRooms('britain-coast', [
   [[[0, 335, 452], [335, 500, 480], [586, 674, 462], [674, W, 449]],
     [['slime', 1, 388, 464]], [[382, 435], [545, 411], [784, 404]]],
   [[[0, 345, 449], [345, 692, 480], [500, 640, 365, 392], [692, W, 446]],
     [['slime', 0, 161, 314], ['guard', 3, 714, 864]], [[242, 404], [510, 326], [839, 400]]],
-  [[[0, 334, 446], [334, 675, 474], [675, W, 442]],
-    [['slime', 0, 135, 301], ['guard', 1, 369, 621], ['guard', 2, 696, 865]],
-    [[202, 401], [414, 429], [568, 406], [788, 398]]],
-  [[[0, 339, 442], [339, 671, 473], [671, W, 442]],
-    [['guard', 0, 155, 322], ['slime', 1, 375, 477], ['guard', 1, 506, 643], ['slime', 2, 716, 869]],
-    [[241, 397], [430, 428], [569, 406], [801, 397]]],
-  [[[0, 321, 442], [321, 682, 475], [682, W, 443]],
-    [['guard', 0, 147, 305], ['guard', 1, 349, 501], ['slime', 1, 535, 654], ['guard', 2, 705, 872]],
-    [[224, 397], [423, 429], [591, 407], [799, 398], [925, 398]]],
+  [[[0, 230, 446], [230, 355, 398], [355, 491, 380], [491, 635, 434], [635, 752, 472],
+    [752, 871, 418], [871, W, 442]],
+    [['slime', 0, 100, 200], ['guard', 3, 525, 605], ['guard', 6, 895, 971]],
+    [[202, 401], [414, 335], [568, 389], [788, 373]]],
+  [[[0, 295, 442], [295, 460, 401], [553, 700, 467], [700, 857, 391], [857, W, 442]],
+    [['guard', 0, 135, 272], ['slime', 1, 319, 424], ['guard', 2, 580, 666], ['slime', 3, 725, 833]],
+    [[241, 397], [430, 356], [519, 360], [801, 346]]],
+  [[[0, 290, 442], [290, 474, 478], [474, 665, 401], [665, W, 443]],
+    [['guard', 0, 135, 251], ['guard', 1, 318, 440], ['slime', 2, 487, 561], ['guard', 2, 578, 654]],
+    [[224, 397], [423, 433], [591, 356], [755, 398], [925, 398]]],
 ], {
   tiers: { slime: 'slime', guard: 'britain-bot' },
-  doors: { 0: [GAUL_SHIP] },
+  doors: { 0: [GAUL_SHIP], 4: [WALL_GATE] },
   hearts: { 1: [{ id: 'britain-lookout', x: 598, y: 280 }] },
   flag: [960, 443],
 });
@@ -1063,6 +1073,13 @@ BRITAIN_COAST[0].previousSolids = [
 BRITAIN_COAST[1].previousSolids = [
   { x0: 0, x1: 339, top: 449 }, { x0: 339, x1: 669, top: 478 }, { x0: 669, x1: W, top: 446 },
 ];
+for (const [index, spans] of [
+  [2, [[0, 334, 446], [334, 675, 474], [675, W, 442]]],
+  [3, [[0, 339, 442], [339, 671, 473], [671, W, 442]]],
+  [4, [[0, 321, 442], [321, 682, 475], [682, W, 443]]],
+]) {
+  BRITAIN_COAST[index].previousSolids = spans.map(([x0, x1, top]) => ({ x0, x1, top }));
+}
 BRITAIN_COAST[0].stories = [{
   id: 'britain-captives-north',
   title: 'Toward the Great Wall',
@@ -1070,12 +1087,12 @@ BRITAIN_COAST[0].stories = [{
 }];
 
 const HADRIANS_WALL = terrainRooms('hadrians-wall', [
-  [[[0, 331, 443], [331, 674, 476], [674, W, 438]],
-    [['guard', 0, 151, 316], ['guard', 2, 698, 881]],
-    [[228, 398], [498, 430], [793, 393]]],
-  [[[0, 332, 438], [332, 673, 476], [673, W, 439]],
-    [['guard', 0, 146, 307], ['guard', 1, 399, 622], ['guard', 2, 708, 879]],
-    [[222, 393], [425, 431], [577, 407], [798, 394]]],
+  [[[0, 331, 443], [331, 674, 476], [674, 820, 404], [820, W, 438]],
+    [['guard', 1, 343, 441], ['guard', 2, 699, 787]],
+    [[261, 398], [498, 430], [793, 359]]],
+  [[[0, 270, 438], [270, 426, 410], [426, 673, 476], [673, 798, 373], [798, W, 439]],
+    [['guard', 0, 145, 247], ['guard', 2, 449, 645], ['guard', 4, 826, 930]],
+    [[222, 393], [378, 365], [577, 431], [749, 328]]],
   [[[0, 319, 439], [319, 676, 475], [676, W, 440]],
     [['guard', 0, 149, 301], ['guard', 1, 345, 491], ['guard', 1, 522, 654], ['guard', 2, 705, 875]],
     [[224, 394], [410, 430], [584, 404], [798, 395]]],
@@ -1087,10 +1104,16 @@ const HADRIANS_WALL = terrainRooms('hadrians-wall', [
     [[212, 395], [411, 427], [579, 400], [761, 395], [981, 395]]],
 ], {
   tiers: { guard: 'wall-bot' }, speedScale: 1.08,
-  doors: { 4: [NORTH_ROAD] },
+  doors: { 0: [COAST_GATE], 4: [NORTH_ROAD] },
   hearts: { 2: [{ id: 'wall-watchtower', x: 477, y: 296 }] },
   flag: [864, 440],
 });
+HADRIANS_WALL[0].previousSolids = [
+  { x0: 0, x1: 331, top: 443 }, { x0: 331, x1: 674, top: 476 }, { x0: 674, x1: W, top: 438 },
+];
+HADRIANS_WALL[1].previousSolids = [
+  { x0: 0, x1: 332, top: 438 }, { x0: 332, x1: 673, top: 476 }, { x0: 673, x1: W, top: 439 },
+];
 HADRIANS_WALL[4].stories = [{
   id: 'wall-captives-beyond',
   title: 'Beyond the Wall',
@@ -1646,7 +1669,17 @@ TEUTOBURG[0].stories = [germaniaStory('teutoburg-marshes', 'The Teutoburg Marshe
 
 const HILLFORT_ENTRANCE = routeDoor('pits-entrance', 'stairs-down', 939, 440, 100,
   'Descend into the hillfort pits', 'hillfort-pits-1', 'west');
-const HILLFORT = paintedRooms('hillfort', 'Gibuld’s Hillfort', HADRIANS_WALL, [
+// The finished Hillfort paintings still show the original rampart profiles.
+const hillfortModels = HADRIANS_WALL.slice();
+hillfortModels[0] = {
+  solids: HADRIANS_WALL[0].previousSolids,
+  coins: [{ x: 228, y: 398 }, { x: 498, y: 430 }, { x: 793, y: 393 }],
+};
+hillfortModels[1] = {
+  solids: HADRIANS_WALL[1].previousSolids,
+  coins: [{ x: 222, y: 393 }, { x: 425, y: 431 }, { x: 577, y: 407 }, { x: 798, y: 394 }],
+};
+const HILLFORT = paintedRooms('hillfort', 'Gibuld’s Hillfort', hillfortModels, [
   [['guard', 0, 162, 309], ['guard', 1, 358, 631], ['warrior', 2, 702, 882]],
   [['guard', 0, 149, 311], ['guard', 1, 357, 493], ['guard', 1, 511, 647], ['warrior', 2, 704, 885]],
   [['guard', 0, 148, 301], ['guard', 1, 343, 490], ['warrior', 1, 521, 655], ['guard', 2, 701, 893]],
@@ -1948,10 +1981,10 @@ export const LEVELS = {
   },
   'gaul-coast': terrainLevel(GAUL_COAST, 'Coast of Gaul', 'wall', 'wall',
     { arrivalDoors: { 0: MOUNTAIN_ROAD }, exitDoor: BRITAIN_SHIP }),
-  'britain-coast': terrainLevel(BRITAIN_COAST, 'Coast of Britain', 'wall',
-    { level: 'hadrians-wall', entry: 'west' }, { arrivalDoors: { 0: GAUL_SHIP } }),
-  'hadrians-wall': terrainLevel(HADRIANS_WALL, 'Hadrian’s Wall',
-    { level: 'britain-coast', entry: 'east' }, 'wall', { exitDoor: NORTH_ROAD }),
+  'britain-coast': terrainLevel(BRITAIN_COAST, 'Coast of Britain', 'wall', 'wall',
+    { arrivalDoors: { 0: GAUL_SHIP }, exitDoor: WALL_GATE }),
+  'hadrians-wall': terrainLevel(HADRIANS_WALL, 'Hadrian’s Wall', 'wall', 'wall',
+    { exitDoor: NORTH_ROAD }),
   'pict-lands': terrainLevel(PICT_LANDS, 'The Pict Lands',
     { level: 'hadrians-wall', entry: 'north-road' }, { level: 'highlands', entry: 'west' }),
   'burial-mounds-1': terrainLevel(MOUNDS_D1, 'Burial Mounds · Upper Chambers',
@@ -2035,6 +2068,11 @@ export const LEVELS = {
   'mine-2': terrainLevel(MINE_LOWER, 'Hercynian Mine · Lower Workings', 'wall', 'wall'),
 };
 
+// Keep legacy named arrivals and place new gate arrivals on the approach side.
+LEVELS['britain-coast'].entries.east = { screen: 4, ...BRITAIN_COAST[4].respawn.right };
+LEVELS['hadrians-wall'].entries[COAST_GATE.id] = {
+  screen: 0, ...besideDoor(HADRIANS_WALL[0], COAST_GATE, COAST_GATE.x + 1),
+};
 LEVELS.villa.entries.homecoming = { screen: 0, ...VILLA[0].flag, facing: 'right' };
 LEVELS['slave-ship'].entries.hold = { screen: 0, ...SLAVE_SHIP[0].flag, facing: 'right' };
 LEVELS['praetorium-prison-1'].entries.cell = { screen: 0, ...PRISON_UPPER[0].flag, facing: 'right' };

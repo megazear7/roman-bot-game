@@ -341,8 +341,9 @@ for (const sc of SCREENS) {
   assert.equal(new Set(doors.map(d => d.id)).size, doors.length, `${id}: duplicate door id`);
   for (const d of doors) {
     const label = `${id} door ${d.id}`;
-    assert(M.doors[d.kind]?.src, label + ' sprite');
-    assert(d.id && d.kind && d.label && d.w > 0 && d.h > 0 && canStand(sc, d), label);
+    if (d.embedded) assert(sc.background.image, label + ' painted background');
+    else assert(M.doors[d.kind]?.src, label + ' sprite');
+    assert(d.id && d.label && d.w > 0 && d.h > 0 && canStand(sc, d), label);
     checkStanding(sc, besideDoor(sc, d, d.x), label + ' return');
     if (d.target !== null) checkLink(d.target, label);
     if (d.passage) checkLink(d.passage, label + ' paid destination');

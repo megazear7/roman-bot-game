@@ -465,10 +465,21 @@ test('Britain leads to the Wall and the north road leads to the Pict Lands', () 
   startGame(g);
   enter(g, britain, 4);
   pathToEdge(g, 1);
-  pushEdge(g, 1);
-  assert.equal(g.screen.id, 'hadrians-wall-1');
-  pushEdge(g, -1);
+  for (let i = 0; i < 180; i++) tick(g, { moveX: 1 });
   assert.equal(g.screen.id, 'britain-coast-5');
+  assert(!g.fade, 'walking into the outer boundary does not open the gate');
+  approach(g, 'wall-gate');
+  for (let i = 0; i < 30; i++) tick(g, { doorHeld: true });
+  for (let i = 0; i < 60; i++) tick(g);
+  assert(!g.fade);
+  hold(g);
+  settle(g);
+  assert.equal(g.screen.id, 'hadrians-wall-1');
+  approach(g, 'coast-gate');
+  hold(g);
+  settle(g);
+  assert.equal(g.screen.id, 'britain-coast-5');
+  assert.equal(g.travelStack.length, 0);
 
   enter(g, wall, 4);
   clearStory(g);
