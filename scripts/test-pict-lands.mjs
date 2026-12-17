@@ -63,14 +63,20 @@ test('all 32 northern rooms have optimized backgrounds, land links, checkpoints 
   for (const [index, id] of route.entries()) {
     const level = LEVELS[id];
     assert.equal(level.screens.length, 5);
-    const back = index ? { level: route[index - 1], entry: 'east' } : 'wall';
-    assert.deepEqual(level.edges.left, back);
+    assert.equal(level.edges.left, 'wall');
+    assert.equal(level.edges.right, 'wall');
     if (!index) {
       const gate = screenAt(level, 0).doors.find(door => door.id === 'wall-return');
       assert(gate?.embedded);
       assert.deepEqual(gate.target, { level: 'hadrians-wall', entry: 'north-road' });
     }
-    if (route[index + 1]) assert.deepEqual(level.edges.right, { level: route[index + 1], entry: 'west' });
+    if (route[index + 1]) {
+      const forward = screenAt(level, 4).doors.find(door => door.target?.level === route[index + 1]);
+      const back = screenAt(LEVELS[route[index + 1]], 0).doors.find(door => door.target?.level === id);
+      assert(forward?.embedded && back?.embedded);
+      assert.equal(forward.target.entry, back.id);
+      assert.equal(back.target.entry, forward.id);
+    }
     for (const i of level.screens.keys()) {
       const room = screenAt(level, i);
       const enemyFree = id === 'north-coast' && i === 4;
@@ -97,6 +103,29 @@ test('all 32 northern rooms have optimized backgrounds, land links, checkpoints 
   for (const src of [M.magicBlade.idle, M.magicBlade.attack, ...M.magicBlade.idleAnimations]) webp(src);
   assert.equal(LEVELS['pict-village'].edges.left.level, 'north-coast');
   assert(LEVELS['pict-village'].screens.every((_, i) => !screenAt(LEVELS['pict-village'], i).enemies.max));
+});
+
+test('all three upland passes use held travel and return to their original approach', () => {
+  const g = fresh();
+  for (const [from, to, exitId, returnId] of [
+    ['pict-lands', 'highlands', 'highlands-pass', 'pict-return'],
+    ['highlands', 'mountains', 'mountains-pass', 'highlands-return'],
+    ['mountains', 'north-coast', 'coast-pass', 'mountains-return'],
+  ]) {
+    const room = visit(g, from, 4);
+    const exit = room.doors.find(door => door.id === exitId);
+    assert.equal(travelEdge(g, 'right'), false);
+    hold(g, exit);
+    settle(g);
+    assert.equal(g.level.id, to);
+    assert.equal(travelEdge(g, 'left'), false);
+    const back = g.screen.doors.find(door => door.id === returnId);
+    hold(g, back);
+    settle(g);
+    assert.equal(g.level.id, from);
+    assert.equal(g.screen.id, room.id);
+    assert.equal(g.travelStack.length, 0);
+  }
 });
 
 test('the Burial Mounds descend in three holds, preserve their returns and save the sword', () => {

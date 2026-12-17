@@ -1166,6 +1166,17 @@ const MOUNDS_D3_RETURN = {
 const VILLAGE_ROAD = roadSign('village-road', 825, 451, 'Road to the Pict Village',
   { level: 'pict-village', entry: 'west' });
 
+function embeddedPass(id, x, y, label, level, entry) {
+  return { id, x, y, w: 104, h: 145, embedded: true, label, target: { level, entry } };
+}
+
+const HIGHLANDS_PASS = embeddedPass('highlands-pass', 742, 473, 'Take the pass to the Highlands', 'highlands', 'pict-return');
+const PICT_RETURN = { ...embeddedPass('pict-return', 162, 452, 'Return to the Pict Lands', 'pict-lands', 'highlands-pass'), returnToOrigin: true };
+const MOUNTAINS_PASS = embeddedPass('mountains-pass', 792, 452, 'Take the pass into the Mountains', 'mountains', 'highlands-return');
+const HIGHLANDS_RETURN = { ...embeddedPass('highlands-return', 170, 452, 'Return to the Highlands', 'highlands', 'mountains-pass'), returnToOrigin: true };
+const NORTH_COAST_PASS = embeddedPass('coast-pass', 807, 460, 'Take the pass to the North Coast', 'north-coast', 'mountains-return');
+const MOUNTAINS_RETURN = { ...embeddedPass('mountains-return', 170, 460, 'Return to the Mountains', 'mountains', 'coast-pass'), returnToOrigin: true };
+
 const PICT_LANDS = terrainRooms('pict-lands', [
   [[[0, 335, 440], [335, 493, 396], [493, 684, 464], [684, 846, 410], [846, W, 452]],
     [['bot', 2, 515, 662], ['bot', 3, 704, 829]], [[281, 395], [452, 351], [753, 365]]],
@@ -1178,11 +1189,11 @@ const PICT_LANDS = terrainRooms('pict-lands', [
     [['bot', 0, 137, 226], ['bot', 1, 270, 403], ['bot', 2, 449, 593]],
     [[272, 365], [506, 428], [907, 367]]],
   [[[0, 214, 412], [214, 382, 465], [382, 619, 419], [619, 810, 473], [810, W, 452]],
-    [['bot', 0, 122, 200], ['bot', 2, 406, 597], ['bot', 3, 639, 791]],
+    [['bot', 0, 122, 200], ['bot', 2, 406, 490], ['bot', 2, 507, 606]],
     [[253, 420], [532, 374], [771, 428], [952, 407]]],
 ], {
   tiers: { bot: 'pict-lands-bot' }, doors: {
-    0: [PICT_WALL_RETURN], 3: [MOUNDS_ENTRANCE],
+    0: [PICT_WALL_RETURN], 3: [MOUNDS_ENTRANCE], 4: [HIGHLANDS_PASS],
   },
   hearts: { 2: [{ id: 'pict-ravine-heart', x: 517, y: 278 }] }, flag: [902, 452],
 });
@@ -1198,42 +1209,57 @@ const pictForestModels = [
 PICT_LANDS.forEach((room, i) => { room.previousSolids = pictForestModels[i].solids; });
 
 const HIGHLANDS = terrainRooms('highlands', [
-  [[[0, W, 452]], [['bot', 0, 190, 379], ['bot', 0, 497, 680], ['bot', 0, 754, 913]],
-    [[276, 406], [553, 405], [809, 406]]],
-  [[[0, W, 452]], [['bot', 0, 161, 347], ['bot', 0, 402, 588], ['bot', 0, 674, 896]],
-    [[238, 405], [506, 407], [795, 406]]],
-  [[[0, 782, 452], [782, 900, 411], [900, W, 452]],
-    [['bot', 0, 187, 420], ['bot', 0, 543, 757], ['bot', 1, 789, 898]],
-    [[259, 404], [622, 406], [861, 365]]],
-  [[[0, W, 452]], [['bot', 0, 150, 333], ['bot', 0, 373, 553], ['bot', 0, 650, 867]],
-    [[234, 405], [487, 401], [752, 406]]],
-  [[[0, W, 452]], [['bot', 0, 168, 328], ['bot', 0, 374, 544], ['bot', 0, 582, 750], ['bot', 0, 779, 897]],
-    [[241, 405], [472, 406], [687, 404], [858, 405]]],
+  [[[0, 330, 452], [330, 520, 411], [520, 730, 371], [730, 890, 456], [890, W, 423]],
+    [['bot', 1, 350, 501], ['bot', 2, 543, 705], ['bot', 3, 744, 870]], [[276, 407], [576, 326], [809, 411]]],
+  [[[0, 245, 423], [245, 420, 385], [420, 615, 468], [615, 790, 429], [790, W, 405]],
+    [['bot', 0, 132, 228], ['bot', 2, 437, 596], ['bot', 4, 811, 917]], [[238, 378], [506, 423], [843, 360]]],
+  [[[0, 260, 405], [260, 420, 366], [420, 570, 443], [570, 740, 401], [740, 895, 367], [895, W, 452]],
+    [['bot', 0, 130, 244], ['bot', 3, 587, 724], ['bot', 4, 759, 883]], [[219, 360], [622, 356], [861, 322]]],
+  [[[0, 240, 452], [240, 420, 417], [535, 735, 463], [735, 883, 392], [883, W, 437]],
+    [['bot', 0, 128, 222], ['bot', 2, 553, 713], ['bot', 3, 751, 862]], [[234, 407], [487, 366], [765, 347]]],
+  [[[0, 255, 437], [255, 435, 474], [435, 646, 402], [646, W, 452]],
+    [['bot', 0, 86, 170], ['bot', 0, 173, 255], ['bot', 1, 272, 416], ['bot', 2, 452, 628]], [[241, 392], [472, 357], [686, 407], [884, 407]]],
 ], {
-  tiers: { bot: 'highlands-bot' }, doors: { 0: [roadSign('highlands-sign', 101, 452, 'The Highlands')] },
+  tiers: { bot: 'highlands-bot' },
+  doors: { 0: [PICT_RETURN], 4: [MOUNTAINS_PASS] },
   hearts: { 2: [{ id: 'highland-rock-heart', x: 858, y: 218 }] }, flag: [940, 452],
 });
-
 const MOUNTAINS = terrainRooms('mountains', [
-  [[[0, 152, 452], [152, W, 460]], [['bot', 1, 211, 399], ['bot', 1, 492, 671], ['bot', 1, 744, 917]],
-    [[265, 412], [585, 413], [821, 414]]],
-  [[[0, W, 460]], [['bot', 0, 163, 342], ['bot', 0, 393, 579], ['bot', 0, 662, 875]],
-    [[251, 414], [502, 414], [777, 413]]],
-  [[[0, 732, 460], [732, 847, 420], [847, W, 460]],
-    [['bot', 0, 178, 382], ['bot', 0, 447, 650], ['bot', 1, 739, 838]],
-    [[252, 415], [526, 414], [789, 374]]],
-  [[[0, W, 460]], [['bot', 0, 155, 331], ['bot', 0, 363, 551], ['bot', 0, 590, 779], ['bot', 0, 821, 952]],
-    [[242, 415], [478, 412], [703, 414], [890, 412]]],
-  [[[0, W, 460]], [['bot', 0, 166, 366], ['bot', 0, 443, 638], ['bot', 0, 717, 893]],
-    [[275, 413], [524, 411], [782, 413], [929, 413]]],
+  [[[0, 342, 452], [342, 525, 412], [525, 713, 360], [713, 854, 457], [854, W, 417]],
+    [['bot', 1, 362, 508], ['bot', 2, 544, 695], ['bot', 4, 868, 974]], [[265, 407], [585, 315], [821, 412]]],
+  [[[0, 245, 417], [245, 424, 374], [424, 610, 331], [610, 802, 414], [802, W, 355]],
+    [['bot', 0, 120, 226], ['bot', 2, 447, 594], ['bot', 3, 634, 782]], [[211, 372], [502, 286], [777, 369]]],
+  [[[0, 229, 355], [229, 435, 317], [435, 569, 408], [683, 866, 390], [866, W, 363]],
+    [['bot', 0, 112, 213], ['bot', 1, 247, 414], ['bot', 3, 701, 845]], [[252, 272], [528, 363], [789, 345]]],
+  [[[0, 248, 363], [248, 448, 402], [448, 642, 473], [642, 856, 381], [856, W, 425]],
+    [['bot', 0, 126, 231], ['bot', 1, 266, 429], ['bot', 2, 465, 626], ['bot', 3, 659, 836]], [[212, 318], [488, 428], [703, 336], [920, 380]]],
+  [[[0, 223, 425], [223, 405, 380], [405, 589, 441], [589, 741, 399], [741, W, 460]],
+    [['bot', 0, 115, 208], ['bot', 2, 428, 575], ['bot', 3, 607, 725]], [[197, 380], [479, 396], [637, 354], [929, 415]]],
 ], {
-  tiers: { bot: 'mountain-bot' }, doors: { 0: [roadSign('mountains-sign', 100, 452, 'The Mountains')] },
+  tiers: { bot: 'mountain-bot' },
+  doors: { 0: [HIGHLANDS_RETURN], 4: [NORTH_COAST_PASS] },
   hearts: { 2: [{ id: 'mountain-ice-heart', x: 784, y: 237 }] }, flag: [943, 460],
 });
 
+// Hispania and Judaea were painted to the original Highland profile.
+const originalHighlands = [
+  roomModel([[0, W, 452]], [[276, 406], [553, 405], [809, 406]]),
+  roomModel([[0, W, 452]], [[238, 405], [506, 407], [795, 406]]),
+  roomModel([[0, 782, 452], [782, 900, 411], [900, W, 452]], [[259, 404], [622, 406], [861, 365]]),
+  roomModel([[0, W, 452]], [[234, 405], [487, 401], [752, 406]]),
+  roomModel([[0, W, 452]], [[241, 405], [472, 406], [687, 404], [858, 405]]),
+];
+HIGHLANDS.forEach((room, i) => { room.previousSolids = originalHighlands[i].solids; });
+MOUNTAINS.forEach((room, i) => {
+  room.previousSolids = i === 0 ? [{ x0: 0, x1: 152, top: 452 }, { x0: 152, x1: W, top: 460 }]
+    : i === 2 ? [{ x0: 0, x1: 732, top: 460 }, { x0: 732, x1: 847, top: 420 }, { x0: 847, x1: W, top: 460 }]
+      : [{ x0: 0, x1: W, top: 460 }];
+});
+
 const NORTH_COAST = terrainRooms('north-coast', [
-  [[[0, 152, 460], [152, W, 451]], [['bot', 1, 191, 402], ['bot', 1, 496, 677], ['bot', 1, 755, 915]],
-    [[269, 405], [579, 404], [806, 405]]],
+  [[[0, 329, 460], [329, 492, 409], [492, 685, 473], [685, 852, 419], [852, W, 451]],
+    [['bot', 1, 351, 475], ['bot', 2, 512, 665], ['bot', 3, 705, 832]],
+    [[269, 415], [579, 428], [806, 374]]],
   [[[0, W, 451]], [['bot', 0, 164, 339], ['bot', 0, 373, 562], ['bot', 0, 667, 892]],
     [[242, 404], [495, 405], [798, 404]]],
   [[[0, W, 451]], [['bot', 0, 174, 333], ['bot', 0, 360, 542], ['bot', 0, 590, 767], ['bot', 0, 801, 968]],
@@ -1243,7 +1269,7 @@ const NORTH_COAST = terrainRooms('north-coast', [
   [[[0, W, 451]], [], [[271, 404], [465, 405], [928, 405]]],
 ], {
   tiers: { bot: 'north-coast-bot' }, doors: {
-    0: [roadSign('north-coast-sign', 103, 460, 'The Pict North Coast')],
+    0: [MOUNTAINS_RETURN],
     3: [VILLAGE_ROAD, {
       ...roadSign('jetty-road', 955, 451, 'East to the jetty'), requires: 'wife-freed',
       lockedLabel: 'The Pict chief has closed the jetty',
@@ -1251,6 +1277,7 @@ const NORTH_COAST = terrainRooms('north-coast', [
   },
   hearts: { 2: [{ id: 'north-coast-heart', x: 555, y: 254 }] }, flag: [948, 451],
 });
+NORTH_COAST[0].previousSolids = [{ x0: 0, x1: 152, top: 460 }, { x0: 152, x1: W, top: 451 }];
 NORTH_COAST[3].rightRequires = 'wife-freed';
 
 const moundTiers = { wight: 'barrow-wight-bot', guardian: 'barrow-guardian-bot' };
@@ -1441,7 +1468,7 @@ const CAESAREA = judaeaRooms('caesarea', 'Caesarea Maritima', CAESAREA_FLOOR, CA
 CAESAREA[0].stories = [CAESAREA_ARRIVAL, JUDAEA_EPILOGUE];
 CAESAREA[0].flag = { x: 251, y: CAESAREA_FLOOR };
 
-const JUDAEAN_HILLS = judaeaRooms('judaean-hills', 'The Judaean Hills', HILLS_FLOOR, HIGHLANDS, [
+const JUDAEAN_HILLS = judaeaRooms('judaean-hills', 'The Judaean Hills', HILLS_FLOOR, originalHighlands, [
   [['hills', 261, 446], ['hills', 630, 876]],
   [['hills', 161, 347], ['hills', 402, 588], ['hills', 674, 896]],
   [['hills', 187, 420], ['hills', 543, 757], ['hills', 789, 898]],
@@ -1646,7 +1673,7 @@ EMERITA[0].stories = [
     'A muleteer at the market points out the north road to Asturica. From the high plateau you can turn toward the passes into Gaul and follow the Rhine toward Gibuld’s country.'),
 ];
 
-const ITER_EMERITA = paintedRooms('iter-emerita', 'Iter ab Emerita Asturicam', HIGHLANDS, [
+const ITER_EMERITA = paintedRooms('iter-emerita', 'Iter ab Emerita Asturicam', originalHighlands, [
   [['meseta', 0, 200, 398], ['meseta', 0, 565, 819]],
   [['meseta', 0, 164, 347], ['meseta', 0, 424, 617], ['meseta', 0, 690, 890]],
   [['meseta', 0, 174, 349], ['meseta', 0, 406, 582], ['meseta', 0, 611, 769]],
@@ -2047,18 +2074,15 @@ export const LEVELS = {
     { arrivalDoors: { 0: GAUL_SHIP }, exitDoor: WALL_GATE }),
   'hadrians-wall': terrainLevel(HADRIANS_WALL, 'Hadrian’s Wall', 'wall', 'wall',
     { exitDoor: NORTH_ROAD }),
-  'pict-lands': terrainLevel(PICT_LANDS, 'The Pict Lands', 'wall', { level: 'highlands', entry: 'west' }),
+  'pict-lands': terrainLevel(PICT_LANDS, 'The Pict Lands', 'wall', 'wall', { exitDoor: HIGHLANDS_PASS }),
   'burial-mounds-1': terrainLevel(MOUNDS_D1, 'Burial Mounds · Upper Chambers', 'wall', 'wall',
     { exitDoor: MOUNDS_D2_STAIRS }),
   'burial-mounds-2': terrainLevel(MOUNDS_D2, 'Burial Mounds · Lower Mounds', 'wall', 'wall',
     { exitDoor: MOUNDS_D3_STAIRS }),
   'burial-mounds-3': terrainLevel(MOUNDS_D3, 'Burial Mounds · Deepest Mounds', 'wall', 'wall'),
-  highlands: terrainLevel(HIGHLANDS, 'The Highlands',
-    { level: 'pict-lands', entry: 'east' }, { level: 'mountains', entry: 'west' }),
-  mountains: terrainLevel(MOUNTAINS, 'The Mountains',
-    { level: 'highlands', entry: 'east' }, { level: 'north-coast', entry: 'west' }),
-  'north-coast': terrainLevel(NORTH_COAST, 'The Pict North Coast',
-    { level: 'mountains', entry: 'east' }, 'wall'),
+  highlands: terrainLevel(HIGHLANDS, 'The Highlands', 'wall', 'wall', { exitDoor: MOUNTAINS_PASS }),
+  mountains: terrainLevel(MOUNTAINS, 'The Mountains', 'wall', 'wall', { exitDoor: NORTH_COAST_PASS }),
+  'north-coast': terrainLevel(NORTH_COAST, 'The Pict North Coast', 'wall', 'wall'),
   'pict-village': terrainLevel(PICT_VILLAGE, 'The Pict Village',
     { level: 'north-coast', entry: 'village-road' }, 'wall'),
   alexandria: terrainLevel(ALEXANDRIA, 'Alexandria', 'wall', { level: 'desert', entry: 'west' },
@@ -2144,6 +2168,13 @@ for (const [level, room, door] of [
   ['burial-mounds-3', MOUNDS_D3[0], MOUNDS_D3_RETURN],
 ]) {
   LEVELS[level].entries[door.id] = { screen: 0, ...besideDoor(room, door, door.x + 1) };
+}
+for (const [level, rooms, door] of [
+  ['pict-lands', PICT_LANDS], ['highlands', HIGHLANDS, PICT_RETURN],
+  ['mountains', MOUNTAINS, HIGHLANDS_RETURN], ['north-coast', NORTH_COAST, MOUNTAINS_RETURN],
+]) {
+  if (door) LEVELS[level].entries[door.id] = { screen: 0, ...besideDoor(rooms[0], door, door.x + 1) };
+  if (level !== 'north-coast') LEVELS[level].entries.east = { screen: rooms.length - 1, ...rooms.at(-1).respawn.right };
 }
 LEVELS.villa.entries.homecoming = { screen: 0, ...VILLA[0].flag, facing: 'right' };
 LEVELS['slave-ship'].entries.hold = { screen: 0, ...SLAVE_SHIP[0].flag, facing: 'right' };
