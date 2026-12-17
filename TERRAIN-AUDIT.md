@@ -8,7 +8,7 @@ The baseline had 247 screen placements, with 104 on a single uninterrupted full-
 | --- | --- | --- |
 | 1 | Coast of Britain 1–5 and Hadrian’s Wall 1 crossing | Complete. The landing has a tidal cut and painted return ship, the lookout has a climbable deck, and the rest of the coast adds village steps, a ravine and the stone gate. Both sides of the crossing use a deliberate hold. |
 | 2 | Hadrian’s Wall 1–5 and Pict Lands 1 | Complete. Wall 3 climbs to the watchtower heart, Wall 4 crosses a breach, and the two faces of the north gate link Wall 5 and Pict Lands 1 by a deliberate hold. The signifer, standard, checkpoint and Pict story remain in place. |
-| 3 | Pict Lands 1–5 and the Burial Mounds entrance and return pair | The five heath screens and their initial barrow passage are complete. Pict Lands 3 retains its heart above the ravine. Pict Lands 4 has a painted mouth at (720, 452), with a painted held exit in Upper Chambers 1. Next vary the remaining eight underground rooms and pair the two internal stairs with matching held returns. Preserve the Magic Sword reward and dungeon depths. |
+| 3 | Pict Lands 1–5 and the Burial Mounds entrance and return pair | Complete. The five heath screens lead to the painted barrow mouth at (720, 452), with a held exit inside. All nine underground rooms have registered terrain, both stair pairs have painted approaches and held returns, and the existing rewards and checkpoints are in place. |
 | 4 | Highlands 1–5, Mountains 1–5 and their connecting approaches | Give the Highlands short climbs with landings and the Mountains a sustained ascent and descent. Seven of ten screens have one uninterrupted floor. Preserve the high rock and ice hearts, flags, and edge heights at unchanged neighbours. |
 | 5 | Pict North Coast 1–5, village entrance and jetty | Add shore shelves and short jumps to the four uninterrupted coastal screens. Integrate the village approach at (825, 451) and preserve the wife-gated jetty, return and voyage sequence. Keep the village’s story spaces open. |
 | 6 | Ruined Rome gate and Judaea art repairs | Paint a ruined city gate around Rome 3’s existing target (746, 444), pair it with an entrance on Fields 1 and preserve the fields arrival. Make Praetorium lower 1–2 read as cisterns, using lower 3 as a reference and retaining the capture outlet. Repair the Hierosolyma 4–5 gate seam and Wilderness 4–5 cliff seam. Keep the other shipped Judaea paintings. |
@@ -16,7 +16,7 @@ The baseline had 247 screen placements, with 104 on a single uninterrupted full-
 
 ## Route checkpoint
 
-Britain 5’s flag remains at (960, 443). The coastal gate is centered at (848, 443) and the Wall gate at (205, 443). Both use the existing hold and range rules with the architecture painted into the scene. Wall 5’s north gate is at (691, 440), with its checkpoint at (864, 440). Pict Lands 1 ends east on open heath at y452. Its final painting is the west reference for Pict Lands 2. Gibuld’s Hillfort and the Hercynian Forest retain their original collision and art.
+Britain 5’s flag remains at (960, 443). The coastal gate is centered at (848, 443) and the Wall gate at (205, 443). Both use the existing hold and range rules with the architecture painted into the scene. Wall 5’s north gate is at (691, 440), with its checkpoint at (864, 440). Pict Lands 1 ends east on open heath at y452. Use the final Pict Lands 5 painting at y452 as the reference for the Highlands approach. Gibuld’s Hillfort and the Hercynian Forest retain their original collision and art.
 
 ## Acceptance for each batch
 

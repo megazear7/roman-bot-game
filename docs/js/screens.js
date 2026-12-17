@@ -1147,10 +1147,22 @@ const MOUNDS_HEATH_RETURN = {
   id: 'heath-return', x: 172, y: 462, w: 98, h: 116, embedded: true, returnToOrigin: true,
   label: 'Climb out to the Pict Lands', target: { level: 'pict-lands', entry: 'mounds-entrance' },
 };
-const MOUNDS_D2_STAIRS = routeDoor('stairs-down', 'stairs-down', 805, 462, 100,
-  'Descend to the lower mounds', 'burial-mounds-2', 'west');
-const MOUNDS_D3_STAIRS = routeDoor('stairs-down', 'stairs-down', 800, 461, 100,
-  'Descend to the deepest mounds', 'burial-mounds-3', 'west');
+const MOUNDS_D2_STAIRS = {
+  id: 'stairs-down', x: 768, y: 462, w: 100, h: 126, embedded: true,
+  label: 'Descend to the lower mounds', target: { level: 'burial-mounds-2', entry: 'stairs-up' },
+};
+const MOUNDS_D3_STAIRS = {
+  id: 'stairs-down', x: 716, y: 461, w: 100, h: 126, embedded: true,
+  label: 'Descend to the deepest mounds', target: { level: 'burial-mounds-3', entry: 'stairs-up' },
+};
+const MOUNDS_D2_RETURN = {
+  id: 'stairs-up', x: 175, y: 461, w: 100, h: 126, embedded: true, returnToOrigin: true,
+  label: 'Climb to the upper chambers', target: { level: 'burial-mounds-1', entry: 'stairs-down' },
+};
+const MOUNDS_D3_RETURN = {
+  id: 'stairs-up', x: 220, y: 460, w: 100, h: 126, embedded: true, returnToOrigin: true,
+  label: 'Climb to the lower chambers', target: { level: 'burial-mounds-2', entry: 'stairs-down' },
+};
 const VILLAGE_ROAD = roadSign('village-road', 825, 451, 'Road to the Pict Village',
   { level: 'pict-village', entry: 'west' });
 
@@ -1245,45 +1257,67 @@ const moundTiers = { wight: 'barrow-wight-bot', guardian: 'barrow-guardian-bot' 
 const MOUNDS_D1 = terrainRooms('burial-mounds-1', [
   [[[0, 330, 462], [330, 520, 414], [520, 710, 479], [710, W, 462]],
     [['wight', 1, 351, 496], ['wight', 2, 545, 683]], [[288, 415], [724, 414]]],
-  [[[0, W, 462]], [['wight', 0, 195, 411], ['wight', 0, 513, 727], ['wight', 0, 769, 931]],
-    [[293, 414], [610, 415], [862, 415]]],
-  [[[0, W, 462]], [['wight', 0, 175, 370], ['wight', 0, 418, 653]], [[264, 415], [571, 416], [931, 416]]],
+  [[[0, 246, 462], [246, 425, 417], [425, 637, 478], [637, 818, 403], [818, W, 462]],
+    [['wight', 0, 112, 233], ['wight', 1, 269, 404], ['wight', 3, 660, 795]],
+    [[293, 372], [607, 433], [861, 415]]],
+  [[[0, 264, 462], [264, 444, 412], [444, 626, 477], [626, W, 462]],
+    [['wight', 0, 137, 244], ['wight', 2, 463, 606]], [[245, 415], [571, 432], [931, 416]]],
 ], {
   tiers: moundTiers, darkness: .15, doors: {
     0: [MOUNDS_HEATH_RETURN],
     2: [MOUNDS_D2_STAIRS],
   }, flag: [940, 462],
 });
-const originalUpperMounds = MOUNDS_D1.slice();
-originalUpperMounds[0] = roomModel([[0, W, 462]], [[288, 415], [724, 414]]);
-MOUNDS_D1[0].previousSolids = originalUpperMounds[0].solids;
 const MOUNDS_D2 = terrainRooms('burial-mounds-2', [
-  [[[0, W, 461]], [['wight', 0, 202, 380], ['guardian', 0, 435, 654], ['wight', 0, 703, 917]],
-    [[286, 415], [543, 414], [818, 414]]],
-  [[[0, W, 461]], [['wight', 0, 160, 338], ['guardian', 0, 381, 596], ['wight', 0, 648, 908]],
-    [[237, 415], [500, 413], [758, 415]]],
-  [[[0, W, 461]], [['wight', 0, 163, 310], ['guardian', 0, 343, 488], ['guardian', 0, 518, 655]],
-    [[228, 416], [422, 413], [594, 415], [937, 415]]],
+  [[[0, 362, 461], [362, 532, 407], [532, 712, 474], [712, W, 461]],
+    [['wight', 1, 385, 509], ['guardian', 2, 549, 697], ['wight', 3, 747, 909]],
+    [[304, 415], [568, 429], [817, 415]]],
+  [[[0, 258, 461], [258, 421, 438], [421, 612, 383], [612, 782, 478], [782, W, 461]],
+    [['wight', 0, 129, 239], ['guardian', 2, 444, 592], ['wight', 4, 805, 928]],
+    [[237, 415], [500, 338], [745, 433]]],
+  [[[0, 255, 461], [255, 455, 410], [455, 644, 481], [644, W, 461]],
+    [['wight', 0, 129, 238], ['guardian', 1, 276, 438], ['guardian', 2, 477, 624]],
+    [[228, 416], [422, 365], [594, 436], [937, 415]]],
 ], {
   tiers: moundTiers, darkness: .24, speedScale: 1.06, doors: {
-    0: [roadSign('lower-mounds-sign', 105, 461, 'The Lower Mounds')], 2: [MOUNDS_D3_STAIRS],
+    0: [MOUNDS_D2_RETURN], 2: [MOUNDS_D3_STAIRS],
   },
   hearts: { 1: [{ id: 'green-vault-heart', x: 504, y: 259 }] }, flag: [940, 461],
 });
 const MOUNDS_D3 = terrainRooms('burial-mounds-3', [
-  [[[0, W, 460]], [['wight', 0, 175, 328], ['guardian', 0, 382, 542], ['guardian', 0, 568, 729],
-    ['guardian', 0, 774, 965]], [[223, 412], [462, 413], [657, 411], [866, 412]]],
-  [[[0, 454, 460], [637, 704, 423, 449], [654, W, 460]],
-    [['guardian', 0, 170, 311], ['wight', 0, 319, 450], ['guardian', 2, 707, 851],
-      ['guardian', 2, 866, 1005]], [[248, 413], [401, 413], [544, 346], [784, 413], [927, 413]]],
-  [[[0, W, 460]], [['guardian', 0, 169, 341], ['guardian', 0, 395, 560], ['guardian', 0, 598, 754],
-    ['guardian', 0, 787, 965]], [[233, 414], [490, 413], [687, 411], [902, 414]]],
+  [[[0, 355, 460], [355, 518, 410], [518, 721, 483], [721, W, 460]],
+    [['wight', 1, 377, 502], ['guardian', 2, 541, 698], ['guardian', 3, 741, 851], ['guardian', 3, 867, 978]],
+    [[240, 412], [462, 365], [657, 438], [866, 412]]],
+  [[[0, 454, 460], [562, 654, 424], [654, 810, 462], [810, W, 460]],
+    [['guardian', 0, 170, 311], ['wight', 0, 319, 450], ['guardian', 2, 676, 792],
+      ['guardian', 3, 828, 974]], [[248, 413], [401, 413], [508, 346], [744, 417], [927, 413]]],
+  [[[0, 259, 460], [259, 440, 420], [440, 609, 391], [609, 795, 460], [795, W, 460]],
+    [['guardian', 0, 122, 240], ['guardian', 1, 282, 419], ['guardian', 2, 462, 590],
+      ['guardian', 4, 823, 934]], [[233, 414], [490, 346], [687, 411], [901, 414]]],
 ], {
-  tiers: moundTiers, darkness: .36, speedScale: 1.12, doors: {
-    0: [roadSign('deepest-mounds-sign', 105, 460, 'The Deepest Mounds')],
-  },
+  tiers: moundTiers, darkness: .36, speedScale: 1.12, doors: { 0: [MOUNDS_D3_RETURN] },
   hearts: { 2: [{ id: 'sarcophagus-heart', x: 547, y: 256 }] }, flag: [947, 460],
 });
+
+// Earlier chapter and side-quest paintings remain registered to their original chamber profiles.
+const originalUpperMounds = [
+  roomModel([[0, W, 462]], [[288, 415], [724, 414]]),
+  roomModel([[0, W, 462]], [[293, 414], [610, 415], [862, 415]]),
+  roomModel([[0, W, 462]], [[264, 415], [571, 416], [931, 416]]),
+];
+const originalLowerMounds = [
+  roomModel([[0, W, 461]], [[286, 415], [543, 414], [818, 414]]),
+  roomModel([[0, W, 461]], [[237, 415], [500, 413], [758, 415]]),
+  roomModel([[0, W, 461]], [[228, 416], [422, 413], [594, 415], [937, 415]]),
+];
+const originalDeepMounds = [
+  roomModel([[0, W, 460]], [[223, 412], [462, 413], [657, 411], [866, 412]]),
+  roomModel([[0, 454, 460], [637, 704, 423, 449], [654, W, 460]], [[248, 413], [401, 413], [544, 346], [784, 413], [927, 413]]),
+  roomModel([[0, W, 460]], [[233, 414], [490, 413], [687, 411], [902, 414]]),
+];
+MOUNDS_D1.forEach((room, i) => { room.previousSolids = originalUpperMounds[i].solids; });
+MOUNDS_D2.forEach((room, i) => { room.previousSolids = originalLowerMounds[i].solids; });
+MOUNDS_D3.forEach((room, i) => { room.previousSolids = originalDeepMounds[i].solids; });
 MOUNDS_D3[2].items = [{
   id: 'magic-sword', x: 664, y: 314,
   story: {
@@ -1462,7 +1496,7 @@ const CISTERN_EXIT = {
   story: CISTERN_ESCAPE, requires: 'judaea-complete',
   lockedLabel: 'Slip out through the cistern outlet',
 };
-const PRISON_LOWER = judaeaRooms('praetorium-prison-2', 'Prison of the Praetorium · Cisterns', PRISON_LOWER_FLOOR, MOUNDS_D3, [
+const PRISON_LOWER = judaeaRooms('praetorium-prison-2', 'Prison of the Praetorium · Cisterns', PRISON_LOWER_FLOOR, originalDeepMounds, [
   [['rat', 183, 328], ['prisoner', 382, 543], ['rat', 569, 732]],
   [['prisoner', 166, 315], ['rat', 340, 443], ['rat', 708, 839], ['guard', 859, 996]],
   [['rat', 169, 338], ['prisoner', 394, 553]],
@@ -1590,7 +1624,7 @@ const ARENA_CELLS_UPPER = paintedRooms('arena-cells-1', 'Arena Cells · Upper Ch
   [['gladiator', 0, 169, 368], ['gladiator', 0, 414, 635], ['gladiator', 0, 704, 923]],
   [['gladiator', 0, 176, 404], ['gladiator', 0, 446, 703]],
 ], [1, 535, 305], { tiers: hispaniaTiers, darkness: .24, doors: { 2: [ARENA_CELL_STAIRS] } });
-const ARENA_CELLS_LOWER = paintedRooms('arena-cells-2', 'Arena Cells · Lower Passage', MOUNDS_D3, [
+const ARENA_CELLS_LOWER = paintedRooms('arena-cells-2', 'Arena Cells · Lower Passage', originalDeepMounds, [
   [['rat', 0, 170, 347], ['gladiator', 0, 416, 618], ['rat', 0, 692, 881]],
   [['rat', 0, 173, 419], ['gladiator', 2, 693, 842], ['rat', 2, 857, 991]],
   [['gladiator', 0, 192, 423], ['gladiator', 0, 481, 711]],
@@ -1720,7 +1754,7 @@ HILLFORT[4].flag.x = 845;
 
 const PITS_STAIRS = routeDoor('pits-stairs', 'stairs-down', 915, 461, 98,
   'Descend to the lower pits', 'hillfort-pits-2', 'west');
-const HILLFORT_PITS_UPPER = paintedRooms('hillfort-pits-1', 'Hillfort Pits · Upper Galleries', MOUNDS_D2, [
+const HILLFORT_PITS_UPPER = paintedRooms('hillfort-pits-1', 'Hillfort Pits · Upper Galleries', originalLowerMounds, [
   [['guard', 0, 177, 357], ['guard', 0, 405, 577], ['guard', 0, 617, 791], ['guard', 0, 824, 977]],
   [['guard', 0, 152, 335], ['guard', 0, 376, 550], ['guard', 0, 590, 767], ['guard', 0, 800, 963]],
   [['guard', 0, 156, 316], ['guard', 0, 355, 491], ['guard', 0, 518, 650], ['guard', 0, 680, 815]],
@@ -1731,7 +1765,7 @@ HILLFORT_PITS_UPPER[0].stories = [germaniaStory('hillfort-pits', 'Into the Hillf
   { checkpoint: true })];
 HILLFORT_PITS_UPPER[2].flag.x = 816;
 
-const HILLFORT_PITS_LOWER = paintedRooms('hillfort-pits-2', 'Hillfort Pits · Lower Chambers', MOUNDS_D3, [
+const HILLFORT_PITS_LOWER = paintedRooms('hillfort-pits-2', 'Hillfort Pits · Lower Chambers', originalDeepMounds, [
   [['guard', 0, 163, 323], ['guard', 0, 346, 486], ['guard', 0, 512, 655], ['guard', 0, 681, 824], ['guard', 0, 844, 982]],
   [['guard', 0, 159, 298], ['guard', 0, 316, 447], ['guard', 2, 692, 846], ['guard', 2, 858, 993]],
   [['king', 0, 235, 825]],
@@ -1803,7 +1837,7 @@ const SIBYL_UPPER = paintedRooms('sibyl-cave-1', 'Cave of the Sibyl · Upper Gal
   0: [returnDoor('stairs-up', 240, 462, 76, 'Return to the countryside', 'fields', 'cumae-road')],
   2: [SIBYL_DESCENT],
 } });
-const SIBYL_LOWER = paintedRooms('sibyl-cave-2', 'Cave of the Sibyl · Lower Galleries', MOUNDS_D2, [
+const SIBYL_LOWER = paintedRooms('sibyl-cave-2', 'Cave of the Sibyl · Lower Galleries', originalLowerMounds, [
   [['cave', 0, 325, 519], ['cave', 0, 650, 867]],
   [['cave', 0, 157, 360], ['cave', 0, 412, 608], ['cave', 0, 659, 904]],
   [],
@@ -1840,7 +1874,7 @@ SILVA_HERCYNIA[1].doors.push(MINE_ROAD);
 const MINE_DESCENT = routeDoor('mine-descent', 'stairs-down', 815, 461, 92,
   'Descend to the iron seam', 'mine-2', 'west');
 const mineTiers = { miner: 'mine-bot' };
-const MINE_UPPER = paintedRooms('mine-1', 'Hercynian Mine · Upper Workings', MOUNDS_D2, [
+const MINE_UPPER = paintedRooms('mine-1', 'Hercynian Mine · Upper Workings', originalLowerMounds, [
   [['miner', 0, 319, 491], ['miner', 0, 523, 717], ['miner', 0, 763, 948]],
   [['miner', 0, 159, 343], ['miner', 0, 375, 563], ['miner', 0, 595, 774], ['miner', 0, 805, 986]],
   [['miner', 0, 161, 342], ['miner', 0, 375, 549], ['miner', 0, 580, 751]],
@@ -1848,7 +1882,7 @@ const MINE_UPPER = paintedRooms('mine-1', 'Hercynian Mine · Upper Workings', MO
   0: [returnDoor('stairs-up', 234, 461, 82, 'Return to Silva Hercynia', 'silva-hercynia', MINE_ROAD.id)],
   2: [MINE_DESCENT],
 } });
-const MINE_LOWER = paintedRooms('mine-2', 'Hercynian Mine · Lower Workings', MOUNDS_D3, [
+const MINE_LOWER = paintedRooms('mine-2', 'Hercynian Mine · Lower Workings', originalDeepMounds, [
   [['miner', 0, 316, 500], ['miner', 0, 531, 726], ['miner', 0, 772, 963]],
   [['miner', 0, 157, 311], ['miner', 0, 319, 449], ['miner', 2, 709, 864], ['miner', 2, 872, 1009]],
   [['miner', 0, 162, 344], ['miner', 0, 387, 581], ['miner', 0, 620, 805]],
@@ -2016,10 +2050,9 @@ export const LEVELS = {
   'pict-lands': terrainLevel(PICT_LANDS, 'The Pict Lands', 'wall', { level: 'highlands', entry: 'west' }),
   'burial-mounds-1': terrainLevel(MOUNDS_D1, 'Burial Mounds · Upper Chambers', 'wall', 'wall',
     { exitDoor: MOUNDS_D2_STAIRS }),
-  'burial-mounds-2': terrainLevel(MOUNDS_D2, 'Burial Mounds · Lower Mounds',
-    { level: 'burial-mounds-1', entry: 'stairs-down' }, 'wall', { exitDoor: MOUNDS_D3_STAIRS }),
-  'burial-mounds-3': terrainLevel(MOUNDS_D3, 'Burial Mounds · Deepest Mounds',
-    { level: 'burial-mounds-2', entry: 'stairs-down' }, 'wall'),
+  'burial-mounds-2': terrainLevel(MOUNDS_D2, 'Burial Mounds · Lower Mounds', 'wall', 'wall',
+    { exitDoor: MOUNDS_D3_STAIRS }),
+  'burial-mounds-3': terrainLevel(MOUNDS_D3, 'Burial Mounds · Deepest Mounds', 'wall', 'wall'),
   highlands: terrainLevel(HIGHLANDS, 'The Highlands',
     { level: 'pict-lands', entry: 'east' }, { level: 'mountains', entry: 'west' }),
   mountains: terrainLevel(MOUNTAINS, 'The Mountains',
@@ -2106,6 +2139,12 @@ LEVELS['pict-lands'].entries[PICT_WALL_RETURN.id] = {
 LEVELS['burial-mounds-1'].entries[MOUNDS_HEATH_RETURN.id] = {
   screen: 0, ...besideDoor(MOUNDS_D1[0], MOUNDS_HEATH_RETURN, MOUNDS_HEATH_RETURN.x + 1),
 };
+for (const [level, room, door] of [
+  ['burial-mounds-2', MOUNDS_D2[0], MOUNDS_D2_RETURN],
+  ['burial-mounds-3', MOUNDS_D3[0], MOUNDS_D3_RETURN],
+]) {
+  LEVELS[level].entries[door.id] = { screen: 0, ...besideDoor(room, door, door.x + 1) };
+}
 LEVELS.villa.entries.homecoming = { screen: 0, ...VILLA[0].flag, facing: 'right' };
 LEVELS['slave-ship'].entries.hold = { screen: 0, ...SLAVE_SHIP[0].flag, facing: 'right' };
 LEVELS['praetorium-prison-1'].entries.cell = { screen: 0, ...PRISON_UPPER[0].flag, facing: 'right' };

@@ -134,14 +134,10 @@ test('the Burial Mounds descend in three holds, preserve their returns and save 
     [1, 'pict-lands-4', 'mounds-entrance'],
   ]) {
     const firstRoom = visit(g, `burial-mounds-${depth}`, 0);
-    if (depth === 1) {
-      assert.equal(travelEdge(g, 'left'), false);
-      const gate = firstRoom.doors.find(door => door.id === 'heath-return');
-      assert(gate?.embedded);
-      hold(g, gate);
-    } else {
-      assert(travelEdge(g, 'left'));
-    }
+    assert.equal(travelEdge(g, 'left'), false);
+    const gate = firstRoom.doors.find(door => door.id === (depth === 1 ? 'heath-return' : 'stairs-up'));
+    assert(gate?.embedded);
+    hold(g, gate);
     settle(g);
     assert.equal(g.screen.id, destination);
     assert.notEqual(g.player.x, g.screen.doors.find(door => door.id === doorId).x);
