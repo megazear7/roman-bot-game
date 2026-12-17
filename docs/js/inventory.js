@@ -127,9 +127,10 @@ export function createTradeDialog({ pause, resume, reducedMotion, actions }) {
     const shop = next.kind === 'shop';
     const coastal = next.kind === 'coastal';
     const ports = coastal ? actions.destinations() : [];
-    heading.textContent = shop ? next.heading ?? 'Alexandria Merchant' : coastal ? 'Coastal Passage' : 'Passage to Ostia';
+    heading.textContent = shop ? next.name : coastal ? 'Coastal Passage' : 'Passage to Ostia';
     if (shop) description.textContent = next.repairOnly ? 'Repair one damaged shield.' :
-      'Restore a heart, repair a shield, or learn an ability.';
+      next.abilities?.length ? 'Restore a heart, repair a shield, or learn an ability.' :
+        'Restore one heart or repair one damaged shield.';
     else if (coastal) {
       description.textContent = ports.length
         ? `Choose a discovered port. Each voyage costs ${COASTAL_PRICE} coins.`

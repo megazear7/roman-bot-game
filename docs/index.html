@@ -7,14 +7,24 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>Roman Bot</title>
+  <meta name="apple-mobile-web-app-title" content="Last Legionary">
+  <title>Last Legionary</title>
+  <meta name="description" content="A mobile-first browser platformer. Explore Roman ruins, battle enemies with your gladius, and collect coins.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Last Legionary">
+  <meta property="og:description" content="A mobile-first browser platformer. Explore Roman ruins, battle enemies with your gladius, and collect coins.">
+  <meta property="og:url" content="https://lastlegionary.megazear7.com/">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Last Legionary">
+  <meta name="twitter:description" content="A mobile-first browser platformer. Explore Roman ruins, battle enemies with your gladius, and collect coins.">
+  <link rel="canonical" href="https://lastlegionary.megazear7.com/">
   <link rel="icon" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-  <canvas id="game" aria-label="Roman Bot game" tabindex="-1" inert></canvas>
+  <canvas id="game" aria-label="Last Legionary game" tabindex="-1" inert></canvas>
   <div id="game-controls">
     <button id="story-reopen" type="button" aria-label="Reread story" aria-haspopup="dialog"
       aria-controls="story" hidden>Story</button>
@@ -73,11 +83,11 @@
     </section>
   </div>
 
-  <div id="menu" class="menu-overlay" data-mode="main" role="dialog" aria-modal="true"
+  <div id="menu" class="menu-overlay" data-mode="main" data-page="home" role="dialog" aria-modal="true"
     aria-labelledby="menu-heading">
     <section id="menu-panel" class="menu-panel">
       <div class="menu-crest" aria-hidden="true"><i></i><span>◆</span><i></i></div>
-      <h1 id="menu-heading" tabindex="-1">Roman Bot</h1>
+      <h1 id="menu-heading" tabindex="-1">Last Legionary</h1>
       <div id="menu-content" class="menu-content">
         <p id="loading" role="status">Loading… <span id="pct">0%</span></p>
       </div>

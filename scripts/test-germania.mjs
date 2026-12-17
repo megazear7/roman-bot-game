@@ -315,16 +315,22 @@ test('Gibuld falls once, the rescue and victory save, and the family villa stays
 test('the reunion and ending illustrations reuse the children sprites and respect reduced motion', () => {
   function positions(kind, elapsed, reducedMotion) {
     const children = [];
-    const son = {}, daughter = {};
+    const son = {}, daughter = {}, supper = {};
+    let supperDraws = 0;
     let x;
     const ctx = new Proxy({
       canvas: { width: 384, height: 100 },
       translate(value) { x = value; },
-      drawImage(image) { if (image === son || image === daughter) children.push(x); },
+      drawImage(image) {
+        if (image === son || image === daughter) children.push(x);
+        if (image === supper) supperDraws++;
+      },
       createRadialGradient: () => ({ addColorStop() {} }),
     }, { get: (target, name) => target[name] ?? (() => {}) });
-    drawStoryIllustration(ctx, { idle: {}, 'kid-son': son, 'kid-daughter': daughter }, kind, elapsed, reducedMotion);
+    drawStoryIllustration(ctx, { idle: {}, 'kid-son': son, 'kid-daughter': daughter, 'villa-supper': supper },
+      kind, elapsed, reducedMotion);
     assert.equal(children.length, 2);
+    assert.equal(supperDraws, Number(kind === 'meal'));
     return children;
   }
   const start = positions('reunion', 0, false);
@@ -338,31 +344,49 @@ test('the reunion and ending illustrations reuse the children sprites and respec
   }
 });
 
-test('all Germania placeholders ship with final names, donor documentation and replacement paths', () => {
-  const bots = ['alamanni-warrior-bot', 'forest-bot', 'marsh-bot', 'hillfort-guard-bot', 'king-gibuld'];
+test('Germania and villa art ships under its final names with original WebPs and transparent sprites', () => {
+  const bots = {
+    'alamanni-warrior-bot': 'mountain-bot', 'forest-bot': 'pict-lands-bot', 'marsh-bot': 'wilderness-bot',
+    'hillfort-guard-bot': 'wall-bot', 'king-gibuld': 'nemesis-northman',
+  };
+  const donorRooms = {
+    treverorum: ['alexandria', [2, 3, 4, 5, 6]],
+    'limes-rhine': ['rhine', [2, 4, 5]],
+    'silva-hercynia': ['pict-lands', [1, 2, 3, 4, 5]],
+    teutoburg: ['rhine', [1, 2, 3, 4, 5]],
+    hillfort: ['hadrians-wall', [1, 2, 3, 4, 5]],
+    'hillfort-pits-1': ['burial-mounds-2', [1, 2, 3]],
+    'hillfort-pits-2': ['burial-mounds-3', [1, 2, 3]],
+    villa: ['pict-village', [1, 2, 3]],
+  };
+  const roomDonors = Object.fromEntries(Object.entries(donorRooms).flatMap(([level, [prefix, rooms]]) =>
+    rooms.map((screen, index) => [`${level}-${index + 1}`, `${prefix}-${screen}`])));
   assert.equal(chapterRooms.length, 32);
-  assert.equal(bots.length + CHILD_SPRITES.length, 7);
+  assert.deepEqual(chapterRooms.map(room => room.id), Object.keys(roomDonors));
+  assert.deepEqual(CHILD_SPRITES, ['kid-son', 'kid-daughter']);
+  assert.equal(Object.keys(bots).length + CHILD_SPRITES.length, 7);
   assert(!Object.keys(M.placeholderAssets).some(name => name.startsWith('ending-')));
   const read = path => readFileSync(new URL(path, import.meta.url));
   const notes = read('../PLACEHOLDERS.md').toString().split('\n');
   assert(notes.some(line => line.includes('source-assets/gen8/<name>-raw.jpg')));
   assert(notes.some(line => line.includes('./scripts/optimize-assets --gen8')));
-  for (const [name, meta, background] of [
-    ...chapterRooms.map(room => [room.id, room.background.image, true]),
-    ...bots.map(name => [name, M.bots[name].src, false]),
-    ...CHILD_SPRITES.map(name => [name, M.equipment[name].src, false]),
+  for (const [name, file, sprite, donor] of [
+    ...chapterRooms.map(room => [room.id, room.background.image, null, roomDonors[room.id]]),
+    ...Object.entries(bots).map(([name, donor]) => [name, M.bots[name].src, M.bots[name], donor]),
+    ...CHILD_SPRITES.map(name => [name, M.equipment[name].src, M.equipment[name], 'pict-villager']),
+    ['villa-supper', M.equipment['villa-supper'].src, M.equipment['villa-supper']],
   ]) {
-    const donor = M.placeholderAssets[name];
-    assert(donor && donor !== name, name);
-    assert(notes.some(line => line.startsWith(`| ${name}.webp |`) && line.endsWith(` ${donor}.webp |`)), name);
-    assert.equal(meta, `./assets/${name}.webp`);
+    assert(!Object.hasOwn(M.placeholderAssets, name), name);
+    assert(!notes.some(line => line.startsWith(`| ${name}.webp |`)), name);
+    assert.equal(file, `./assets/${name}.webp`);
     const bytes = read(`../docs/assets/${name}.webp`);
-    assert.equal(bytes.toString('ascii', 8, 16), background ? 'WEBPVP8 ' : 'WEBPVP8X', name);
-    if (background) {
+    if (donor) assert.notDeepEqual(bytes, read(`../docs/assets/${donor}.webp`), name);
+    assert.equal(bytes.toString('ascii', 8, 16), sprite ? 'WEBPVP8X' : 'WEBPVP8 ', name);
+    if (!sprite) {
       assert.deepEqual([bytes.readUInt16LE(26) & 0x3fff, bytes.readUInt16LE(28) & 0x3fff], [960, 540], name);
     } else {
-      assert.deepEqual(bytes, read(`../docs/assets/${donor}.webp`), name);
       assert(bytes[20] & 0x10, name);
+      assert.deepEqual([bytes.readUIntLE(24, 3) + 1, bytes.readUIntLE(27, 3) + 1], [sprite.w, sprite.h], name);
     }
   }
 });

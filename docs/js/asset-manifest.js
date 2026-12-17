@@ -844,22 +844,22 @@ export default {
     },
     "vandal-slaver": {
       "src": "./assets/vandal-slaver.webp",
-      "w": 178,
-      "h": 192
+      "w": 192,
+      "h": 190
     },
     "sibyl-npc": {
       "src": "./assets/sibyl-npc.webp",
-      "w": 178,
+      "w": 177,
       "h": 192
     },
     "smith-npc": {
       "src": "./assets/smith-npc.webp",
-      "w": 256,
-      "h": 253
+      "w": 192,
+      "h": 182
     },
     "signifer-npc": {
       "src": "./assets/signifer-npc.webp",
-      "w": 159,
+      "w": 176,
       "h": 192
     }
   },
@@ -1377,17 +1377,17 @@ export default {
     },
     "masada-bot": {
       "src": "./assets/masada-bot.webp",
-      "w": 192,
-      "h": 186
+      "w": 181,
+      "h": 192
     },
     "arena-champion": {
       "src": "./assets/arena-champion.webp",
-      "w": 224,
-      "h": 219
+      "w": 191,
+      "h": 192
     },
     "gladiator-bot": {
       "src": "./assets/gladiator-bot.webp",
-      "w": 185,
+      "w": 170,
       "h": 192
     },
     "ship-rat-bot": {
@@ -1398,47 +1398,47 @@ export default {
     "meseta-bot": {
       "src": "./assets/meseta-bot.webp",
       "w": 192,
-      "h": 192
+      "h": 191
     },
     "pyrenees-bot": {
       "src": "./assets/pyrenees-bot.webp",
-      "w": 168,
-      "h": 192
+      "w": 192,
+      "h": 191
     },
     "alamanni-warrior-bot": {
       "src": "./assets/alamanni-warrior-bot.webp",
-      "w": 168,
+      "w": 183,
       "h": 192
     },
     "forest-bot": {
       "src": "./assets/forest-bot.webp",
-      "w": 180,
+      "w": 178,
       "h": 192
     },
     "marsh-bot": {
       "src": "./assets/marsh-bot.webp",
-      "w": 189,
+      "w": 172,
       "h": 192
     },
     "hillfort-guard-bot": {
       "src": "./assets/hillfort-guard-bot.webp",
-      "w": 177,
-      "h": 192
+      "w": 192,
+      "h": 190
     },
     "king-gibuld": {
       "src": "./assets/king-gibuld.webp",
-      "w": 224,
-      "h": 219
+      "w": 192,
+      "h": 163
     },
     "sibyl-cave-bot": {
       "src": "./assets/sibyl-cave-bot.webp",
-      "w": 167,
+      "w": 173,
       "h": 192
     },
     "mine-bot": {
       "src": "./assets/mine-bot.webp",
       "w": 192,
-      "h": 186
+      "h": 178
     }
   },
   "equipment": {
@@ -1480,57 +1480,62 @@ export default {
     "lorica-x-fretensis": {
       "src": "./assets/lorica-x-fretensis.webp",
       "w": 192,
-      "h": 183
+      "h": 187
     },
     "rudis": {
       "src": "./assets/rudis.webp",
-      "w": 179,
+      "w": 178,
       "h": 192
     },
     "kid-son": {
       "src": "./assets/kid-son.webp",
-      "w": 178,
+      "w": 134,
       "h": 192
     },
     "kid-daughter": {
       "src": "./assets/kid-daughter.webp",
-      "w": 178,
+      "w": 147,
       "h": 192
     },
     "ability-ward": {
       "src": "./assets/ability-ward.webp",
-      "w": 94,
-      "h": 96
+      "w": 192,
+      "h": 183
     },
     "ability-draught": {
       "src": "./assets/ability-draught.webp",
-      "w": 96,
-      "h": 84
+      "w": 134,
+      "h": 192
     },
     "ability-fleet-foot": {
       "src": "./assets/ability-fleet-foot.webp",
-      "w": 179,
+      "w": 172,
       "h": 192
     },
     "ability-standard": {
       "src": "./assets/ability-standard.webp",
-      "w": 119,
-      "h": 252
+      "w": 169,
+      "h": 192
     },
     "gilded-lorica": {
       "src": "./assets/gilded-lorica.webp",
-      "w": 192,
-      "h": 183
+      "w": 185,
+      "h": 192
     },
     "iron-ore": {
       "src": "./assets/iron-ore.webp",
-      "w": 144,
-      "h": 134
+      "w": 192,
+      "h": 138
     },
     "legion-standard": {
       "src": "./assets/legion-standard.webp",
-      "w": 119,
-      "h": 252
+      "w": 93,
+      "h": 192
+    },
+    "villa-supper": {
+      "src": "./assets/villa-supper.webp",
+      "w": 192,
+      "h": 73
     }
   },
   "magicBlade": {
@@ -1543,136 +1548,5 @@ export default {
       "./assets/magic-idle-4.webp"
     ]
   },
-  "placeholderAssets": {
-    "caesarea-1": "carthage-1",
-    "caesarea-2": "carthage-2",
-    "caesarea-3": "carthage-3",
-    "caesarea-4": "carthage-4",
-    "caesarea-5": "carthage-5",
-    "judaean-hills-1": "highlands-1",
-    "judaean-hills-2": "highlands-2",
-    "judaean-hills-3": "highlands-3",
-    "judaean-hills-4": "highlands-4",
-    "judaean-hills-5": "highlands-5",
-    "hierosolyma-1": "gaul-coast-1",
-    "hierosolyma-2": "gaul-coast-2",
-    "hierosolyma-3": "gaul-coast-3",
-    "hierosolyma-4": "gaul-coast-4",
-    "hierosolyma-5": "gaul-coast-5",
-    "praetorium-prison-1-1": "burial-mounds-1-1",
-    "praetorium-prison-1-2": "burial-mounds-1-2",
-    "praetorium-prison-1-3": "burial-mounds-1-3",
-    "praetorium-prison-2-1": "burial-mounds-3-1",
-    "praetorium-prison-2-2": "burial-mounds-3-2",
-    "praetorium-prison-2-3": "burial-mounds-3-3",
-    "wilderness-1": "desert-1",
-    "wilderness-2": "desert-2",
-    "wilderness-3": "desert-3",
-    "wilderness-4": "desert-4",
-    "wilderness-5": "desert-5",
-    "masada-1-1": "pyramid-d1-1",
-    "masada-1-2": "pyramid-d1-2",
-    "masada-1-3": "pyramid-d1-3",
-    "masada-2-1": "pyramid-d2-1",
-    "masada-2-2": "pyramid-d2-2",
-    "masada-2-3": "pyramid-d2-3",
-    "vandal-slaver": "pict-villager",
-    "masada-bot": "barrow-guardian-bot",
-    "lorica-x-fretensis": "pyramid-armor",
-    "slave-ship-1": "dungeon-4",
-    "slave-ship-2": "dungeon-5",
-    "slave-ship-3": "dungeon-6",
-    "emerita-arena-1": "alexandria-3",
-    "arena-cells-1-1": "burial-mounds-1-1",
-    "arena-cells-1-2": "burial-mounds-1-2",
-    "arena-cells-1-3": "burial-mounds-1-3",
-    "arena-cells-2-1": "burial-mounds-3-1",
-    "arena-cells-2-2": "burial-mounds-3-2",
-    "arena-cells-2-3": "burial-mounds-3-3",
-    "emerita-1": "alexandria-2",
-    "emerita-2": "alexandria-3",
-    "emerita-3": "alexandria-4",
-    "emerita-4": "alexandria-5",
-    "emerita-5": "alexandria-6",
-    "iter-emerita-1": "highlands-1",
-    "iter-emerita-2": "highlands-2",
-    "iter-emerita-3": "highlands-3",
-    "iter-emerita-4": "highlands-4",
-    "iter-emerita-5": "highlands-5",
-    "pyrenaei-1": "gaul-pass-1",
-    "pyrenaei-2": "gaul-pass-2",
-    "pyrenaei-3": "gaul-pass-3",
-    "pyrenaei-4": "gaul-pass-4",
-    "pyrenaei-5": "gaul-pass-5",
-    "arena-champion": "nemesis-northman",
-    "gladiator-bot": "city-guard-bot",
-    "ship-rat-bot": "cistern-rat-bot",
-    "meseta-bot": "highlands-bot",
-    "pyrenees-bot": "mountain-bot",
-    "rudis": "magic-sword",
-    "treverorum-1": "alexandria-2",
-    "treverorum-2": "alexandria-3",
-    "treverorum-3": "alexandria-4",
-    "treverorum-4": "alexandria-5",
-    "treverorum-5": "alexandria-6",
-    "limes-rhine-1": "rhine-2",
-    "limes-rhine-2": "rhine-4",
-    "limes-rhine-3": "rhine-5",
-    "silva-hercynia-1": "pict-lands-1",
-    "silva-hercynia-2": "pict-lands-2",
-    "silva-hercynia-3": "pict-lands-3",
-    "silva-hercynia-4": "pict-lands-4",
-    "silva-hercynia-5": "pict-lands-5",
-    "teutoburg-1": "rhine-1",
-    "teutoburg-2": "rhine-2",
-    "teutoburg-3": "rhine-3",
-    "teutoburg-4": "rhine-4",
-    "teutoburg-5": "rhine-5",
-    "hillfort-1": "hadrians-wall-1",
-    "hillfort-2": "hadrians-wall-2",
-    "hillfort-3": "hadrians-wall-3",
-    "hillfort-4": "hadrians-wall-4",
-    "hillfort-5": "hadrians-wall-5",
-    "hillfort-pits-1-1": "burial-mounds-2-1",
-    "hillfort-pits-1-2": "burial-mounds-2-2",
-    "hillfort-pits-1-3": "burial-mounds-2-3",
-    "hillfort-pits-2-1": "burial-mounds-3-1",
-    "hillfort-pits-2-2": "burial-mounds-3-2",
-    "hillfort-pits-2-3": "burial-mounds-3-3",
-    "villa-1": "pict-village-1",
-    "villa-2": "pict-village-2",
-    "villa-3": "pict-village-3",
-    "alamanni-warrior-bot": "mountain-bot",
-    "forest-bot": "pict-lands-bot",
-    "marsh-bot": "wilderness-bot",
-    "hillfort-guard-bot": "wall-bot",
-    "king-gibuld": "nemesis-northman",
-    "kid-son": "pict-villager",
-    "kid-daughter": "pict-villager",
-    "sibyl-cave-1-1": "burial-mounds-1-1",
-    "sibyl-cave-1-2": "burial-mounds-1-2",
-    "sibyl-cave-1-3": "burial-mounds-1-3",
-    "sibyl-cave-2-1": "burial-mounds-2-1",
-    "sibyl-cave-2-2": "burial-mounds-2-2",
-    "sibyl-cave-2-3": "burial-mounds-2-3",
-    "mine-1-1": "burial-mounds-2-1",
-    "mine-1-2": "burial-mounds-2-2",
-    "mine-1-3": "burial-mounds-2-3",
-    "mine-2-1": "burial-mounds-3-1",
-    "mine-2-2": "burial-mounds-3-2",
-    "mine-2-3": "burial-mounds-3-3",
-    "fabrica-1": "alexandria-2",
-    "sibyl-npc": "pict-villager",
-    "smith-npc": "merchant-bot",
-    "signifer-npc": "roman-soldier",
-    "sibyl-cave-bot": "barrow-wight-bot",
-    "mine-bot": "barrow-guardian-bot",
-    "ability-ward": "shield-heart-icon",
-    "ability-draught": "heart",
-    "ability-fleet-foot": "magic-sword",
-    "ability-standard": "door-sign",
-    "gilded-lorica": "lorica-x-fretensis",
-    "iron-ore": "armor-pickup",
-    "legion-standard": "door-sign"
-  }
+  "placeholderAssets": {}
 };

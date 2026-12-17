@@ -188,7 +188,11 @@ for (const [depth, upperId] of [[2, 'dungeon'], [3, 'dungeon2']]) {
     assert(sc.solids.length > 1 || (depth === 3 && i === 5), `${id}: missing platforms`);
   }
 }
-assert.equal(screenAt(LEVELS.dungeon3, 5).doors.length, 0, 'the sealed crypt has no onward door');
+const sealedCrypt = screenAt(LEVELS.dungeon3, 5);
+assert.equal(sealedCrypt.doors.length, 0, 'the sealed crypt has no onward door');
+assert.equal(sealedCrypt.enemies.max, 0, `${sealedCrypt.id}: expected zero enemy slots`);
+assert.equal(sealedCrypt.enemies.lanes.length, 0, `${sealedCrypt.id}: expected no enemy spawn lanes`);
+console.log(`PASS ${sealedCrypt.id} has no enemy spawns`);
 console.log('PASS deeper dungeon room art, platforms, stairs, return links, hearts and flags');
 
 const { alps, fields } = LEVELS;
@@ -275,6 +279,27 @@ const chasm = screenAt(heights, 3);
 assert(chasm.solids.some((s, i) => s.x1 < chasm.solids[i + 1]?.x0));
 assert.equal(chasm.hearts.length, 1);
 console.log('PASS mountain trail art, links, summit chasm, bridges, rosters and palisade');
+
+const gaulCoast = LEVELS['gaul-coast'];
+const harbour = screenAt(gaulCoast, 4);
+const [avitus] = harbour.doors.filter(door => door.shop);
+assert.equal(harbour.id, 'gaul-coast-5');
+assert.equal(harbour.coins.length, 0, 'gaul-coast-5 must have no coin pickups');
+assert.equal(avitus.shop.name, 'Avitus');
+assert.equal(avitus.kind, 'merchant-bot');
+assert.equal(avitus.target, null);
+assert.equal(harbour.enemies.max, 0);
+assert(harbour.solids.some(s => s.top === avitus.y && s.x0 <= avitus.x - avitus.w / 2 &&
+  s.x1 >= avitus.x + avitus.w / 2), 'Avitus needs room for the full stall');
+const clearOfAvitus = ({ x, y, w = 0 }) => y !== avitus.y || Math.abs(x - avitus.x) >= (avitus.w + w) / 2;
+for (const point of [...Object.values(harbour.respawn), ...Object.values(gaulCoast.entries).filter(e => e.screen === 4),
+  edgePoint(harbour, 'left'), edgePoint(harbour, 'right'), harbour.flag]) {
+  assert(clearOfAvitus({ ...point, w: 2 * PLAYER_W }), 'Avitus overlaps an arrival or checkpoint');
+}
+for (const door of [...harbour.doors, harbour.port].filter(door => door !== avitus)) {
+  assert(clearOfAvitus({ ...door, w: door.w + 2 * PLAYER_W }), `Avitus overlaps the ${door.id} interaction`);
+}
+console.log('PASS Gaul harbour has no coin pickups and Avitus has safe footing and clear routes');
 
 const heartIds = new Set();
 for (const sc of SCREENS) {
@@ -364,10 +389,10 @@ for (const sc of SCREENS) {
   for (const dir of [1, -1]) {
     const path = dir > 0 ? solids : [...solids].reverse();
     const label = `${id} ${dir > 0 ? 'left to right' : 'right to left'}`;
-    // The conservative single-jump limits apply to floor-only routes.
-    // Shelves can overlap or be reached by reversing off a wall face.
-    const floorOnly = solids.every(s => s.bottom == null);
-    for (let i = 1; floorOnly && i < path.length; i++) {
+    // Keep a margin on floor-only routes and the Abyss Crypts return climb.
+    // Other shelves can overlap or be reached by reversing off a wall face.
+    const checkJumpMargin = id === 'dungeon3-5' || solids.every(s => s.bottom == null);
+    for (let i = 1; checkJumpMargin && i < path.length; i++) {
       const from = path[i - 1], to = path[i];
       const rise = from.top - to.top;
       const gap = dir > 0 ? to.x0 - from.x1 : from.x0 - to.x1;

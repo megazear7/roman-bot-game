@@ -261,11 +261,42 @@ test('the cistern escape and Vandal capture save the hero in the slave ship hold
 });
 
 const lorica = 'lorica-x-fretensis';
+
+test('a released Chapter I save can board the ship through the cisterns without replaying its capture', () => {
+  const docks = { level: 'caesarea', screen: 'caesarea-1', x: 251, y: 432 };
+  const g = fresh({
+    location: { ...docks, facing: 'right' },
+    checkpoint: docks,
+    unlockedRoutes: ['caesarea-passage', 'praetorium-entered', 'judaea-complete'],
+    storiesSeen: ['caesarea-arrival', 'zenon-confession', 'praetorium-betrayal',
+      'cistern-escape', 'vandal-capture', 'judaea-story-continues'],
+  });
+  tick(g);
+  assert.equal(g.screen.id, docks.screen);
+  assert.equal(reopenStory(g)?.id, 'judaea-story-continues');
+  dismissStory(g);
+
+  assert(goToLevel(g, 'hierosolyma', 'praetorium-gate'));
+  assert(travelDoor(g, 'praetorium-gate'));
+  settle(g);
+  assert.equal(g.level.id, 'praetorium-prison-1');
+  const outlet = screenAt(LEVELS['praetorium-prison-2'], 2).doors.find(door => door.id === 'cistern-exit');
+  visit(g, 'praetorium-prison-2', 2, outlet);
+  hold(g, outlet);
+  settle(g);
+  assert.equal(g.screen.id, 'slave-ship-1');
+  assert.equal(g.capture, null);
+  tick(g);
+  readStory(g, 'slave-ship');
+  assert.equal(g.checkpoint.screen, 'slave-ship-1');
+});
+
 const allArmors = ['armor', 'pyramid-armor', lorica];
 const shieldedHearts = g => [0, 1, 2].filter(i => heartIsShielded(g, i));
 
 function fall(g) {
   g.player.y = H + 111;
+  g.player.vy = 0;
   tick(g);
 }
 
@@ -340,8 +371,9 @@ test('the Masada pickup and its intact and broken shield states persist only in 
   const { saved, other } = slots(g);
   const room = screenAt(LEVELS['masada-2'], 2);
   const item = room.items[0];
-  visit(g, 'masada-2', 2, { x: item.x, y: 352, facing: 'right' });
-  tick(g);
+  visit(g, 'masada-2', 2, { ...room.respawn.left, x: item.x });
+  tick(g, { jumpHeld: true });
+  for (let i = 0; i < 90 && !g.story; i++) tick(g);
   assert(g.inventory.has(lorica));
   readStory(g, 'masada-lorica');
   assert.equal(saved().thirdShield, true);
@@ -364,18 +396,10 @@ test('the Masada pickup and its intact and broken shield states persist only in 
 
 const asset = name => readFileSync(new URL(`../docs/assets/${name}.webp`, import.meta.url));
 
-test('all 35 placeholders ship under their final filenames and the seven supplied sprites have alpha', () => {
-  const placeholderSprites = { 'vandal-slaver': 'doors', 'lorica-x-fretensis': 'equipment', 'masada-bot': 'bots' };
+test('all 32 Judaea backgrounds and ten transparent sprites ship under their final names', () => {
   const rooms = Object.keys(regions).flatMap(level => LEVELS[level].screens);
   assert.equal(rooms.length, 32);
-  const notes = readFileSync(new URL('../PLACEHOLDERS.md', import.meta.url), 'utf8');
-  for (const name of [...rooms, ...Object.keys(placeholderSprites)]) {
-    const original = M.placeholderAssets[name];
-    assert(original, name);
-    assert(notes.split('\n').some(line => line.startsWith(`| ${name}.webp |`) &&
-      line.endsWith(` ${original}.webp |`)), name);
-    assert.deepEqual(asset(name), asset(original));
-  }
+  for (const name of rooms) assert(!Object.hasOwn(M.placeholderAssets, name), name);
   for (const name of rooms) {
     const bytes = asset(name);
     assert.equal(M.backgrounds[name].image, `./assets/${name}.webp`);
@@ -385,11 +409,35 @@ test('all 35 placeholders ship under their final filenames and the seven supplie
   const realSprites = {
     'zenon-trader': 'doors', 'caesarea-bot': 'bots', 'judaean-hills-bot': 'bots', 'city-guard-bot': 'bots',
     'prison-bot': 'bots', 'cistern-rat-bot': 'bots', 'wilderness-bot': 'bots',
+    'vandal-slaver': 'doors', 'lorica-x-fretensis': 'equipment', 'masada-bot': 'bots',
   };
-  for (const [name, group] of Object.entries({ ...placeholderSprites, ...realSprites })) {
+  for (const [name, group] of Object.entries(realSprites)) {
+    assert(!Object.hasOwn(M.placeholderAssets, name), name);
     const bytes = asset(name);
-    assert.equal(M[group][name].src, `./assets/${name}.webp`);
+    const { src, w, h } = M[group][name];
+    assert.equal(src, `./assets/${name}.webp`);
     assert.equal(bytes.toString('ascii', 8, 16), 'WEBPVP8X');
     assert(bytes[20] & 0x10, `${name} needs transparency`);
+    assert.deepEqual([bytes.readUIntLE(24, 3) + 1, bytes.readUIntLE(27, 3) + 1], [w, h]);
   }
+});
+
+test('placeholder-era saves keep their Judaea location, checkpoint, return and patrols', () => {
+  const g = fresh({
+    location: { level: 'masada-1', screen: 'masada-1-1', x: 800, y: 427, facing: 'right' },
+    respawn: { x: 90, y: 427, facing: 'right' },
+    checkpoint: { level: 'praetorium-prison-1', screen: 'praetorium-prison-1-1', x: 243, y: 462 },
+    travelStack: [{ level: 'wilderness', entry: { screen: 4, x: 800, y: 445, facing: 'left' } }],
+    enemies: [null, { tier: 'masada-bot', lane: 2, hp: 3, x: 880, y: 427, min: 764, max: 929,
+      dir: -1, speed: 105, phase: 0, spawnT: 0 }],
+  });
+  const floor = g.screen.solids[0].top;
+  const cell = screenAt(LEVELS['praetorium-prison-1'], 0);
+  const returnRoom = screenAt(LEVELS.wilderness, 4);
+  assert.deepEqual([g.screen.id, g.player.x, g.player.y], ['masada-1-1', 800, floor]);
+  assert.deepEqual(g.respawn, { x: 90, y: floor, facing: 'right' });
+  assert.deepEqual(g.checkpoint, { ...cell.flag, level: 'praetorium-prison-1', screen: cell.id });
+  assert.deepEqual(g.travelStack[0].entry, { screen: 4, x: 800, y: returnRoom.solids[0].top, facing: 'left' });
+  assert.equal(g.enemies[0].alive, false);
+  assert.deepEqual([g.enemies[1].x, g.enemies[1].y, g.enemies[1].hp], [880, floor, 3]);
 });

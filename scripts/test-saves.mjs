@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  cancelGameplayInput, captureProgress, createGame, goToLevel, readLegacyProgress, restoreProgress, travelEdge, update,
+  cancelGameplayInput, captureProgress, COIN_LOSS_DURATION, createGame, goToLevel, readLegacyProgress,
+  restoreProgress, startGame, travelEdge, update,
 } from '../docs/js/game.js';
 import { enemySpawn, ENEMY_TIERS } from '../docs/js/enemy-tiers.js';
 import { createInput } from '../docs/js/input.js';
 import { ADJECTIVES, NOUNS, createSaveStore, pickSaveName, SAVE_KEY } from '../docs/js/saves.js';
-import { LEVELS, screenAt, START } from '../docs/js/screens.js';
+import { H, LEVELS, screenAt, START } from '../docs/js/screens.js';
 import { edgePoint, STEP } from '../docs/js/world.js';
 
 function memoryStorage() {
@@ -132,6 +133,65 @@ test('loading restores a run and a new game clears all of its progress', () => {
   assert.equal(game.checkpoint, null);
   assert.equal(game.spawnTimer, -1);
   assert.equal(saves.load(id).progress.score, 35);
+});
+
+for (const [coins, kept] of [[6, 3], [5, 3], [0, 0], [1, 1]]) {
+  test(`dying with ${coins} coins saves ${kept} and animates the loss after restart`, () => {
+    globalThis.navigator ??= {};
+    const storage = memoryStorage();
+    const saves = createSaveStore(storage);
+    const id = saves.create({ coinCount: coins, lives: 2 });
+    const other = saves.create({ coinCount: 19 });
+    const g = createGame({ legacy: false });
+    g.onProgress = () => saves.update(id, captureProgress(g));
+    restoreProgress(g, saves.load(id).progress);
+
+    g.player.y = H + 120;
+    update(g, STEP, { moveX: 0 });
+    assert.equal(g.lives, 1);
+    assert.equal(g.coinCount, coins, 'a nonfatal fall only costs a heart');
+    assert.equal(g.coinLossFx, null);
+
+    g.player.y = H + 120;
+    update(g, STEP, { moveX: 0 });
+    assert(g.player.dead);
+    assert.equal(g.coinCount, kept);
+    assert.equal(saves.load(id).progress.coinCount, kept);
+    assert.equal(g.coinLossFx, null, 'the effect waits for respawn');
+    for (let i = 0; i < 120; i++) update(g, STEP, { moveX: 0 });
+    assert.equal(g.state, 'over');
+    assert.equal(g.coinLossFx, null);
+
+    const reloaded = createSaveStore(storage);
+    restoreProgress(g, reloaded.load(id).progress);
+    assert.equal(g.coinCount, kept, 'reloading game over does not deduct again');
+    startGame(g);
+    assert.equal(g.state, 'playing');
+    assert(!g.player.dead);
+    assert.equal(g.coinCount, kept);
+    const lost = coins - kept;
+    assert.deepEqual(g.coinLossFx, lost ? { lost, startedAt: g.time } : null);
+    assert.equal(reloaded.load(id).progress.coinCount, kept);
+    assert.equal(reloaded.load(id).progress.coinsLostOnDeath, undefined);
+    assert.equal(reloaded.load(other).progress.coinCount, 19);
+
+    const x = g.player.x;
+    update(g, STEP, { moveX: 1, attack: true });
+    assert(g.player.x > x && g.player.attackT === 0, 'the effect does not block movement or attacks');
+    assert.equal(!!g.coinLossFx, lost > 0);
+    for (let t = 0; t <= COIN_LOSS_DURATION; t += STEP) update(g, STEP, { moveX: 0 });
+    assert.equal(g.coinLossFx, null);
+  });
+}
+
+test('an existing game-over save settles its coin penalty once on load', () => {
+  const g = createGame({ legacy: false });
+  restoreProgress(g, { coinCount: 7, lives: 0 });
+  assert.equal(g.coinCount, 4);
+  restoreProgress(g, captureProgress(g));
+  assert.equal(g.coinCount, 4);
+  startGame(g);
+  assert.equal(g.coinLossFx.lost, 3);
 });
 
 test('screen changes autosave safe arrivals and commit route history at the fade midpoint', () => {

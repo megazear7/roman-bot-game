@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  beginIntro, buyAbility, canBuyAbility, captureProgress, createGame, giveItem, goToLevel, handoffItem, removeItem,
+  beginIntro, buyAbility, buyService, canBuyAbility, captureProgress, closeInteraction, createGame, giveItem, goToLevel, handoffItem, nearbyHoldTarget, removeItem,
   restoreProgress, skipIntro, startGame, travelDoor, travelEdge, update,
 } from '../docs/js/game.js';
 import { createInventoryDialog, createTradeDialog } from '../docs/js/inventory.js';
@@ -63,6 +63,57 @@ test('inventory grants and removals autosave and stay isolated across slots', ()
   assert(removeItem(g, grailId));
   assert(!removeItem(g, grailId));
   assert.deepEqual(createSaveStore(storage).load(first).progress.inventory, []);
+});
+
+test('Avitus sells Alexandria-priced healing and both repairs, with purchases saved per slot', () => {
+  const storage = memoryStorage();
+  const saves = createSaveStore(storage);
+  const level = LEVELS['gaul-coast'];
+  const harbour = screenAt(level, 4);
+  const avitus = harbour.doors.find(door => door.id === 'avitus');
+  const damaged = {
+    location: { level: level.id, screen: harbour.id, x: avitus.x, y: avitus.y },
+    storiesSeen: harbour.stories.map(story => story.id),
+    lives: 2, coinCount: 24, inventory: ['armor', 'pyramid-armor'], shield: false, secondShield: false,
+  };
+  const id = saves.create(damaged);
+  const other = saves.create(damaged);
+  const g = createGame({ legacy: false });
+  restoreProgress(g, saves.load(id).progress);
+  g.onProgress = () => saves.update(id, captureProgress(g));
+  assert(!buyService(g, 'heal') && !buyService(g, 'repair'));
+  assert.equal(nearbyHoldTarget(g), avitus);
+  for (let i = 0; i < 2 / STEP && !g.interaction; i++) tick(g, { doorHeld: true });
+  assert.deepEqual(g.interaction, { kind: 'shop', name: 'Avitus' });
+
+  const { x, y } = g.player;
+  tick(g, { moveX: 1, jumpHeld: true, attack: true });
+  assert.equal(g.player.x, x);
+  assert.equal(g.player.y, y);
+  assert(g.player.attackT > 1);
+  assert(!travelEdge(g, 'left'));
+
+  assert(buyService(g, 'heal'));
+  assert.equal(g.lives, 3);
+  assert.equal(g.coinCount, 14);
+  assert(!buyService(g, 'heal'), 'a full player cannot buy another heart');
+  assert(buyService(g, 'repair'));
+  assert.equal(g.coinCount, 9);
+  assert(g.shield && !g.secondShield);
+  assert(buyService(g, 'repair'));
+  assert.equal(g.coinCount, 4);
+  assert(g.shield && g.secondShield);
+  assert(!buyService(g, 'repair'));
+  closeInteraction(g);
+
+  const reloaded = createSaveStore(storage);
+  restoreProgress(g, reloaded.load(id).progress);
+  assert.equal(g.screen, harbour);
+  assert.equal(g.coinCount, 4);
+  assert.equal(g.lives, 3);
+  assert(g.shield && g.secondShield);
+  assert.equal(g.interaction, null);
+  assert.deepEqual(reloaded.load(other).progress, damaged);
 });
 
 test('real inputs reach the Grail from Rome and pickup is permanent after handoff', () => {
@@ -312,9 +363,14 @@ test('merchant and coastal dialogs hold input through their opening and closing 
   });
   window.addEventListener('keydown', () => signals.push('gameplay'));
   const key = name => window.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { key: name }));
-  dialog.show({ kind: 'shop' });
+  dialog.show({ kind: 'shop', name: 'Avitus' });
   assert.deepEqual(animations[0].frames, [{ opacity: 0 }, { opacity: 1 }]);
+  assert.equal(elements['trade-heading'].textContent, 'Avitus');
+  assert.equal(elements['trade-heal'].textContent, 'Restore a heart · 10 coins');
+  assert.equal(elements['trade-repair'].textContent, 'Repair shield · 5 coins');
   assert.equal(document.activeElement, elements['trade-heading']);
+  key('ArrowRight');
+  assert.deepEqual(signals, ['pause']);
   key('Tab');
   assert.equal(document.activeElement, elements['trade-heal']);
   elements['trade-heal'].dispatchEvent(new Event('click'));

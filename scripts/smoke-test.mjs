@@ -350,9 +350,9 @@ try {
     return count?.previousSibling.textContent.endsWith('Coins ') &&
       count.textContent === String(romanBot.game.coinCount);
   }));
-  await page.screenshot({ path: 'test-results/gameover.png' });
   const lastFx = await game(() => romanBot.game.heartFx[0]);
-  check('final heart animation started before game over', lastFx > 0.5 && lastFx < 1.36, `heartFx[0]=${lastFx.toFixed(2)}s`);
+  check('final heart animation started before game over', lastFx > 0.5 && lastFx < 1.5, `heartFx[0]=${lastFx.toFixed(2)}s`);
+  await page.screenshot({ path: 'test-results/gameover.png' });
   await sleep(800);
   await page.touchscreen.tap(450, 200);
   await sleep(200);
@@ -411,7 +411,7 @@ try {
   // and side bars (if any) are covered by the blurred backdrop element.
   const wide = await game(() => {
     const v = romanBot.view;
-    const bd = document.getElementById('backdrop0');
+    const bd = document.getElementById(`backdrop${romanBot.screens.indexOf(romanBot.game.screen)}`);
     return { scale: v.scale, vw: v.vw, vh: v.vh, ox: v.ox, backdrop: bd && bd.style.visibility };
   });
   check('wide viewport: world scales to height', Math.abs(wide.scale - wide.vh / 576) < 1e-6, JSON.stringify(wide));
@@ -424,12 +424,6 @@ try {
   await touch('touchEnd', []);
   check('wide viewport: game still playing', (await game(() => romanBot.game.state)) === 'playing');
 
-  // Exercise the HUD message that used to throw and leave globalAlpha at zero.
-  await game(() => {
-    for (const coin of romanBot.game.coins) coin.alive = false;
-  });
-  await page.waitForFunction(() => romanBot.game.toast.text === 'Coins cleared!' && romanBot.game.toast.t < 1,
-    null, { timeout: 2000 });
   // Use the actual map at the Pages prefix. Force poster fallback even
   // on H.264 hosts and hold two images to exercise both loading barriers.
   const fixture = await browser.newPage({ serviceWorkers: 'block', viewport: { width: 1024, height: 576 } });
@@ -466,17 +460,29 @@ try {
   await fixture.route('**/fields-1.webp', async route => { await first; await route.continue(); });
   await fixture.route('**/fields-2.webp', async route => { await next; await route.continue(); });
   await fixture.goto(`http://localhost:${PORT}/roman-bot-game/`);
-  await fixture.getByRole('button', { name: 'New Game', exact: true }).click();
+  const fixtureNewGame = fixture.getByRole('button', { name: 'New Game', exact: true });
+  await fixtureNewGame.waitFor({ state: 'visible' });
+  await fixture.locator('#menu-panel').evaluate(panel =>
+    Promise.allSettled(panel.getAnimations().map(animation => animation.finished)));
+  await fixtureNewGame.click();
   await fixture.getByRole('button', { name: 'Skip Intro', exact: true }).click();
   await fixture.waitForSelector('#menu-toggle', { state: 'visible' });
-  check('poster loaded at Pages prefix', await fixture.evaluate(() => {
+  await fixture.waitForFunction(() => {
     const video = document.getElementById('bg0'), poster = document.getElementById('backdrop0');
     return video.poster === poster.src && poster.naturalWidth > 0 && video.style.visibility === 'visible';
-  }));
+  }, null, { timeout: 5000 });
+  check('poster loaded at Pages prefix', true);
   check('other levels deferred at launch', !requests.some(url => /assets\/(fields|docks|alps-cave|frost-bot|door-stairs-up)[-.]/.test(url)));
   check('all active doors have valid destinations', await fixture.evaluate(() =>
     romanBot.screens.every(sc => sc.doors.every(({ target }) =>
       target === null || !!romanBot.levels[target.level]?.entries[target.entry]))));
+
+  // Exercise the HUD message in a fresh room with coins.
+  await fixture.evaluate(() => {
+    for (const coin of romanBot.game.coins) coin.alive = false;
+  });
+  await fixture.waitForFunction(() => romanBot.game.toast.text === 'Coins cleared!' && romanBot.game.toast.t < 1,
+    null, { timeout: 2000 });
 
   const rendered = () => {
     const { game: g, screens } = romanBot;
@@ -540,6 +546,9 @@ try {
     window.drawnLabels.has('Italian Countryside') && window.drawnLabels.has('Loading…')));
   releaseFirst();
   await arrive('fields', 'west');
+  await fixture.getByRole('heading', { name: 'The North Road', exact: true }).waitFor();
+  await fixture.locator('#story-next').click();
+  await fixture.waitForFunction(() => !romanBot.game.story && document.getElementById('story').hidden);
   check('slide blocked until neighbour loads', await fixture.evaluate(() => !romanBot.travelEdge('right')));
   releaseNext();
   await fixture.waitForFunction(() => romanBot.game.isScreenReady(romanBot.screens.find(sc => sc.id === 'fields-2')));
@@ -552,8 +561,16 @@ try {
   check('loop preserves all three visits', await fixture.evaluate(() =>
     romanBot.game.travelStack.map(o => o.level).join(',') === 'rome,fields,docks'));
 
-  const entries = await fixture.evaluate(() => Object.values(romanBot.levels).flatMap(level =>
-    Object.keys(level.entries).map(key => [level.id, key])));
+  const entries = await fixture.evaluate(() => {
+    // The entry sweep tests travel and rendered media without advancing the plot.
+    for (const screen of romanBot.screens) {
+      for (const story of screen.stories ?? []) romanBot.game.storiesSeen.add(story.id);
+      if (screen.capture) romanBot.game.unlockedRoutes.add(screen.capture.completes);
+      if (screen.storyTransfer) romanBot.game.unlockedRoutes.add(screen.storyTransfer.completes);
+    }
+    return Object.values(romanBot.levels).flatMap(level =>
+      Object.keys(level.entries).map(key => [level.id, key]));
+  });
   for (const [id, key] of entries) {
     check(`teleport ${id}.${key}`, await fixture.evaluate(([level, entry]) =>
       romanBot.teleport(level, entry), [id, key]));

@@ -101,6 +101,7 @@ const storyDialog = createStoryDialog({
     if (kind) {
       storyArtContext?.clearRect(0, 0, storyArt.width, storyArt.height);
       loadChildren().catch(() => { /* keep the parchment readable if artwork fails */ });
+      if (kind === 'meal') loadVillaSupper();
     }
   },
   resume: resumePlay,
@@ -222,6 +223,11 @@ function loadChildren() {
   return Promise.all(CHILD_SPRITES.map(key => loadScreenSprite(key, M.equipment[key].src)));
 }
 
+function loadVillaSupper() {
+  return loadScreenSprite('villa-supper', M.equipment['villa-supper'].src)
+    .catch(() => { /* keep the villa and cinematic playable if the prop fails to load */ });
+}
+
 // Decode the full-size still or video poster before revealing a new
 // screen. An unsupported or slow video never blocks play.
 const loading = new Map();
@@ -251,6 +257,7 @@ function loadBackground(screen) {
     ...(screen.soldiers ? [loadScreenSprite('roman-soldier', M.equipment['roman-soldier'].src)] : []),
     ...(screen.capture ? [loadScreenSprite(screen.capture.sprite.src, screen.capture.sprite.src)] : []),
     ...(screen.children || screen.meal ? [loadChildren().catch(() => { /* the story can retry the artwork */ })] : []),
+    ...(screen.meal ? [loadVillaSupper()] : []),
     ...enemySheets.map(src => loadScreenSprite(src, src)),
     ...damageSheets.map(src => loadScreenSprite(src, src).catch(() => { /* draw the crack overlay */ })),
   ]).then(() => {

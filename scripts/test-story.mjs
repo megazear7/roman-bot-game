@@ -363,6 +363,38 @@ test('the ending advances through five cards, restores villa free play, and can 
   assert.deepEqual(animations, []);
 });
 
+test('the Story button browses seen Judaea parchments without changing the save', t => {
+  const { elements } = storyElements(t, []);
+  const game = gameWithProgress({
+    location: { level: 'caesarea', screen: 'caesarea-1', x: 251, y: 432, facing: 'right' },
+    storiesSeen: ['rhine-deserter', 'caesarea-arrival', 'judaea-story-continues'],
+    unlockedRoutes: ['caesarea-passage', 'judaea-complete'],
+  });
+  game.onProgress = () => assert.fail('browsing wrote progress');
+  const dialog = createStoryDialog({
+    ready: () => true,
+    reducedMotion: { matches: true },
+    pause() {},
+    resume() {},
+    dismiss: () => dismissStory(game),
+    reopen: () => reopenStory(game),
+    reread: chapter => journalEntries(game.storiesSeen).filter(story => story.chapter === chapter).reverse(),
+  });
+  const browse = elements['story-browse'];
+  const heading = elements['story-heading'];
+  const click = element => element.dispatchEvent(new Event('click'));
+  dialog.syncReopen(true);
+  click(elements['story-reopen']);
+  assert(!browse.hidden && elements['story-skip'].hidden);
+  assert.equal(heading.textContent, 'The Story Continues');
+  click(browse);
+  assert.equal(heading.textContent, 'Herod’s Harbour');
+  click(browse);
+  assert.equal(heading.textContent, 'The Deserter’s Testimony');
+  click(browse);
+  assert.equal(heading.textContent, 'The Story Continues');
+});
+
 test('the parchment keeps keyboard input and focus until its closing animation finishes', async t => {
   const animations = [];
   const { elements, window } = storyElements(t, animations);

@@ -4,7 +4,7 @@ import { RUN_SPEED } from './world.js';
 import { ITEMS } from './items.js';
 import { INTRO_FADE, INTRO_GEAR_X, INTRO_IMPACT_X, introAllowsMovement, introSceneVisible } from './intro.js';
 import { CHILD_SPRITES } from './screens.js';
-import { abilityEffectRemaining, W, H, PLAYER_H, MAX_LIVES, floatingHeartY, ATTACK, WOUNDED_DURATION, EDGE_HOLD, FLAG_HEIGHT, nearbyDoor, nearbyHoldTarget, doorPromptLabel, ringY, easeSlide, heartIsShielded, playerIsStill, VOYAGE_DURATION, CAPTURE_DURATION } from './game.js';
+import { abilityEffectRemaining, W, H, PLAYER_H, MAX_LIVES, floatingHeartY, ATTACK, WOUNDED_DURATION, EDGE_HOLD, FLAG_HEIGHT, nearbyDoor, nearbyHoldTarget, doorPromptLabel, ringY, easeSlide, heartIsShielded, playerIsStill, COIN_LOSS_DURATION, VOYAGE_DURATION, CAPTURE_DURATION } from './game.js';
 
 const COIN_SIZE = 50; // world px
 const HEART_SIZE = 88; // includes room for the pickup animation around the heart
@@ -182,7 +182,14 @@ function drawFamilyMeal(ctx, img, x, y, includeHero = false) {
   if (includeHero) drawBareBot(ctx, img.idle, x + 37, y - 10, .75, null, -1, 0, 0);
   drawChild(ctx, img, 0, x - 85, y);
   drawChild(ctx, img, 1, x + 85, y);
-  // Temporary table and supper props for the placeholder villa.
+  if (img['villa-supper']) {
+    const { w, h } = M.equipment['villa-supper'];
+    const width = 136;
+    const height = width * h / w;
+    ctx.drawImage(img['villa-supper'], x - width / 2, y - height, width, height);
+    return;
+  }
+  // Keep the scene readable if the supper sprite has not loaded.
   ctx.fillStyle = '#4f2b1b';
   ctx.fillRect(x - 59, y - 25, 11, 25);
   ctx.fillRect(x + 48, y - 25, 11, 25);
@@ -992,6 +999,23 @@ function outlinedText(ctx, text, x, y, fill) {
   ctx.fillText(text, x, y);
 }
 
+function drawLostCoins(ctx, sheet, x, y, size, lost, progress) {
+  const m = M.coin;
+  const count = Math.min(8, lost);
+  ctx.save();
+  for (let i = 0; i < count; i++) {
+    const q = (progress - .4 * i / Math.max(1, count - 1)) / .6;
+    if (q < 0 || q >= 1) continue;
+    const dx = ((i % 4) - 1.5) * .65 + .35;
+    const width = size * (.78 - .22 * q);
+    ctx.globalAlpha = Math.min(1, (1 - q) * 2.5);
+    frameXY(m, Math.floor(q * m.count + i * 3) % m.count);
+    ctx.drawImage(sheet, fr.x, fr.y, m.w, m.h, x + size * dx * q - width / 2,
+      y + size * (.7 * q + 1.9 * q * q) - width / 2, width, width);
+  }
+  ctx.restore();
+}
+
 function drawHud(ctx, g, img, view) {
   const { scale, safe, ox, oy } = view;
   // Anchor hearts and coins to the viewport safe area so cutouts cannot cover them.
@@ -1027,12 +1051,20 @@ function drawHud(ctx, g, img, view) {
   const m = M.coin;
   const coinSize = hs * 0.95;
   const coinX = x0 + MAX_LIVES * (hs + 5) + 8;
-  frameXY(m, Math.floor(g.time * m.fps) % m.count);
-  ctx.drawImage(img.coin, fr.x, fr.y, m.w, m.h, coinX, y0 + hh / 2 - coinSize / 2, coinSize, coinSize);
+  const coinY = y0 + hh / 2;
+  const loss = g.coinLossFx;
+  let displayCoins = g.coinCount;
+  if (loss) {
+    const progress = Math.min(1, (g.time - loss.startedAt) / COIN_LOSS_DURATION);
+    displayCoins += Math.round(loss.lost * (1 - progress));
+    if (!g.reducedMotion) drawLostCoins(ctx, img.coin, coinX + coinSize / 2, coinY, coinSize, loss.lost, progress);
+  }
+  frameXY(m, g.reducedMotion ? 0 : Math.floor(g.time * m.fps) % m.count);
+  ctx.drawImage(img.coin, fr.x, fr.y, m.w, m.h, coinX, coinY - coinSize / 2, coinSize, coinSize);
   ctx.font = `bold ${Math.round(hs * 0.62)}px system-ui, sans-serif`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  outlinedText(ctx, String(g.coinCount), coinX + coinSize + 5, y0 + hh / 2 + 1, '#ffe27a');
+  outlinedText(ctx, String(displayCoins), coinX + coinSize + 5, coinY + 1, '#ffe27a');
 
   if (g.toast.t < 2.2) {
     const a = Math.min(1, g.toast.t * 5, (2.2 - g.toast.t) * 3);

@@ -292,7 +292,7 @@ test('the road and escape clues open once and the final parchment saves a quiet 
   edge(g, 'left', 'pyrenaei-4');
 });
 
-test('all 31 Hispania placeholders ship with manifest donors, final paths and replacement names', () => {
+test('all 31 Hispania assets ship with final art at their expected paths and dimensions', () => {
   const rooms = Object.keys(counts).flatMap(level => LEVELS[level].screens);
   const bots = ['arena-champion', 'gladiator-bot', 'ship-rat-bot', 'meseta-bot', 'pyrenees-bot'];
   const names = [...rooms, ...bots, 'rudis'];
@@ -302,9 +302,8 @@ test('all 31 Hispania placeholders ship with manifest donors, final paths and re
   const webp = name => read(`../docs/assets/${name}.webp`);
   const notes = read('../PLACEHOLDERS.md').toString().split('\n');
   for (const name of names) {
-    const donor = M.placeholderAssets[name];
-    assert(donor && donor !== name, name);
-    assert(notes.some(line => line.startsWith(`| ${name}.webp |`) && line.endsWith(` ${donor}.webp |`)), name);
+    assert(!Object.hasOwn(M.placeholderAssets, name), name);
+    assert(!notes.some(line => line.startsWith(`| ${name}.webp |`)), name);
     const bytes = webp(name);
     const file = `./assets/${name}.webp`;
     if (rooms.includes(name)) {
@@ -312,10 +311,11 @@ test('all 31 Hispania placeholders ship with manifest donors, final paths and re
       assert.equal(bytes.toString('ascii', 8, 16), 'WEBPVP8 ');
       assert.deepEqual([bytes.readUInt16LE(26) & 0x3fff, bytes.readUInt16LE(28) & 0x3fff], [960, 540]);
     } else {
-      assert.equal((M.bots[name] ?? M.equipment[name]).src, file);
-      assert.deepEqual(bytes, webp(donor));
+      const sprite = M.bots[name] ?? M.equipment[name];
+      assert.equal(sprite.src, file);
       assert.equal(bytes.toString('ascii', 8, 16), 'WEBPVP8X');
-      assert(bytes[20] & 0x10);
+      assert(bytes[20] & 0x10, name);
+      assert.deepEqual([bytes.readUIntLE(24, 3) + 1, bytes.readUIntLE(27, 3) + 1], [sprite.w, sprite.h], name);
     }
   }
 });

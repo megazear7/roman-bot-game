@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { accessSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import M from '../docs/js/asset-manifest.js';
 import {
   ABILITY_HOLD, abilityEffectRemaining, buyAbility, buyService, canActivateAbility, canBuyHealing, canBuyRepair,
@@ -263,7 +263,7 @@ test('the Fabrica commissions Hercynian ore, consumes it once and repairs the gi
   assert.equal(g.story?.id, 'fabrica-iron-request');
   dismissStory(g);
   holdDoor(g, 'smith-npc');
-  assert.equal(g.interaction?.heading, 'Imperial Fabrica');
+  assert.equal(g.interaction?.name, 'Imperial Fabrica');
   assert(!canBuyHealing(g));
   closeInteraction(g);
   holdDoor(g, 'return');
@@ -308,7 +308,7 @@ test('the Fabrica commissions Hercynian ore, consumes it once and repairs the gi
   assert.equal(g.lives, 2, 'two damage breaks the top shield and spends its heart');
   assert.deepEqual(g.gildedShields, [true, true, false]);
   holdDoor(g, 'smith-npc');
-  assert.equal(g.interaction?.heading, 'Imperial Fabrica');
+  assert.equal(g.interaction?.name, 'Imperial Fabrica');
   assert(canBuyRepair(g));
   const balance = g.coinCount;
   assert(buyService(g, 'repair'));
@@ -400,25 +400,49 @@ test('returning the lost standard teaches the rally and doubles sword and stomp 
   assert.equal(journalEntries(g.storiesSeen).filter(entry => entry.id === ABILITIES.standard.story.id).length, 1);
 });
 
-test('all thirteen side-quest screens and twelve sprites use shipped final filenames', () => {
-  const backgrounds = ['fabrica-1'];
-  for (const region of ['sibyl-cave', 'mine']) {
-    for (const depth of [1, 2]) {
-      const level = LEVELS[`${region}-${depth}`];
-      for (let i = 0; i < 3; i++) {
-        const name = `${region}-${depth}-${i + 1}`;
-        assert.equal(screenAt(level, i).id, name);
-        backgrounds.push(name);
-      }
+test('all thirteen side-quest backgrounds and twelve transparent sprites ship with final art', () => {
+  const backgrounds = { 'fabrica-1': 'alexandria-2' };
+  const levels = { 'sibyl-cave-1': 1, 'sibyl-cave-2': 2, 'mine-1': 2, 'mine-2': 3 };
+  for (const [level, formerDepth] of Object.entries(levels)) {
+    for (let i = 0; i < 3; i++) {
+      const name = `${level}-${i + 1}`;
+      assert.equal(screenAt(LEVELS[level], i).id, name);
+      backgrounds[name] = `burial-mounds-${formerDepth}-${i + 1}`;
     }
   }
-  for (const name of backgrounds) {
-    assert.equal(SCREENS.find(screen => screen.id === name).background.image, `./assets/${name}.webp`);
-  }
-  const sprites = ['sibyl-npc', 'smith-npc', 'signifer-npc', 'sibyl-cave-bot', 'mine-bot',
-    'ability-ward', 'ability-draught', 'ability-fleet-foot', 'ability-standard', 'gilded-lorica', 'iron-ore', 'legion-standard'];
-  for (const name of [...backgrounds, ...sprites]) {
-    assert(M.placeholderAssets[name], name);
-    accessSync(new URL(`../docs/assets/${name}.webp`, import.meta.url));
+  const sprites = {
+    doors: { 'sibyl-npc': 'pict-villager', 'smith-npc': 'merchant-bot', 'signifer-npc': 'roman-soldier' },
+    bots: { 'sibyl-cave-bot': 'barrow-wight-bot', 'mine-bot': 'barrow-guardian-bot' },
+    equipment: {
+      'ability-ward': 'shield-heart-icon', 'ability-draught': 'heart', 'ability-fleet-foot': 'magic-sword',
+      'ability-standard': 'door-sign', 'gilded-lorica': 'lorica-x-fretensis', 'iron-ore': 'armor-pickup',
+      'legion-standard': 'door-sign',
+    },
+  };
+  const read = name => readFileSync(new URL(`../docs/assets/${name}.webp`, import.meta.url));
+  const notes = readFileSync(new URL('../PLACEHOLDERS.md', import.meta.url), 'utf8').split('\n');
+  const finals = [
+    ...Object.entries(backgrounds).map(([name, donor]) => [
+      name, donor, SCREENS.find(screen => screen.id === name).background.image,
+    ]),
+    ...Object.entries(sprites).flatMap(([group, donors]) => Object.entries(donors).map(([name, donor]) => [
+      name, donor, M[group][name].src, M[group][name],
+    ])),
+  ];
+  assert.equal(Object.keys(backgrounds).length, 13);
+  assert.equal(finals.length, 25);
+  for (const [name, donor, path, sprite] of finals) {
+    assert.equal(path, `./assets/${name}.webp`);
+    assert(!Object.hasOwn(M.placeholderAssets, name), name);
+    assert(!notes.some(line => line.startsWith(`| ${name}.webp |`)), name);
+    const bytes = read(name);
+    assert.notDeepEqual(bytes, read(donor), name);
+    assert.equal(bytes.toString('ascii', 8, 16), sprite ? 'WEBPVP8X' : 'WEBPVP8 ', name);
+    if (sprite) {
+      assert(bytes[20] & 0x10, name);
+      assert.deepEqual([bytes.readUIntLE(24, 3) + 1, bytes.readUIntLE(27, 3) + 1], [sprite.w, sprite.h], name);
+    } else {
+      assert.deepEqual([bytes.readUInt16LE(26) & 0x3fff, bytes.readUInt16LE(28) & 0x3fff], [960, 540], name);
+    }
   }
 });

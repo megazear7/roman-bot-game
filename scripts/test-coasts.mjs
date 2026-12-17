@@ -98,7 +98,7 @@ test('all 15 new rooms use WebP paintings, fixed patrols and cross both ways wit
   const g = createGame({ legacy: false });
   startGame(g);
   const counts = [[1, 2, 3, 3, 0], [1, 2, 3, 4, 4], [2, 3, 4, 4, 4]];
-  const coins = [[3, 3, 4, 4, 4], [3, 3, 4, 4, 5], [3, 4, 4, 5, 5]];
+  const coins = [[3, 3, 4, 4, 0], [3, 3, 4, 4, 5], [3, 4, 4, 5, 5]];
   const guards = ['gaul-coast-bot', 'britain-bot', 'wall-bot'];
   const heartScreens = [3, 1, 2];
   for (const [zone, level] of levels.entries()) {
@@ -260,6 +260,31 @@ test('the general is flanked by stationary soldiers and no hostile roster can re
   assert.deepEqual(g.screen.soldiers, soldiers);
   restoreProgress(g, { ...captureProgress(g), enemies: [{ tier: 'slime' }] });
   assert.deepEqual(g.enemies, []);
+});
+
+test('the Grail prompt and handoff take precedence over the unused Ostia offer', () => {
+  const g = createGame({ legacy: false });
+  restoreProgress(g, { coinCount: 23 });
+  const [general] = screenAt(gaul, 4).doors;
+  enter(g, gaul, 4, general);
+  clearStory(g);
+
+  assert.equal(doorPromptLabel(g, general), general.label);
+  assert(giveItem(g, 'holy-grail'));
+  assert.equal(nearbyHoldTarget(g), general);
+  assert.equal(doorPromptLabel(g, general), 'Give the Holy Grail');
+  hold(g);
+  assert.equal(g.interaction, null);
+  assert.equal(g.passageOffered, false);
+  assert.equal(g.inventory.has('holy-grail'), false);
+  assert(g.unlockedRoutes.has(general.unlocks));
+
+  tick(g);
+  assert.equal(doorPromptLabel(g, general), general.label);
+  hold(g);
+  assert.deepEqual(g.interaction, { kind: 'passage', passage: general.passage });
+  assert(acceptPassage(g));
+  assert.equal(g.coinCount, 3);
 });
 
 test('each slot gets one Ostia offer, with payment and the destination saved together', () => {

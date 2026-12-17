@@ -173,6 +173,9 @@ body { position: fixed; inset: 0; }
   text-shadow: 0 1px #fff2d5, 0 -1px #bd8f63;
 }
 .menu-panel h1:focus { outline: none; }
+#menu[data-mode="main"][data-page="home"] h1 {
+  font-size: clamp(1.25rem, 5vmin, 2.25rem);
+}
 .menu-panel p { margin: .55rem 0; }
 #loading, .menu-status { text-align: center; }
 .menu-status { font-size: .9rem; }
@@ -239,6 +242,7 @@ body { position: fixed; inset: 0; }
   font: 700 .98rem/1.15 Georgia, 'Times New Roman', serif;
   transition: transform .15s, filter .15s, box-shadow .15s;
 }
+#menu[data-mode="main"][data-page="home"] button { font-size: .875rem; }
 .menu-panel button.primary, #game-controls button, #intro-skip {
   border-color: #c79b5a;
   box-shadow: inset 0 0 0 2px #dfb15c55, 0 3px 5px #3c1e1666;

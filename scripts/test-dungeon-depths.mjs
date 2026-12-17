@@ -91,12 +91,15 @@ test('deeper skeleton rosters spawn and patrol only on ground, clear of stairs',
   for (const depth of [2, 3]) {
     const level = LEVELS[`dungeon${depth}`];
     for (const index of level.screens.keys()) {
+      const sealedCrypt = level.screens[index] === 'dungeon3-6';
+      const rosterSize = sealedCrypt ? 0 : depth + 1;
       const spawned = new Set();
       for (const side of ['left', 'right']) {
         enter(g, depth, index, side);
         const { enemies, screen } = g;
-        assert.equal(enemies.length, depth + 1);
-        assert.equal(screen.enemies.lanes.filter(({ tier }) => tier === 'skeleton-elite').length, depth);
+        assert.equal(enemies.length, rosterSize, screen.id);
+        assert.equal(screen.enemies.lanes.filter(({ tier }) => tier === 'skeleton-elite').length,
+          sealedCrypt ? 0 : depth, screen.id);
         for (const enemy of enemies.filter(e => e.alive)) {
           assert(Math.hypot(enemy.x - g.player.x, enemy.y - g.player.y) > 230);
         }
@@ -124,7 +127,7 @@ test('deeper skeleton rosters spawn and patrol only on ground, clear of stairs',
           }
         }
       }
-      assert.equal(spawned.size, depth + 1, level.screens[index]);
+      assert.equal(spawned.size, rosterSize, level.screens[index]);
     }
   }
 });

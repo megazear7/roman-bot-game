@@ -1,4 +1,4 @@
-# Roman Bot
+# Last Legionary
 
 A small, mobile-first 2D platformer starring a round orange bot in a Roman helmet.
 Run along sunny Roman ruins, jump up the stone staircase, slash angry purple slimes
@@ -58,12 +58,13 @@ one on the starting ledge as well as one on its last screen.
 Hold `E`, `↓` or `S`, or press and hold the flag, its ring or the right half of
 the screen. Hold for about a second until the ring fills and **Checkpoint saved**
 appears. After game over, **Tap to restart** takes you to that slot's last
-flag and resets its lives, coin and heart pickups, and score for the next run. Without a
-saved flag, it takes you to Rome.
+flag and resets its lives, coin and heart pickups, and score for the next run. Death
+costs half your wallet, rounded down (5 coins costs 2). The HUD counts down to
+the remaining balance when you restart. Without a saved flag, you restart in Rome.
 
 ### Menus and saved games
 
-Roman Bot opens to the main menu over the original Rome scenery. **New Game**
+Last Legionary opens to the main menu over the original Rome scenery. **New Game**
 creates a fresh slot in Rome. **Continue** opens the most recently saved slot
 and **Load Game** lists all slots. Each slot gets a unique Roman-themed name
 drawn from 48 adjectives and 48 nouns. Use **Delete** beside a slot and confirm
@@ -119,8 +120,8 @@ heart. The shield absorbs one point of damage when a hit would take the
 last heart. Egyptian Armor adds a shield on the second-to-last heart when you own both
 sets. If you find Egyptian Armor first, it protects the last heart until you collect
 Bronze Armor. A two-point hit uses one point to break the shield and then applies its
-remaining damage. Game-over restarts restore both owned shields. The Alexandria
-merchant repairs one broken shield per purchase for 5 coins, starting with bronze
+remaining damage. Game-over restarts restore both owned shields. The merchants in
+Alexandria and Gaul repair one broken shield per purchase for 5 coins, starting with bronze
 if both are broken.
 
 Each slot saves the IDs it owns in `inventory` and its one-time world pickups
@@ -246,7 +247,7 @@ plus `docs/js/asset-manifest.js` for the game.
 ./scripts/optimize-assets --mountain-trails  # Alpine Heights and Gaul pass WebPs
 ./scripts/optimize-assets --gen4     # armor, shield, merchant, general and soldier WebPs
 ./scripts/optimize-assets --gen5     # northern backgrounds, enemies, quest art and glowing blade sheets
-./scripts/optimize-assets --gen6     # Judaea backgrounds, sprites and current placeholders
+./scripts/optimize-assets --gen6     # Judaea backgrounds and sprites
 ./scripts/optimize-assets --gen7     # Hispania backgrounds, sprites and current placeholders
 ./scripts/optimize-assets --gen8     # Germania backgrounds, sprites and current placeholders
 ./scripts/optimize-assets --gen9     # ability and side quest backgrounds, sprites and current placeholders
@@ -493,8 +494,8 @@ floating heart. The sixth has a checkpoint flag and stairs to the Deep Catacombs
 Hold at the stairs in the last Catacombs room to descend into The Abyss Crypts.
 Walk west out of the first room of either depth to return beside the stairs
 one level up. Both depths offer coins along the route and a heart and hold-to-save
-checkpoint flag in the final room. The red-lit door is sealed and the last Abyss
-chamber ends at a wall.
+checkpoint flag in the final room. The last Abyss chamber has no enemies and
+ends at a wall beside the sealed red-lit door.
 
 Chasms break up the floors in both depths, and the fifth Catacombs room has a
 pit in its lower walkway. A fall costs one heart and returns the bot to safe
@@ -502,8 +503,9 @@ ground on the current room's arrival side with brief invulnerability. Collected
 items, score and the saved checkpoint carry through a fall. Losing the last
 heart ends the run. To climb west out of the second Catacombs room, jump toward
 the floating shelf from the lower floor, reverse when you touch its face, then
-steer back onto the shelf. The Abyss has a stronger vignette, with the platform
-lips and actors drawn above it.
+steer back onto the shelf. In `dungeon3-5`, use the raised stone platform to
+jump back to the west ledge. The Abyss has a stronger vignette, with the
+platform lips and actors drawn above it.
 
 The snowy stairs on the western terrace of `fields-5` replace the old Alps
 sign. Hold at the arch to climb into the caves. Walk west out of the first
@@ -578,6 +580,10 @@ passage to the Port of Ostia for 20 coins. Accepting deducts the fare and
 takes you to the barge landing on `docks-1`. Decline or press `Escape` to
 stay. The offer is recorded as soon as it opens and appears once per slot.
 
+Hold the action control beside Avitus on the harbour's west terrace in
+`gaul-coast-5` at `(285, 441)`. He restores one missing heart for 10 coins or
+repairs one damaged shield for 5 coins.
+
 Hold at the general with the Holy Grail in your inventory to hand it over.
 He opens **Sail to Britain** farther right. The Grail pickup and the unlocked
 passage persist in that save slot. The gangplank on Britain's landing beach
@@ -592,7 +598,7 @@ on its screen or from the pause menu's **Journal**.
 
 | Region | Enemies on screens 1–5 | Coins on screens 1–5 | Heart | Flag |
 | --- | --- | --- | --- | --- |
-| Coast of Gaul | Slime · Gaul bot and slime · Gaul bot and 2 slimes · 2 Gaul bots and slime · none | 3, 3, 4, 4, 4 | Screen 4, above the camp road | Screen 5, east of the gangplank |
+| Coast of Gaul | Slime · Gaul bot and slime · Gaul bot and 2 slimes · 2 Gaul bots and slime · none | 3, 3, 4, 4, 0 | Screen 4, above the camp road | Screen 5, east of the gangplank |
 | Coast of Britain | Slime · Britain bot and slime · 2 Britain bots and slime · 2 Britain bots and 2 slimes · 3 Britain bots and slime | 3, 3, 4, 4, 5 | Screen 2, above the lookout path | Screen 5, at the east road |
 | Hadrian's Wall | 2, 3, 4, 4, 4 Pict raiders | 3, 4, 4, 5, 5 | Screen 3, below the watchtower | Screen 5, east of the open gate |
 
@@ -635,7 +641,9 @@ The first visit to the jetty unlocks the coastal network per save slot and plays
 the free voyage to Ostia with the wife. She will return home to rebuild while the
 hero continues looking for the children. **Home to Ostia** records that farewell
 in the Journal. Reduce Motion shows a stationary ship during the short departure.
-The game resumes on the raised walkway of `docks-2`.
+The game resumes on the raised walkway of `docks-2`. After this voyage,
+the Pict chief offers repeatable passage to the barge landing on `docks-1`
+for 20 coins.
 
 Visit a port’s screen to discover it. Older slots also recover port discoveries
 from the coastal clues already in their Journal. After the first voyage, stand at its
@@ -668,9 +676,9 @@ to any booking sign and pay the usual 50 coins to sail to Caesarea.
 | --- | --- | --- |
 | Caesarea Maritima | `caesarea-1` through `caesarea-5` | Land at the west quay. Follow the dockworker’s clue and head east. |
 | Judaean Hills | `judaean-hills-1` through `judaean-hills-5` | Follow the road east into Hierosolyma. |
-| Hierosolyma | `hierosolyma-1` through `hierosolyma-5` | Hold the action control beside Zenon at `(498, 468)` on the final screen. |
+| Hierosolyma | `hierosolyma-1` through `hierosolyma-5` | Hold the action control beside Zenon at `(498, 492)` on the final screen. |
 | Prison of the Praetorium | `praetorium-prison-1-1` through `praetorium-prison-1-3` | Start in the cells with your equipment. Go east and use the cistern stairs. |
-| Cisterns | `praetorium-prison-2-1` through `praetorium-prison-2-3` | Go east and hold the action control at the outlet at `(797, 460)`. |
+| Cisterns | `praetorium-prison-2-1` through `praetorium-prison-2-3` | Go east and hold the action control at the outlet at `(797, 520)`. |
 | Wilderness of Judaea | `wilderness-1` through `wilderness-5` | Take the optional road east from Hierosolyma. Hold at the Masada entrance on screen 5. |
 | Masada | `masada-1-1` through `masada-1-3`, then `masada-2-1` through `masada-2-3` | Take the stairs to the lower ruins and jump for the Lorica of Legio X Fretensis on the last screen. |
 
@@ -689,9 +697,9 @@ beat per slot. On a screen with a seen Judaea clue, open **Story** and
 choose **Next clue** to read the other Judaea parchments.
 
 The Lorica shields one additional heart, up to three with the two earlier
-armor pieces. Alexandria’s merchant repairs a damaged shield for five
-coins. See [PLACEHOLDERS.md](PLACEHOLDERS.md) for the 35 temporary WebPs
-and the source filenames to use for replacement art.
+armor pieces. The merchants in Alexandria and Gaul repair one damaged shield
+for five coins. See [PLACEHOLDERS.md](PLACEHOLDERS.md#judaea) for the final Judaea art
+and its source filenames.
 
 ### Chapter II · Hispania
 
@@ -714,9 +722,8 @@ The Journal records each new story when its parchment first opens. Use **Story**
 and **Next clue** to reread the chapter’s seen entries. The final crossing
 automatically saves a checkpoint at the enemy-free watch post on `pyrenaei-5`.
 Read **Across the Pyrenees** and continue east to start Chapter III.
-All 25 backgrounds and six sprites are temporary. See
-[PLACEHOLDERS.md](PLACEHOLDERS.md#hispania) for their final names, donors, and raw
-replacement paths.
+Chapter II has 25 backgrounds, five enemy sprites, and the rudis. See
+[PLACEHOLDERS.md](PLACEHOLDERS.md#hispania) for the art pipeline and any remaining replacements.
 
 ### Chapter III · Germania
 
@@ -737,9 +744,9 @@ The reunion animation respects reduced motion. You can walk west from the villa
 to the Italian Countryside and use the villa road sign on `fields-3` to return.
 The villa has no enemies and remains accessible after the ending.
 
-All 32 new backgrounds and seven new sprites are temporary. See
-[PLACEHOLDERS.md](PLACEHOLDERS.md#germania) for filenames, donors, and raw
-replacement paths.
+The chapter has 32 backgrounds, five enemy sprites, and two child sprites.
+A painted supper prop appears in the villa and in the ending. See
+[PLACEHOLDERS.md](PLACEHOLDERS.md#germania) for the art pipeline.
 
 ### Egypt
 
@@ -748,8 +755,8 @@ ship. The matching gangplank on Alexandria screen 1 sails back to the same quay.
 In `alexandria-2`, stand at the orange merchant's stall near the middle of
 the street at `(505, 477)` and hold the action control to open the shop.
 Restore one missing heart for 10 coins, or repair a spent shield for 5 coins
-if you own either set of armor. Each repair restores one shield. The shop pauses play and saves the updated balance
-and health with each purchase. Choose **Leave shop** or press `Escape` to close.
+if you have a damaged armor shield. The shop pauses play and saves the updated
+balance and health with each purchase. Choose **Leave shop** or press `Escape` to close.
 
 Walk east through Alexandria's gate to the Desert and across the Giza plateau to
 the Great Pyramid. Both surface boundaries work in either direction.
@@ -943,9 +950,9 @@ frost bots have separate sheets for their first and second hits. Each tier's
 enemy with a missing or unavailable sheet shows a crack overlay.
 
 Each Deep Catacombs room has three enemy slots, one regular skeleton and two
-elites. Each Abyss Crypts room has four slots, one regular and three elites,
-with 20% faster patrol and chase movement. Spawns wait for a clear spot on
-solid ground away from the bot and stairs.
+elites. The first five Abyss Crypts rooms have four slots each, one regular
+and three elites, with 20% faster patrol and chase movement. Spawns wait for a
+clear spot on solid ground away from the bot and stairs.
 
 ## PWA (installable, fullscreen)
 
@@ -961,7 +968,7 @@ copy only if the network request fails. Images (including app icons), video,
 audio and range requests bypass the worker. It provides no offline copy of
 sprites or backgrounds.
 
-Activation clears previous Roman Bot caches. Updates take effect on the next
+Activation clears previous service worker caches for the game. Updates take effect on the next
 natural page load without interrupting play (bump `CACHE_VERSION` in `docs/sw.js`
 for each release).
 
@@ -996,21 +1003,21 @@ port routes. The level checker verifies the new item jumps and both directions
 through every new screen.
 The Judaea tests cover the deserter’s per-slot unlock, the 50-coin booking,
 both captures and reloads, the prison returns, Journal entries, the Lorica,
-and the 35 placeholder assets. The travel test and level checker exercise
+and the 42 chapter art assets. The travel test and level checker exercise
 all 32 Judaea screens in both directions.
 The Hispania tests cover the ship transfer from Judaea, ordered arena waves,
 the champion and rudis award, the escape route in both directions, per-slot
-Journal and reload behavior, the final checkpoint, and all 31 placeholders.
+Journal and reload behavior, the final checkpoint, and all 31 chapter art assets.
 The Germania tests cover the Pyrenees continuation, the two-way Rhine join,
 the forest, marsh and hillfort routes, safe enemy placement, both pit depths,
 Gibuld’s defeat, the children’s rescue, per-slot ending and reload behavior,
-the villa return road, and all 39 placeholders.
+the villa return road, and the 39 chapter art assets plus the supper prop.
 The ability tests cover keyboard and pointer holds, slot selection, timers,
 old saves, per-slot persistence and Journal entries, the two shop purchases,
 both side-quest dungeons, the smith's iron handoff, gilded shield damage and
 repair, and the signifer's standard. The level checker covers all 13 new
 screens in both directions. See [PLACEHOLDERS.md](PLACEHOLDERS.md) for the
-25 shipped placeholders and their replacement paths.
+25 gen9 art assets and their source paths.
 The deeper dungeon tests cover walking into pits, respawning on the arrival bank,
 preserving checkpoints and pickups, game over, and ground and stair clearance
 for both skeleton rosters. The level checker verifies the westbound wall-jump
@@ -1059,11 +1066,18 @@ door holds, the Alpine round trip and westbound return routes. Screenshots go to
 
 ## Hosting
 
-Deployed to GitHub Pages by the Actions workflow `.github/workflows/pages.yml` on every
+[Play Last Legionary](https://lastlegionary.megazear7.com/).
+
+The Actions workflow `.github/workflows/pages.yml` deploys to GitHub Pages on every
 push to `main` (or manually via "Run workflow"). It uploads `docs/` as the Pages artifact
 (`docs/.nojekyll` disables Jekyll). In the repo settings, Pages → Source must be
-"GitHub Actions". Live at https://megazear7.github.io/roman-bot-game/. All asset paths
-are relative, so it works under `/roman-bot-game/`.
+"GitHub Actions". All asset paths are relative, so the game works at the site root
+and under `/roman-bot-game/`.
 
-Pull-request deploy previews are built by Netlify (site roman-bot,
-https://roman-bot.netlify.app); GitHub Pages remains the production deploy.
+Netlify builds pull-request deploy previews.
+
+## Project history
+
+“Roman Bot” was the original project name. The name changed to “Last Legionary”
+for release. The old name still appears in the GitHub repo name (`roman-bot-game`)
+and the Netlify project name (`roman-bot`).
