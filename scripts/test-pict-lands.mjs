@@ -99,7 +99,7 @@ test('all 32 northern rooms have optimized backgrounds, land links, checkpoints 
   assert(LEVELS['pict-village'].screens.every((_, i) => !screenAt(LEVELS['pict-village'], i).enemies.max));
 });
 
-test('the Burial Mounds descend in three holds with westbound returns, and the sword pickup persists', () => {
+test('the Burial Mounds descend in three holds, preserve their returns and save the sword', () => {
   const g = fresh();
   let room = visit(g, 'pict-lands', 3);
   for (const [id, doorId] of [
@@ -133,8 +133,15 @@ test('the Burial Mounds descend in three holds with westbound returns, and the s
     [3, 'burial-mounds-2-3', 'stairs-down'], [2, 'burial-mounds-1-3', 'stairs-down'],
     [1, 'pict-lands-4', 'mounds-entrance'],
   ]) {
-    visit(g, `burial-mounds-${depth}`, 0);
-    assert(travelEdge(g, 'left'));
+    const firstRoom = visit(g, `burial-mounds-${depth}`, 0);
+    if (depth === 1) {
+      assert.equal(travelEdge(g, 'left'), false);
+      const gate = firstRoom.doors.find(door => door.id === 'heath-return');
+      assert(gate?.embedded);
+      hold(g, gate);
+    } else {
+      assert(travelEdge(g, 'left'));
+    }
     settle(g);
     assert.equal(g.screen.id, destination);
     assert.notEqual(g.player.x, g.screen.doors.find(door => door.id === doorId).x);
@@ -151,11 +158,13 @@ test('only sword strikes deal two damage with the Barrow Blade', () => {
   visit(g, 'pict-lands', 1);
   const tier = ENEMY_TIERS['pict-lands-bot'];
   const [lane] = g.screen.solids;
-  const e = { tier: tier.id, alive: true, lane, x: 500, y: lane.top, min: 500, max: 500,
+  const targetX = lane.x1 - 105;
+  const attackX = targetX - 89;
+  const e = { tier: tier.id, alive: true, lane, x: targetX, y: lane.top, min: targetX, max: targetX,
     speed: 0, dir: -1, phase: 0, spawnT: 1, hp: tier.hp };
   g.enemies = [e];
   g.spawnTimer = Infinity;
-  Object.assign(g.player, { x: 411, y: lane.top, dir: 1, attackT: ATTACK.hitFrom, attackId: 1 });
+  Object.assign(g.player, { x: attackX, y: lane.top, dir: 1, attackT: ATTACK.hitFrom, attackId: 1 });
   run(g, .06);
   assert.equal(e.hp, 2);
   giveItem(g, 'magic-sword');
@@ -164,7 +173,7 @@ test('only sword strikes deal two damage with the Barrow Blade', () => {
   assert.equal(e.hp, 1, 'a stomp still deals one damage');
 
   e.hp = tier.hp;
-  Object.assign(g.player, { x: 411, y: lane.top, vy: 0, dir: 1, attackT: ATTACK.hitFrom, attackId: 2 });
+  Object.assign(g.player, { x: attackX, y: lane.top, vy: 0, dir: 1, attackT: ATTACK.hitFrom, attackId: 2 });
   run(g, .06);
   assert.equal(e.hp, 1, 'a sword swing deals two damage once');
 });
