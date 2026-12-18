@@ -58,7 +58,9 @@ checkLink(START, 'start');
 const start = LEVELS[START.level].entries[START.entry];
 const firstScreen = screenAt(LEVELS[START.level], start.screen);
 assert(firstScreen.introStory, 'the start screen needs an intro story');
-assert.equal(INTRO_BACKGROUND_SCREEN, screenAt(LEVELS.rome, 2), 'prologue backdrop must use the third Rome screen');
+const thirdRomeScreen = screenAt(LEVELS.rome, 2);
+assert.equal(INTRO_BACKGROUND_SCREEN.background, M.backgrounds['rome-3'], 'prologue uses the original Rome art');
+assert.equal(INTRO_BACKGROUND_SCREEN.solids, thirdRomeScreen.solids, 'prologue uses Rome street footing');
 const intro = createIntro(firstScreen.introStory);
 assert(intro.x >= PLAYER_W / 2 && intro.x <= W - PLAYER_W / 2,
   'prologue spawn must fit on the street');

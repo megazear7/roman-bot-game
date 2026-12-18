@@ -4,7 +4,7 @@ import { RUN_SPEED } from './world.js';
 import { ITEMS } from './items.js';
 import { INTRO_FADE, INTRO_GEAR_X, INTRO_IMPACT_X, introAllowsMovement, introSceneVisible } from './intro.js';
 import { CHILD_SPRITES } from './screens.js';
-import { abilityEffectRemaining, W, H, PLAYER_H, MAX_LIVES, floatingHeartY, ATTACK, WOUNDED_DURATION, EDGE_HOLD, FLAG_HEIGHT, nearbyDoor, nearbyHoldTarget, doorPromptLabel, ringY, easeSlide, heartIsShielded, playerIsStill, COIN_LOSS_DURATION, VOYAGE_DURATION, CAPTURE_DURATION } from './game.js';
+import { abilityEffectRemaining, W, H, PLAYER_H, MAX_LIVES, floatingHeartY, ATTACK, WOUNDED_DURATION, EDGE_HOLD, FLAG_HEIGHT, doorIsVisible, nearbyDoor, nearbyHoldTarget, doorPromptLabel, ringY, easeSlide, heartIsShielded, playerIsStill, COIN_LOSS_DURATION, VOYAGE_DURATION, CAPTURE_DURATION } from './game.js';
 
 const COIN_SIZE = 50; // world px
 const HEART_SIZE = 88; // includes room for the pickup animation around the heart
@@ -148,7 +148,7 @@ function drawScreen(ctx, g, img, { screen, coins, hearts, enemies }, offset) {
   const doors = screen.port && g.unlockedRoutes.has('coastal-travel')
     ? [...screen.doors, screen.port] : screen.doors;
   for (const door of doors) {
-    if (door.embedded) continue;
+    if (door.embedded || !doorIsVisible(g, door)) continue;
     const { kind, x } = door;
     const { y, w, h } = door.painting ?? door;
     if (!img[kind]) continue; // a debug teleport can precede decoding

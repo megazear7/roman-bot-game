@@ -311,6 +311,9 @@ test('bow shots miss behind the hero and stop at raised terrain', () => {
 test('the Sibyl awards the Ward, which blocks contact and fall damage for exactly 20 seconds', () => {
   const g = game();
   assert(goToLevel(g, 'fields', 'cumae-road'));
+  const road = g.screen.doors.find(door => door.id === 'cumae-road');
+  assert.equal(road.kind, 'sign');
+  assert(!road.embedded);
   holdDoor(g, 'cumae-road');
   finishTravel(g, 'sibyl-cave-1-1');
   edge(g, 'right', 'sibyl-cave-1-2');

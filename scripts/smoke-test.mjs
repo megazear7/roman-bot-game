@@ -101,6 +101,10 @@ try {
   };
 
   await newGame.tap();
+  await page.waitForFunction(() => Array.from(document.querySelectorAll('video.bg-video')).some(
+    video => video.style.visibility === 'visible' && video.poster.endsWith('/assets/rome-3.webp') &&
+      video.src.endsWith('/assets/rome-3.mp4')));
+  check('opening uses the original Rome poster and video', true);
   await page.getByRole('button', { name: 'Skip Intro', exact: true }).tap();
   await page.waitForSelector('#menu-toggle', { state: 'visible' });
   check('start screen -> playing', (await game(() => romanBot.game.state)) === 'playing');
@@ -242,6 +246,11 @@ try {
   await page.waitForFunction(() => !romanBot.game.slide);
   check('slide to Rome 3 continues step C', await game(() =>
     romanBot.location().screen === 'rome-3' && romanBot.game.player.y === 243) && await bgVisible(2));
+  check('gameplay Rome keeps the ruined gate poster and video', await game(() => {
+    const video = document.getElementById('bg2');
+    return video.poster.endsWith('/assets/rome-3-ruined-gate.webp') &&
+      video.src.endsWith('/assets/rome-3-ruined-gate.mp4');
+  }));
   await page.keyboard.down('ArrowLeft');
   await page.waitForFunction(() => romanBot.game.slide?.dir === -1);
   await page.keyboard.up('ArrowLeft');
@@ -325,8 +334,13 @@ try {
   await page.waitForFunction(() => !romanBot.game.fade, null, { timeout: 5000 });
   check('touch ring enters Ostia facing west', await game(() => romanBot.location().screen === 'docks-3' &&
     romanBot.game.player.x === 944 && romanBot.game.player.dir === -1 && romanBot.game.travelStack.length === 1));
+  check('Ostia arrival stands within reach of the Rome sign', await game(() => {
+    const { screen, player } = romanBot.game;
+    const sign = screen.doors.find(door => door.id === 'rome-road');
+    return sign?.kind === 'sign' && player.y === sign.y && Math.abs(sign.x - player.x) < (sign.w + player.w) / 2;
+  }));
   await page.keyboard.down('ArrowRight');
-  await page.waitForFunction(() => romanBot.game.player.x >= romanBot.game.screen.flag.x - 20);
+  await page.waitForFunction(() => romanBot.game.player.x >= romanBot.game.screen.flag.x);
   await page.keyboard.up('ArrowRight');
   check('walking up to the Ostia flag leaves the checkpoint unset', await game(() =>
     JSON.parse(localStorage.getItem('romanBot.saves.v1')).slots[0].progress.checkpoint === null));
@@ -341,15 +355,9 @@ try {
     romanBot.game.spawnTimer = 1e9;
   });
   await page.keyboard.down('ArrowLeft');
-  await page.waitForFunction(() => romanBot.game.player.onGround && romanBot.game.player.y === 452,
-    null, { timeout: 3000 });
+  await page.waitForFunction(() => romanBot.game.player.x <= 934, null, { timeout: 3000 });
   await page.keyboard.up('ArrowLeft');
   await page.waitForFunction(() => !romanBot.input.moveX && !romanBot.game.doorBlocked);
-  await game(() => {
-    const g = romanBot.game;
-    const gate = g.screen.doors.find(door => door.id === 'rome-road');
-    Object.assign(g.player, { x: gate.x, y: gate.y, vx: 0, vy: 0 });
-  });
   await page.keyboard.down('e');
   await page.waitForFunction(() => !!romanBot.game.fade, null, { timeout: 2500 });
   await page.keyboard.up('e');
@@ -458,7 +466,7 @@ try {
       if (slide && img.src?.includes('/door-') && slide.progress > .2 && slide.progress < .8) {
         // This fixture uses a 1024x576 viewport at DPR 1. The sprite
         // transform should track the matching background's offset.
-        const outgoing = slide.out.screen.doors.some(d => d.x - d.w / 2 === args[0]);
+        const outgoing = slide.out.screen.doors.some(d => !d.embedded && d.x - (d.painting ?? d).w / 2 === args[0]);
         const offset = slide.dir * 1024 * ((outgoing ? 0 : 1) - slide.progress);
         const ok = Math.abs(this.getTransform().e - offset) < .01;
         window.doorSlides.add(ok ? slide.dir : 'misaligned');

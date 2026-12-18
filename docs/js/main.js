@@ -54,7 +54,8 @@ let ready = false;
 let overShownAt = 0;
 
 // Both media types share the same strip. Only videos have playback state.
-const bgs = SCREENS.map(({ background }, i) => {
+const backgroundScreens = [...SCREENS, INTRO_BACKGROUND_SCREEN];
+const bgs = backgroundScreens.map(({ background }, i) => {
   const el = document.createElement(background.video ? 'video' : 'img');
   if (background.video) {
     el.muted = true;
@@ -73,7 +74,7 @@ const bgs = SCREENS.map(({ background }, i) => {
 // each screen's poster, sitting behind everything. On wide screens the 16:9
 // background videos can't cover the extra width; the blurred backdrop fills it
 // so there are no dark bars. CSS (object-fit: cover + filter) does the work.
-const backdrops = SCREENS.map((sc, i) => {
+const backdrops = backgroundScreens.map((sc, i) => {
   const el = document.createElement('img');
   el.className = 'bg-backdrop';
   if (sc.background.mirrored) el.style.transform = 'scale(-1.1, 1.1)';
@@ -173,7 +174,7 @@ function resize() {
   for (const [i, v] of bgs.entries()) {
     // The first 24 source pixels overlap the previous painting. Display
     // them once, keeping the remaining art in the 1024-unit world rect.
-    const { overlap = 0, mirrored } = SCREENS[i].background;
+    const { overlap = 0, mirrored } = backgroundScreens[i].background;
     const extra = W * view.scale * overlap / (960 - overlap);
     Object.assign(v.style, {
       // After mirroring, the cropped strip sits beyond the right edge.
@@ -235,7 +236,7 @@ const loading = new Map();
 const decoded = new Set();
 function loadBackground(screen) {
   if (loading.has(screen)) return loading.get(screen);
-  const i = SCREENS.indexOf(screen);
+  const i = backgroundScreens.indexOf(screen);
   const { poster, video, image } = screen.background;
   const media = bgs[i], backdrop = backdrops[i];
   backdrop.src = poster || image;
@@ -322,7 +323,7 @@ async function playVideo(v) {
 // Align once when the incoming video appears. Repeated seeks during a slide
 // would compete with playback on devices with limited decode capacity.
 game.onSlideStart = ({ screen, slide }) => {
-  const from = bgs[SCREENS.indexOf(slide.out.screen)], to = bgs[SCREENS.indexOf(screen)];
+  const from = bgs[backgroundScreens.indexOf(slide.out.screen)], to = bgs[backgroundScreens.indexOf(screen)];
   if (from.readyState >= 2 && to.readyState >= 2 && to.duration > 0) {
     try { to.currentTime = from.currentTime % to.duration; } catch { /* not seekable */ }
   }
@@ -339,8 +340,8 @@ function syncBackgrounds() {
   const q = slide?.progress ?? 1;
   for (let i = 0; i < bgs.length; i++) {
     const v = bgs[i], backdrop = backdrops[i];
-    const current = SCREENS[i] === visibleScreen;
-    const visible = current || SCREENS[i] === slide?.out.screen;
+    const current = backgroundScreens[i] === visibleScreen;
+    const visible = current || backgroundScreens[i] === slide?.out.screen;
     const visibility = visible ? 'visible' : 'hidden';
     if (v.style.visibility !== visibility) {
       backdrop.style.visibility = v.style.visibility = visibility;
@@ -350,7 +351,7 @@ function syncBackgrounds() {
     if (!visible) continue;
     backdrop.style.opacity = String(current ? q : 1 - q);
     const x = view.ox + (current ? 1 - q : -q) * (slide?.dir ?? 1) * W * view.scale;
-    const flip = SCREENS[i].background.mirrored ? ' scaleX(-1)' : '';
+    const flip = backgroundScreens[i].background.mirrored ? ' scaleX(-1)' : '';
     v.style.transform = `translateX(${x}px)${flip}`;
   }
   backgroundsDirty = !!slide; // one final pass after landing

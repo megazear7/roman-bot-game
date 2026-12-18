@@ -1098,7 +1098,7 @@ export function nearbyDoor(g) {
   const p = g.player;
   if (!canTravel(g) || !p.onGround || p.stun > 0) return;
   const isNear = d => Math.abs(p.x - d.x) < (p.w + d.w) / 2 && p.y === d.y;
-  const door = g.screen.doors.find(isNear);
+  const door = g.screen.doors.find(d => isNear(d) && doorIsVisible(g, d));
   const { port } = g.screen;
   if (port && g.unlockedRoutes.has('coastal-travel') && isNear(port) &&
       (!door || Math.abs(p.x - port.x) < Math.abs(p.x - door.x))) return port;
@@ -1107,6 +1107,10 @@ export function nearbyDoor(g) {
 
 function routeIsUnlocked(g, door) {
   return !door.requires || g.unlockedRoutes.has(door.requires);
+}
+
+export function doorIsVisible(g, door) {
+  return !door.hideUntilUnlocked || routeIsUnlocked(g, door);
 }
 
 function isStoryDoor(g, door) {

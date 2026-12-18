@@ -80,12 +80,16 @@ export function createInput(canvas, game, view, abilityButtons = []) {
     if (!state.enabled || game.fade || game.slide) return;
     cancelPlayerIdle(game);
     const onJoy = Math.hypot(e.clientX - joy.cx, e.clientY - joy.cy) <= joy.r * 1.4;
-    if (onJoy && joy.id === -1) {
+    // On small landscape screens the stick's extra hit area can cover a
+    // nearby return ring. A press on the visible ring belongs to the hold.
+    const target = nearbyHoldTarget(game);
+    const onRing = target && Math.hypot(e.clientX - view.ox - target.x * view.scale,
+      e.clientY - view.oy - ringY(target) * view.scale) <= 26 * view.scale;
+    if (onJoy && !onRing && joy.id === -1) {
       joy.id = e.pointerId;
       try { canvas.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
       setKnob(e);
     } else if (e.button === 0 || e.pointerType !== 'mouse') {
-      const target = nearbyHoldTarget(game);
       if (target && hitsHoldTarget(e, target)) {
         if (press) return;
         press = { id: e.pointerId, start: e.timeStamp, target };

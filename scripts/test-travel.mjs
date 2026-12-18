@@ -1,6 +1,6 @@
 // Exercise transitions with real engine ticks and in-memory links only.
 import assert from 'node:assert/strict';
-import { createGame, startGame, update, goToLevel, travelEdge, travelDoor, nearbyDoor, removeItem,
+import { createGame, startGame, update, goToLevel, travelEdge, travelDoor, nearbyDoor, ringY, removeItem,
   captureProgress, restoreProgress } from '../docs/js/game.js';
 import { createInput } from '../docs/js/input.js';
 import { render } from '../docs/js/render.js';
@@ -531,6 +531,21 @@ win.dispatchEvent(Object.assign(new Event('keydown'), { code: 'KeyV' }));
 poll(.01);
 assert(p.attackT < .1 && !g.fade && !g.slide);
 console.log('PASS V key triggers sword attack');
+
+// At 568×320 the Sibyl cave return ring falls inside the stick's padding.
+goToLevel(g, 'sibyl-cave-1', 'west');
+const caveReturn = standAt('return');
+Object.assign(view, { ox: 0, oy: .25, scale: 568 / W });
+input.layout(568, 320);
+const rx = caveReturn.x * view.scale, ry = view.oy + ringY(caveReturn) * view.scale;
+assert(Math.hypot(rx - joy.cx, ry - joy.cy) < joy.r * 1.4);
+pointer('pointerdown', 5, rx, ry, 200);
+poll(.35);
+assert(joy.id === -1 && g.doorProgress > .4 && !g.fade);
+pointer('pointercancel', 5);
+poll(.25);
+assert(!g.doorProgress);
+console.log('PASS touch ring on the Sibyl cave return takes priority over joystick padding');
 
 // An edge arrival inside the trigger zone cannot immediately send us back.
 goToLevel(g, 'fields', { screen: 0, x: 40, y: 333, facing: 'right' });

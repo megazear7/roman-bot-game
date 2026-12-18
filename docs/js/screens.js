@@ -273,8 +273,8 @@ const DOCKS_3 = screen('docks-3', [
 ], { max: 2, lanes: [0, 1] }, [], [{ id: 'east-walkway', x: 965, y: 196 }]);
 DOCKS_3.flag = { x: 972, y: 411 };
 DOCKS_3.doors.push({
-  ...embeddedPass('rome-road', 857, 452, 'Take the road to Rome', 'rome', 'ostia-road'),
-  w: 56, h: 106,
+  ...roadSign('rome-road', 923, 411, 'Road back to Rome', { level: 'rome', entry: 'ostia-road' }),
+  w: 30, painting: { y: 411, w: 46, h: 98 },
 });
 
 // The first three paintings share a run of stone steps. Beyond them the
@@ -1918,7 +1918,7 @@ GIBULD_CHAMBER.storyTransfer = {
 
 const VILLA_ROAD = {
   ...roadSign('villa-road', 842, 442, 'Road to the family villa', { level: 'villa', entry: 'west' }),
-  requires: 'villa-arrived', lockedLabel: 'Road to the villa opens after the reunion',
+  requires: 'villa-arrived', hideUntilUnlocked: true,
 };
 FIELDS_3.doors.push(VILLA_ROAD);
 const VILLA = terrainRooms('villa',
@@ -1951,7 +1951,8 @@ function returnDoor(kind, x, y, w, label, level, entry) {
   return { ...routeDoor('return', kind, x, y, w, label, level, entry), embedded: true, returnToOrigin: true };
 }
 
-const CUMAE_ROAD = { ...roadSign('cumae-road', 600, 448, 'Follow the road to Cumae', { level: 'sibyl-cave-1', entry: 'west' }), embedded: true };
+const CUMAE_ROAD = roadSign('cumae-road', 600, 448, 'Follow the road to Cumae',
+  { level: 'sibyl-cave-1', entry: 'west' });
 FIELDS_2.doors.push(CUMAE_ROAD);
 const SIBYL_DESCENT = { ...routeDoor('sibyl-descent', 'stairs-down', 808, 462, 88,
   'Descend to the Sibyl’s chamber', 'sibyl-cave-2', 'west'), embedded: true };
@@ -2076,8 +2077,8 @@ roadPair('silva-hercynia', SILVA_HERCYNIA.at(-1), ['marsh-road', 992, 452, 32, '
   'teutoburg', TEUTOBURG[0], ['forest-return', 67, 454, 66, 'Return to Silva Hercynia']);
 
 DOCKS_1.doors.unshift({
-  ...embeddedPass('countryside-road', 57, 411, 'Take the path to the Italian countryside', 'fields', 'ostia-path'),
-  w: 62, h: 106,
+  ...roadSign('countryside-road', 57, 411, 'Path to the Italian countryside', { level: 'fields', entry: 'ostia-path' }),
+  w: 62,
 });
 VILLA[0].doors.push(
   stairReturn('countryside-return', 180, 456, 'Return to the Italian countryside', 'fields', 'villa-road', 70),
