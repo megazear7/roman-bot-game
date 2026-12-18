@@ -28,8 +28,10 @@ regular jump. Land before you can wall jump again.
   (second dungeon beneath Rome), climb to the middle stone ledge on screen 3,
   one step below the coin. In **Alpine Heights**, look on the snowy ledge
   before the first coin on screen 6, the last screen before the pass to Gaul.
-  Collecting either bow removes the other. Hold a slot to fire. Each shot uses
-  one arrow and recharges in five seconds. Your quiver holds ten arrows.
+  Collecting either bow removes the other. Hold a slot to aim at the nearest
+  visible enemy on either side. Arrows follow that enemy until it disappears
+  or the shot hits a solid surface. With no target you fire straight ahead.
+  Each shot uses one arrow and recharges in five seconds. Your quiver holds ten arrows.
 - **Barbed Arrow** on the east end of the meadow rope bridge in Mountain Pass
   to Gaul 2 permanently raises bow damage from one to two per shot.
 - **Merchants** sell replacement arrows for five coins each. Look for Lucius
@@ -188,7 +190,8 @@ the bow in the countryside.
 
 | Ability | Effect | Duration | Recharge | Where to learn it |
 | --- | --- | --- | --- | --- |
-| Bow & Arrow | Fire one arrow forward for one damage, or two with Barbed Arrow. | Instant | 5 seconds | Pick up the bow in `dungeon2-3` or `alps-heights-6`. |
+| Bow & Arrow | Track the nearest visible enemy for one damage, or two with Barbed Arrow. | Instant | 5 seconds | Pick up the bow in `dungeon2-3` or `alps-heights-6`. |
+| Spectral Dash | Rush forward 150 pixels along the ground or through the air. Start holding before jumping. | 0.2 seconds | 8 seconds | Collect the helmet beneath the eagle in `vault-6`. |
 | Ward of the Sibyl | Prevents all damage. Falls return you to safe ground. | 20 seconds | 90 seconds | Speak with the Sibyl in `sibyl-cave-2-3`. |
 | Healing Draught | Restores one missing heart. | Instant | 60 seconds | Buy for 20 coins from the merchant in `alexandria-2`. |
 | Fleet Foot | Increases run speed by 35%. | 15 seconds | 45 seconds | Buy for 30 coins from the merchant in `alexandria-2`. |
@@ -275,6 +278,7 @@ plus `docs/js/asset-manifest.js` for the game.
 ./scripts/optimize-assets --gen7     # Hispania backgrounds, sprites and current placeholders
 ./scripts/optimize-assets --gen8     # Germania backgrounds, sprites and current placeholders
 ./scripts/optimize-assets --gen9     # ability and side quest backgrounds, sprites and current placeholders
+./scripts/optimize-assets --gen10    # ten revised rooms, twelve underground rooms and the dash icon
 ./scripts/optimize-assets --egypt    # Egypt backgrounds, ship, entrances and scarab
 ./scripts/optimize-assets --north-africa  # Carthage backgrounds
 ./scripts/optimize-assets --rhine   # Rhine frontier backgrounds
@@ -444,7 +448,9 @@ screens only within a level.
 | Port of Ostia (`docks`) | `docks-1`, `docks-2`, `docks-quay`, `docks-cranes`, `docks-3` | `west`, `boat`, `east`, `egypt-ship` | `fields.ostia-path` | `rome.ostia-road` |
 | Dungeons under Rome (`dungeon`) | `dungeon-1` through `dungeon-6` | `west`, `stairs-down` | `rome.stairs-down` | wall |
 | Deep Catacombs (`dungeon2`) | `dungeon2-1` through `dungeon2-6` | `west`, `stairs-down` | `dungeon.stairs-down` | wall |
-| The Abyss Crypts (`dungeon3`) | `dungeon3-1` through `dungeon3-6` | `west` | `dungeon2.stairs-down` | wall |
+| The Abyss Crypts (`dungeon3`) | `dungeon3-1` through `dungeon3-6` | `west`, `stairs-down` | `dungeon2.stairs-down` | wall |
+| Sunken Aqueduct (`aqueduct`) | `aqueduct-1` through `aqueduct-6` | `west`, `stairs-down` | `dungeon3.stairs-down` | wall |
+| Forgotten Legion Vault (`vault`) | `vault-1` through `vault-6` | `west` | `aqueduct.stairs-down` | wall |
 | Alpine Mountain Caves (`alps`) | `alps-cave-1` through `alps-cave-6` | `west`, `stairs-up` | `fields.stairs-up` | wall |
 | Alpine Heights (`alps-heights`) | `alps-heights-1` through `alps-heights-6` | `west`, `east`, `armor-cave` | `alps.stairs-up` | `gaul-pass.west` |
 | Alpine Armor Cave (`armor-cave`) | `armor-cave-1` | `stairs` | wall | wall |
@@ -492,6 +498,8 @@ When you enter `fields-2` along the countryside trail, its east edge leads to `f
 | `rome-4` | `stairs-down` | Dungeons under Rome | `dungeon.west` |
 | `dungeon-6` | `stairs-down` | Deep Catacombs | `dungeon2.west` |
 | `dungeon2-6` | `stairs-down` | The Abyss Crypts | `dungeon3.west` |
+| `dungeon3-6` | `stairs-down` | Sunken Aqueduct | `aqueduct.west` |
+| `aqueduct-6` | `stairs-down` | Forgotten Legion Vault | `vault.west` |
 | `fields-2` | `ostia-path` | Path to the Port of Ostia | `docks.west` |
 | `fields-5` | `stairs-up` | Alpine Mountain Caves | `alps.west` |
 | `alps-cave-6` | `stairs-up` | Alpine Heights | `alps-heights.west` |
@@ -523,10 +531,15 @@ four through six introduce elite skeletons. The second room has a high
 floating heart. The sixth has a checkpoint flag and stairs to the Deep Catacombs.
 
 Hold at the stairs in the last Catacombs room to descend into The Abyss Crypts.
-Walk west out of the first room of either depth to return beside the stairs
-one level up. Both depths offer coins along the route and a heart and hold-to-save
-checkpoint flag in the final room. The last Abyss chamber has no enemies and
-ends at a wall beside the sealed red-lit door.
+Hold at the west stairs in the first room of each depth to return one level up. Both depths offer coins along the route and a heart and hold-to-save
+checkpoint flag in the final room. The Grail and flag remain on the east side of the peaceful final Abyss chamber.
+
+For the optional descent, hold at the red-lit passage on the **west** side
+of that chamber. Cross six rooms of the **Sunken Aqueduct** and hold at the
+east stairs past the flag. Cross six more rooms of the **Forgotten Legion
+Vault**. The glowing helmet beneath the eagle on the final platform teaches
+**Spectral Dash**. Each tier has a heart in the third room, a flag in the
+sixth and return stairs in the first. Neither tier is required for the Grail.
 
 Chasms break up the floors in both depths, and the fifth Catacombs room has a
 pit in its lower walkway. A fall costs one heart and returns the bot to safe
@@ -940,7 +953,7 @@ ten times in a single opening. With the keyboard press I, then press and release
 Shift+Enter ten times while the heading has focus. Closing Inventory clears the count.
 This hidden gesture avoids accidental entry. It is not a security boundary.
 
-- **Story** contains 78 ordered scenarios covering all 53 unique Journal entries
+- **Story** contains 79 ordered scenarios covering all 54 unique Journal entries
   and 25 additional actions or variants. Search by place, chapter, title or ID.
   **Next beat** selects the following scenario. Read the action hint, then
   **Start test** or **Start fresh**. Walk, hold, fight or buy in the game as usual.
@@ -949,9 +962,9 @@ This hidden gesture avoids accidental entry. It is not a security boundary.
   The opening starts from the family scene. **Game Won** can start at the
   approach to the table or any of its five cards. The retired Chapter I
   parchment is available as an archive replay only.
-- **All levels** lists the live map, currently 57 levels and 247 screens.
+- **All levels** lists the live map, currently 59 levels and 259 screens.
   Select a level, screen and left or right respawn. **Redesigned 10** goes
-  straight to the ten new terrain choices. A jump has no prior travel history.
+  straight to the first ten terrain revisions. Use All levels for the later revisions. A jump has no prior travel history.
   Return doors use their built-in destinations until you cross a link yourself.
 - **Playtest** or Escape opens the pause menu. **Choose scenario** changes the
   setup, **Reset scenario** replays it from scratch and **Exit playtest**

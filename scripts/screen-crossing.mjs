@@ -49,16 +49,33 @@ function jumpTo(sc, from, to, start, dir, wallDelay) {
   }
 }
 
+// Walk off the lip into a cut. A jump here lands on the bridge instead.
+function dropUnder(sc, start, to, dir) {
+  const p = { ...start }, inputs = [];
+  const centre = (to.x0 + to.x1) / 2;
+  for (let i = 0; i < 2 / STEP; i++) {
+    const moveX = (centre - p.x) * dir > 0 ? dir : 0;
+    step(sc, p, moveX);
+    inputs.push({ moveX });
+    if (!moveX && p.onGround && Math.abs(p.vx) < .1 && p.y === to.top && canStand(sc, p)) return { p, inputs };
+  }
+}
+
 // Plan from a real arrival point, carrying the landing position and
 // velocity into each successive jump. The travel test replays these
 // controls through the full game update, including the final edge hold.
-export function planCrossing(sc, start, dir) {
-  const path = dir > 0 ? sc.solids : [...sc.solids].reverse();
+export function planCrossing(sc, start, dir, lower = false) {
+  // A bridge and its underpass are alternatives, not consecutive landings.
+  // Physics still uses every solid on both routes.
+  const bridge = sc.id === 'mine-1-2' && sc.solids.find(s => s.bottom);
+  const cut = bridge && sc.solids.find(b => b.x0 < bridge.x0 && bridge.x1 < b.x1 && b.top > bridge.bottom);
+  const route = cut ? sc.solids.filter(s => s !== (lower ? bridge : cut)) : sc.solids;
+  const path = dir > 0 ? route : [...route].reverse();
   let p = { x: start.x, y: start.y, vx: 0, vy: 0, w: PLAYER_W, onGround: true, coyote: 0 };
   const inputs = [];
   for (let i = 1; i < path.length; i++) {
     const from = path[i - 1], to = path[i];
-    let jump = jumpTo(sc, from, to, p, dir);
+    let jump = lower && to === cut ? dropUnder(sc, p, to, dir) : jumpTo(sc, from, to, p, dir);
     // When a normal jump cannot reach a shelf, try reversing after touching
     // its face, then steer back over the top of the shelf.
     for (const delay of [0, 4, 8, 12]) {

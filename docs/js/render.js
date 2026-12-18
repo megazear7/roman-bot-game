@@ -83,10 +83,10 @@ export function render(ctx, g, img, view, input) {
   }
 }
 
-function drawArrow(ctx, { x, y, dir, damage }) {
+function drawArrow(ctx, { x, y, dx, dy, damage }) {
   ctx.save();
   ctx.translate(x, y);
-  ctx.scale(dir, 1);
+  ctx.rotate(Math.atan2(dy, dx));
   ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(-30, 0);
@@ -938,6 +938,17 @@ function drawPlayer(ctx, g, img) {
   ctx.globalAlpha = 1 - q;
   ctx.translate(entering ? p.x + (g.fade.door.x - p.x) * q : p.x, p.y - 12 * q);
   ctx.scale(p.dir * size, size);
+  if (abilityEffectRemaining(g, 'dash') > 0 && !g.slide && !g.fade) {
+    const trail = ctx.createLinearGradient(-158, 0, 0, 0);
+    trail.addColorStop(0, '#31dfed00');
+    trail.addColorStop(1, '#a7ffffed');
+    ctx.fillStyle = trail;
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.ellipse(-63, -31 - 20 * i, i === 1 ? 94 : 70, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
   ctx.rotate(Math.min(1, Math.abs(p.vx) / RUN_SPEED) * 0.07);
   if (warded) {
     const glow = ctx.createRadialGradient(0, -53, 20, 0, -53, 74);

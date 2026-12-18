@@ -372,6 +372,7 @@ export function restoreProgress(g, progress) {
   g.passageOffered = progress?.passageOffered === true;
   g.collectedItems = pickupKeys(progress?.collectedItems);
   if (g.ownedAbilities.has('bow')) g.collectedItems.add('bow-kit');
+  if (g.ownedAbilities.has('dash')) g.collectedItems.add('spectral-helm');
   g.unlockedRoutes = pickupKeys(progress?.unlockedRoutes);
   // Loading an unfinished prologue resumes at the normal, equipped start.
   g.introDone = typeof progress?.introDone === 'boolean' ? true : undefined;
@@ -684,9 +685,8 @@ function updateAbilityHold(g, dt, press) {
   g.abilityTimers[id] = duration + recharge;
   if (id === 'draught') gainHeart(g);
   if (id === 'bow') {
-    const { x, y, dir } = g.player;
     g.arrows--;
-    g.arrow = { x, y: y - 20, dir, remaining: BOW_RANGE, damage: g.inventory.has('barbed-arrow') ? 2 : 1 };
+    g.arrow = shoot(g);
   }
   g.onProgress?.(g);
 }
@@ -788,6 +788,8 @@ export function goToLevel(g, levelId, entryId, { via, door } = {}) {
 
 function enterScreen(g, level, entry, progress) {
   g.capture = g.arrow = null;
+  // A burst belongs to its launch room, never to the next arrival or reload.
+  if (abilityEffectRemaining(g, 'dash')) g.abilityTimers.dash = ABILITIES.dash.recharge;
   g.level = level;
   g.screenIndex = entry.screen;
   g.screen = screenAt(level, entry.screen);
@@ -962,30 +964,86 @@ function hitEnemy(g, e, tier, damage = 1) {
   }
 }
 
+// Ray/rectangle entry distance. Use the same test for sight lines and the
+// moving tip, including vertical shots and the underside of a timber shelf.
+function rayBox({ x, y, dx, dy }, left, right, top, bottom) {
+  if ((!dx && (x < left || x > right)) || (!dy && (y < top || y > bottom))) return Infinity;
+  const nearX = dx ? ((dx > 0 ? left : right) - x) / dx : -Infinity;
+  const farX = dx ? ((dx > 0 ? right : left) - x) / dx : Infinity;
+  const nearY = dy ? ((dy > 0 ? top : bottom) - y) / dy : -Infinity;
+  const farY = dy ? ((dy > 0 ? bottom : top) - y) / dy : Infinity;
+  const entry = Math.max(0, nearX, nearY);
+  return entry <= Math.min(farX, farY) ? entry : Infinity;
+}
+
+function rightBoundary(g) {
+  const { gate, bounds } = g.screen;
+  return gate && !g.unlockedRoutes.has(gate.requires) ? gate.x : bounds.right;
+}
+
+function clearDistance(g, ray) {
+  const screen = g.screen;
+  const { x, y, dx, dy } = ray;
+  let distance = Math.min(dx ? ((dx > 0 ? rightBoundary(g) : screen.bounds.left) - x) / dx : Infinity,
+    dy ? ((dy > 0 ? H : 0) - y) / dy : Infinity);
+  for (const s of screen.solids) {
+    distance = Math.min(distance, rayBox(ray, s.x0, s.x1, s.top, s.bottom ?? H));
+  }
+  return distance;
+}
+
+function bowTarget(g, enemy) {
+  if (!enemy.alive || !(enemy.hp > 0)) return;
+  const tier = ENEMY_TIERS[enemy.tier ?? DEFAULT_ENEMY_TIER];
+  const left = g.screen.bounds.left, right = rightBoundary(g);
+  const y = enemy.y - tier.height / 2;
+  if (enemy.x >= left && enemy.x <= right && y >= 0 && y <= H) return { x: enemy.x, y, tier };
+}
+
+function aim(from, to) {
+  const x = to.x - from.x, y = to.y - from.y;
+  const distance = Math.hypot(x, y);
+  return { x: from.x, y: from.y, dx: distance ? x / distance : 1, dy: distance ? y / distance : 0, distance };
+}
+
+function shoot(g) {
+  const { x, y, dir } = g.player;
+  const origin = { x, y: y - PLAYER_H / 2 };
+  const damage = g.inventory.has('barbed-arrow') ? 2 : 1;
+  let best;
+  for (const enemy of g.enemies) {
+    const center = bowTarget(g, enemy);
+    if (!center) continue;
+    const ray = aim(origin, center);
+    // Equal distances keep the earlier roster slot.
+    if ((!best || ray.distance < best.distance) && ray.distance < clearDistance(g, ray)) {
+      best = { ...ray, target: enemy, spawnedAt: enemy.spawnedAt, damage, remaining: Math.hypot(W, H) };
+    }
+  }
+  return best ?? { x, y: y - 20, dx: dir, dy: 0, remaining: BOW_RANGE, damage };
+}
+
 function updateArrow(g, dt) {
   const arrow = g.arrow;
   if (!arrow) return;
-  const { x, y, dir } = arrow;
-  const { bounds, solids } = g.screen;
-  const boundary = dir > 0 ? bounds.right - x : x - bounds.left;
-  let limit = Math.min(arrow.remaining, boundary);
-  for (const solid of solids) {
-    if (y <= solid.top || y >= (solid.bottom ?? Infinity)) continue;
-    const face = dir > 0 ? solid.x0 - x : x - solid.x1;
-    const farSide = dir > 0 ? solid.x1 - x : x - solid.x0;
-    if (farSide > 0) limit = Math.min(limit, Math.max(0, face));
+  // Track the original enemy only. Continue on the last heading if it dies,
+  // leaves the room or its spawn slot is recycled.
+  const locked = arrow.target;
+  if (locked) {
+    const center = g.enemies.includes(locked) && locked.spawnedAt === arrow.spawnedAt && bowTarget(g, locked);
+    if (center) Object.assign(arrow, aim(arrow, center));
+    else arrow.target = null;
   }
+  const limit = Math.min(arrow.remaining, clearDistance(g, arrow));
   const step = ARROW_SPEED * dt;
   let nearest = Math.min(step, limit);
   let target;
   for (const enemy of g.enemies) {
-    if (!enemy.alive) continue;
-    const tier = ENEMY_TIERS[enemy.tier ?? DEFAULT_ENEMY_TIER];
-    if (y <= enemy.y - tier.height || y >= enemy.y) continue;
-    const offset = (enemy.x - x) * dir;
-    const half = tier.width / 2;
-    const distance = Math.max(0, offset - half);
-    if (offset + half > 0 && distance < nearest) {
+    const center = bowTarget(g, enemy);
+    if (!center) continue;
+    const { tier } = center;
+    const distance = rayBox(arrow, enemy.x - tier.width / 2, enemy.x + tier.width / 2, enemy.y - tier.height, enemy.y);
+    if (distance < nearest) {
       nearest = distance;
       target = { enemy, tier };
     }
@@ -993,7 +1051,8 @@ function updateArrow(g, dt) {
   if (target) hitEnemy(g, target.enemy, target.tier, arrow.damage);
   if (target || step >= limit) g.arrow = null;
   else {
-    arrow.x += step * dir;
+    arrow.x += step * arrow.dx;
+    arrow.y += step * arrow.dy;
     arrow.remaining -= step;
   }
 }
@@ -1446,13 +1505,18 @@ export function update(g, dt, input) {
   p.stun = Math.max(0, p.stun - dt);
   const moveDir = Math.abs(input.moveX) > 0.05 ? Math.sign(input.moveX) : 0;
   updateHold(g, dt, input);
-  if (g.doorHold) {
+  const dashing = abilityEffectRemaining(g, 'dash') > 0;
+  if (dashing && !g.doorHold && p.stun <= 0) {
+    // Use the regular fixed-step collision path, including locked story bounds.
+    p.vx = 750 * p.dir;
+    p.vy = 0;
+  } else if (g.doorHold) {
     p.vx = 0;
   } else if (p.stun <= 0) {
     steer(p, input.moveX, dt, abilityEffectRemaining(g, 'fleet-foot') > 0 ? 1.35 : 1);
     if (moveDir) p.dir = moveDir;
   }
-  if (tryJump(p, g.screen, moveDir, input.jumpHeld, dt)) {
+  if (!dashing && tryJump(p, g.screen, moveDir, input.jumpHeld, dt)) {
     g.edgeT = 0;
     sfx.jump();
   }
@@ -1472,10 +1536,13 @@ export function update(g, dt, input) {
 
   const prevX = p.x;
   let prevY = p.y;
-  const { gate } = g.screen;
-  const screen = gate && !g.unlockedRoutes.has(gate.requires)
-    ? { ...g.screen, bounds: { ...g.screen.bounds, right: gate.x } } : g.screen;
+  const right = rightBoundary(g);
+  const screen = right === g.screen.bounds.right ? g.screen : { ...g.screen, bounds: { ...g.screen.bounds, right } };
   moveBody(p, dt, screen);
+  if (dashing && (!p.vx || p.stun > 0 || abilityEffectRemaining(g, 'dash') <= dt + 1e-9)) {
+    g.abilityTimers.dash = ABILITIES.dash.recharge;
+    if (!p.stun) p.vx = 0;
+  }
   if (p.onGround) p.wallJumpUsed = false;
   updateEdgeHold(g, dt, input);
   if (g.slide || g.fade) return;

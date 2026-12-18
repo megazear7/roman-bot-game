@@ -2123,7 +2123,9 @@ addRoadMerchant(EMERITA[0], 750, 477, 'Flavia');
 // ship, for example, started with the dungeon floor). Keep pickup and roster
 // order for saves. Both end platforms retain the original entry heights.
 function reshapeRoom(room, terrain, patrols, coins, heart) {
-  room.previousSolids = room.solids;
+  // Masada was derived from the early Sandstone Halls. Keep each room's
+  // save geometry independent even when both paintings change together.
+  room.previousSolids = room.solids.map(s => ({ ...s }));
   room.solids = terrain.map(([x0, x1, top, bottom]) =>
     bottom == null ? { x0, x1, top } : { x0, x1, top, bottom });
   const { lanes } = room.enemies;
@@ -2179,6 +2181,104 @@ reshapeRoom(SILVA_HERCYNIA[3],
   [[0, 97, 228], [1, 228, 366], [3, 574, 712], [4, 712, 860]],
   [[295, 296], [506, 402], [788, 284]]);
 
+reshapeRoom(WILDERNESS[2],
+  [[0, 152, 506], [152, 270, 420], [270, 416, 344], [494, 616, 434], [694, 850, 394],
+   [850, W, 506]],
+  [[1, 152, 270], [2, 270, 416], [4, 694, 850]],
+  [[343, 294], [555, 384]], [555, 272]);
+reshapeRoom(HILLFORT_PITS_UPPER[1],
+  [[0, 202, 461], [202, 340, 509], [340, 464, 428], [464, 672, 372], [702, 856, 412],
+   [856, W, 461]],
+  [[1, 202, 340], [2, 340, 464], [3, 464, 672], [4, 702, 856]],
+  [[271, 459], [568, 322], [779, 362]], [568, 210]);
+reshapeRoom(ITER_EMERITA[3],
+  [[0, 168, 452], [168, 304, 389], [304, 400, 452], [400, 576, 340], [576, 676, 452],
+   [676, 826, 366], [826, W, 452]],
+  [[1, 168, 304], [3, 400, 576], [5, 676, 826]],
+  [[236, 339], [488, 290], [751, 316]]);
+reshapeRoom(HIEROSOLYMA[2],
+  [[0, 168, 492], [168, 302, 425], [302, 420, 368], [420, 608, 421], [608, 746, 328],
+   [746, 882, 405], [882, W, 492]],
+  [[1, 168, 302], [3, 420, 608], [5, 746, 882]],
+  [[235, 375], [361, 318], [677, 278], [814, 355]], [677, 166]);
+reshapeRoom(MASADA_UPPER[1],
+  [[0, 146, 495], [146, 302, 413], [302, 420, 355], [498, 662, 443], [662, 820, 388],
+   [820, W, 495]],
+  [[1, 146, 302], [4, 662, 820]],
+  [[361, 305], [580, 393]], [361, 193]);
+reshapeRoom(ARENA_CELLS_UPPER[1],
+  [[0, 174, 462], [174, 290, 505], [290, 424, 431], [424, 558, 364], [558, 678, 445],
+   [678, 820, 389], [820, W, 462]],
+  [[2, 290, 424], [3, 424, 558], [5, 678, 820]],
+  [[232, 455], [491, 314], [749, 339]], [491, 202]);
+reshapeRoom(SIBYL_UPPER[1],
+  [[0, 210, 462], [288, 412, 395], [492, 620, 321], [698, 836, 395], [836, W, 462]],
+  [[1, 288, 412], [2, 492, 620], [3, 698, 836]],
+  [[350, 345], [556, 271], [767, 345]], [556, 159]);
+reshapeRoom(MINE_UPPER[1],
+  [[0, 188, 461], [188, 336, 393], [336, 686, 505], [376, 646, 305, 328], [686, 836, 393],
+   [836, W, 461]],
+  [[1, 188, 336], [2, 336, 497], [2, 525, 686], [4, 686, 836]],
+  [[262, 343], [511, 455], [761, 343]], [511, 143]);
+reshapeRoom(PYRAMID_D1[1],
+  [[0, 178, 427], [178, 318, 365], [318, 418, 427], [418, 578, 335], [578, 690, 426],
+   [690, 826, 364], [826, W, 425]],
+  [[1, 178, 318], [5, 690, 826]],
+  [[248, 315], [498, 285]]);
+reshapeRoom(PYRAMIDS[4],
+  [[0, 256, 438], [332, 620, 382], [746, W, 442]],
+  [[0, 85, 256], [1, 332, 620], [2, 746, 939]],
+  [[128, 388], [476, 332], [885, 392]]);
+
+const CRYPT_DESCENT = embeddedPass('stairs-down', 154, 337, 'Descend to the Sunken Aqueduct', 'aqueduct', 'west');
+ABYSS_CRYPTS.at(-1).doors.push(CRYPT_DESCENT);
+const CRYPT_RETURN = stairReturn('crypt-return', 107, 431, 'Climb to the Abyss Crypts', 'dungeon3', 'stairs-down');
+const VAULT_DESCENT = embeddedPass('stairs-down', 886, 427, 'Enter the Forgotten Legion Vault', 'vault', 'west');
+const AQUEDUCT_RETURN = stairReturn('aqueduct-return', 98, 435, 'Climb to the aqueduct', 'aqueduct', 'stairs-down');
+const legionTiers = { guard: 'skeleton', elite: 'skeleton-elite' };
+const AQUEDUCT = terrainRooms('aqueduct', [
+  [[[0, 310, 431], [310, 474, 355], [474, 646, 423], [718, W, 375]],
+    [['elite', 1, 310, 474], ['elite', 2, 474, 646]], [[392, 305], [560, 373], [871, 325]]],
+  [[[0, 226, 375], [292, 466, 427], [532, 718, 362], [786, W, 412]],
+    [['elite', 1, 292, 466], ['guard', 2, 532, 718], ['elite', 3, 786, 939]], [[379, 377], [625, 312]]],
+  [[[0, 192, 412], [192, 334, 356], [334, 460, 301], [460, 612, 357], [612, 796, 418],
+   [796, W, 474]],
+    [['guard', 1, 192, 334], ['elite', 3, 460, 612], ['elite', 4, 612, 796]], [[263, 306], [397, 251], [704, 368]]],
+  [[[0, 200, 474], [200, 332, 398], [410, 542, 325], [620, 788, 373], [788, W, 441]],
+    [['elite', 1, 200, 332], ['elite', 2, 410, 542], ['guard', 3, 620, 788]], [[266, 348], [476, 275], [704, 323]]],
+  [[[0, 268, 441], [346, 578, 385], [578, 736, 322], [814, W, 427]],
+    [['elite', 0, 85, 268], ['guard', 1, 346, 578], ['elite', 2, 578, 736]], [[462, 335], [657, 272]]],
+  [[[0, 190, 427], [190, 312, 341], [312, 442, 401], [522, 646, 473], [646, W, 427]],
+    [['guard', 1, 190, 312], ['elite', 3, 522, 646]], [[251, 291], [584, 423]]],
+], {
+  tiers: legionTiers, darkness: .12, speedScale: 1.2,
+  doors: { 0: [CRYPT_RETURN], 5: [VAULT_DESCENT] },
+  hearts: { 2: [{ id: 'waterwheel', x: 397, y: 143 }] },
+  flag: [724, 427],
+});
+
+const VAULT = terrainRooms('vault', [
+  [[[0, 328, 435], [328, 476, 365], [476, 642, 311], [642, 786, 365], [786, W, 408]],
+    [['elite', 1, 328, 476], ['elite', 2, 476, 642], ['guard', 3, 642, 786]], [[402, 315], [559, 261], [714, 315]]],
+  [[[0, 230, 408], [308, 438, 330], [520, 676, 408], [756, W, 458]],
+    [['elite', 0, 85, 230], ['guard', 1, 308, 438], ['elite', 2, 520, 676], ['elite', 3, 756, 939]], [[373, 280], [598, 358]]],
+  [[[0, 200, 458], [200, 346, 386], [346, 488, 454], [488, 634, 366], [634, 778, 306],
+   [778, W, 380]],
+    [['guard', 1, 200, 346], ['elite', 2, 346, 488], ['elite', 3, 488, 634], ['guard', 4, 634, 778]], [[273, 336], [561, 316], [706, 256]]],
+  [[[0, 226, 380], [304, 424, 448], [504, 636, 370], [714, 834, 300], [834, W, 392]],
+    [['elite', 1, 304, 424], ['elite', 2, 504, 636], ['elite', 3, 714, 834]], [[364, 398], [570, 320], [774, 250]]],
+  [[[0, 242, 392], [242, 386, 324], [466, 612, 270], [692, 830, 330], [830, W, 416]],
+    [['elite', 1, 242, 386], ['elite', 2, 466, 612], ['elite', 3, 692, 830]], [[314, 274], [539, 220], [761, 280]]],
+  [[[0, 242, 416], [242, 392, 344], [392, 546, 424], [546, 682, 358], [682, W, 315]],
+    [], [[317, 294], [614, 308]]],
+], {
+  tiers: legionTiers, darkness: .22, speedScale: 1.25,
+  doors: { 0: [AQUEDUCT_RETURN] },
+  hearts: { 2: [{ id: 'armoury', x: 561, y: 204 }] },
+  flag: [956, 315],
+});
+VAULT.at(-1).items = [{ id: 'spectral-helm', x: 847, y: 253, story: ABILITIES.dash.story }];
+
 export const SCREENS = [
   SCREEN_1, SCREEN_2, ROME_3, ROME_4, ROME_5,
   FIELDS_1, FIELDS_2, FIELDS_3, FIELDS_4, FIELDS_5,
@@ -2193,6 +2293,7 @@ export const SCREENS = [
   ...CAESAREA, ...JUDAEAN_HILLS, ...HIEROSOLYMA, ...PRISON_UPPER, ...PRISON_LOWER,
   ...WILDERNESS, ...MASADA_UPPER, ...MASADA_LOWER,
   ...HISPANIA, ...GERMANIA, ...SIBYL_UPPER, ...SIBYL_LOWER, FABRICA, ...MINE_UPPER, ...MINE_LOWER,
+  ...AQUEDUCT, ...VAULT,
 ];
 
 export const LEVELS = {
@@ -2255,7 +2356,23 @@ export const LEVELS = {
   dungeon3: {
     id: 'dungeon3', name: 'The Abyss Crypts',
     screens: ABYSS_CRYPTS.map(room => room.id),
-    entries: { west: { screen: 0, ...ABYSS_CRYPTS[0].respawn.left } },
+    entries: {
+      west: { screen: 0, ...ABYSS_CRYPTS[0].respawn.left },
+      'stairs-down': { screen: 5, ...besideDoor(ABYSS_CRYPTS[5], CRYPT_DESCENT, CRYPT_DESCENT.x) },
+    },
+    edges: { left: 'wall', right: 'wall' },
+  },
+  aqueduct: {
+    id: 'aqueduct', name: 'Sunken Aqueduct', screens: AQUEDUCT.map(room => room.id),
+    entries: {
+      west: { screen: 0, ...besideDoor(AQUEDUCT[0], CRYPT_RETURN, CRYPT_RETURN.x + 1) },
+      'stairs-down': { screen: 5, ...besideDoor(AQUEDUCT[5], VAULT_DESCENT, VAULT_DESCENT.x) },
+    },
+    edges: { left: 'wall', right: 'wall' },
+  },
+  vault: {
+    id: 'vault', name: 'Forgotten Legion Vault', screens: VAULT.map(room => room.id),
+    entries: { west: { screen: 0, ...besideDoor(VAULT[0], AQUEDUCT_RETURN, AQUEDUCT_RETURN.x + 1) } },
     edges: { left: 'wall', right: 'wall' },
   },
   alps: {

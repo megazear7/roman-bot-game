@@ -297,6 +297,11 @@ test('old interior saves, falls and return points use safe ground on the redesig
     ['caesarea', 2, 526, 383], ['caesarea', 2, 522, 432],
     ['dungeon', 4, 512, 448], ['slave-ship', 1, 330, 448], ['hillfort', 2, 282, 439],
     ['silva-hercynia', 3, 300, 452], ['desert', 2, 463, 463],
+    ['wilderness', 2, 457, 506], ['hillfort-pits-1', 1, 517, 461],
+    ['iter-emerita', 3, 460, 452], ['hierosolyma', 2, 656, 492],
+    ['masada-1', 1, 462, 495], ['masada-1', 1, 350, 427],
+    ['arena-cells-1', 1, 555, 462], ['sibyl-cave-1', 1, 450, 462],
+    ['mine-1', 1, 490, 461], ['pyramid-d1', 1, 250, 427], ['pyramids', 4, 296, 438],
     ['pyramid-d1', 3, 260, 427], ['pyramids', 2, 420, 438],
   ]) {
     const room = screenAt(LEVELS[level], index);
@@ -329,6 +334,7 @@ test('old interior saves, falls and return points use safe ground on the redesig
 
 test('old eastern patrols keep wounds and vacant slots through two loads', () => {
   for (const [level, index, tier, y, east] of [
+    ['pyramid-d1', 1, 'mummy-bot', 425, 5],
     ['pyramid-d1', 3, 'mummy-bot', 427, 3], ['pyramids', 2, 'scarab-bot', 444, 5],
   ]) {
     const game = createGame({ legacy: false });
@@ -348,6 +354,28 @@ test('old eastern patrols keep wounds and vacant slots through two loads', () =>
       assert(enemy.lane.x0 <= enemy.min && enemy.min <= enemy.x &&
         enemy.x <= enemy.max && enemy.max <= enemy.lane.x1);
       saved = captureProgress(game);
+    }
+  }
+});
+
+test('Masada and Sandstone Halls retain distinct histories and original collectible indices', () => {
+  const masada = screenAt(LEVELS['masada-1'], 1);
+  const halls = screenAt(LEVELS['pyramid-d1'], 1);
+  assert.deepEqual(masada.legacySolids, halls.previousSolids);
+  assert.notEqual(masada.legacySolids, halls.previousSolids);
+  assert.deepEqual(masada.previousSolids, [{ x0: 0, x1: 1024, top: 495 }]);
+  assert.notDeepEqual(masada.solids, halls.solids);
+  for (const [level, room] of [['masada-1', masada], ['pyramid-d1', halls]]) {
+    for (const index of [0, 1]) {
+      const g = createGame({ legacy: false });
+      restoreProgress(g, {
+        location: { level, screen: room.id, x: 240, y: 427, facing: 'left' },
+        collectedCoins: [JSON.stringify([level, room.id, index])],
+        collectedHearts: [JSON.stringify(['masada-1', masada.id, 'masada-1-heart'])],
+      });
+      assert.equal(g.screen, room);
+      assert.deepEqual(g.coins.map(c => c.alive), [index !== 0, index !== 1]);
+      assert.equal(g.hearts.length, 0);
     }
   }
 });
