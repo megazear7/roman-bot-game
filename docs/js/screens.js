@@ -798,12 +798,12 @@ const MERCHANT = {
 };
 const CARTHAGE_SHIP = routeDoor('ship', 'ship', 210, 432, 202,
   'Sail to Alexandria', 'alexandria', 'carthage-ship');
-const PYRAMID_ENTRANCE = routeDoor('entrance', 'pyramid-entrance', 746, 442, 146,
-  'Enter the Great Pyramid', 'pyramid-d1', 'west', { y: 360, w: 302 });
-const TOMB_STAIRS = routeDoor('stairs-down', 'stairs-down-sand', 730, 427, 138,
-  'Descend to the Tomb Chambers', 'pyramid-d2', 'west', { y: 368, w: 286 });
-const BURIAL_STAIRS = routeDoor('stairs-down', 'stairs-down-sand', 943, 373, 143,
-  'Descend to the Burial Depths', 'pyramid-d3', 'west');
+const PYRAMID_ENTRANCE = { ...routeDoor('entrance', 'pyramid-entrance', 746, 442, 146,
+  'Enter the Great Pyramid', 'pyramid-d1', 'west'), embedded: true };
+const TOMB_STAIRS = { ...routeDoor('stairs-down', 'stairs-down-sand', 730, 427, 138,
+  'Descend to the Tomb Chambers', 'pyramid-d2', 'west'), embedded: true };
+const BURIAL_STAIRS = { ...routeDoor('stairs-down', 'stairs-down-sand', 943, 373, 143,
+  'Descend to the Burial Depths', 'pyramid-d3', 'west'), embedded: true };
 
 const egyptEnemyTiers = {
   slime: 'slime', scarab: 'scarab-bot', guard: 'mummy-bot', elite: 'mummy-bot-elite', nemesis: 'nemesis-northman',
@@ -929,7 +929,10 @@ const PYRAMID_D1 = terrainRooms('pyramid-d1', [
     [[302, 381], [558, 311], [769, 382]]],
   [[[0, 436, 427], [436, 509, 405], [650, W, 427]],
     [['scarab', 0, 151, 300], ['guard', 0, 313, 429]], [[354, 381], [569, 313]]],
-], { darkness: .14, doors: { 5: [TOMB_STAIRS] }, flag: [968, 427] });
+], { darkness: .14, doors: {
+  0: [stairReturn('surface-return', 152, 427, 'Return to the Pyramids', 'pyramids', 'entrance')],
+  5: [TOMB_STAIRS],
+}, flag: [968, 427] });
 
 const PYRAMID_D2 = terrainRooms('pyramid-d2', [
   [[[0, 454, 432], [454, 540, 410], [540, 690, 383, 420], [740, 852, 349, 392], [852, W, 306]],
@@ -955,7 +958,10 @@ const PYRAMID_D2 = terrainRooms('pyramid-d2', [
     [['scarab', 0, 18, 100], ['elite', 0, 106, 183]],
     [[339, 344], [620, 337], [794, 358]]],
 ], {
-  darkness: .33, speedScale: 1.05, doors: { 5: [BURIAL_STAIRS] },
+  darkness: .33, speedScale: 1.05, doors: {
+    0: [stairReturn('upper-return', 162, 432, 'Climb to the upper pyramid', 'pyramid-d1', 'stairs-down', 76)],
+    5: [BURIAL_STAIRS],
+  },
   hearts: { 4: [{ id: 'tomb-shelf', x: 519, y: 113 }] }, flag: [90, 370],
 });
 
@@ -980,7 +986,7 @@ const PYRAMID_D3 = terrainRooms('pyramid-d3', [
   [[[0, 145, 378], [145, 273, 420], [273, W, 452]],
     [['scarab', 2, 301, 466], ['elite', 2, 534, 705], ['nemesis', 2, 748, 960]],
     [[338, 408], [548, 334], [702, 407]]],
-], { darkness: .55, speedScale: 1.15, flag: [956, 452] });
+], { darkness: .55, doors: { 0: [stairReturn('middle-return', 108, 370, 'Climb to the middle pyramid', 'pyramid-d2', 'stairs-down')] }, speedScale: 1.15, flag: [956, 452] });
 
 PYRAMID_D2[4].items = [{
   id: 'pyramid-armor', x: 518, y: 271,
@@ -1509,6 +1515,7 @@ const ZENON = {
   label: 'Talk to Zenon of Tyre', target: null, story: ZENON_CONFESSION,
 };
 const PRAETORIUM_GATE = {
+  embedded: true,
   ...routeDoor('praetorium-gate', 'stairs-down', 829, HIEROSOLYMA_FLOOR, 108,
     'Descend to the Prison of the Praetorium', 'praetorium-prison-1', 'cell'),
   requires: 'judaea-complete',
@@ -1529,9 +1536,11 @@ HIEROSOLYMA[4].capture = {
   actors: [[365, 404], [443, 450], [644, 601]],
 };
 
-const PRISON_STAIRS = routeDoor('cistern-stairs', 'stairs-down', 815, PRISON_UPPER_FLOOR, 104,
-  'Descend to the cisterns', 'praetorium-prison-2', 'west');
+const PRISON_STAIRS = { ...routeDoor('cistern-stairs', 'stairs-down', 815, PRISON_UPPER_FLOOR, 104,
+  'Descend to the cisterns', 'praetorium-prison-2', 'west'), embedded: true };
 const PRISON_RETURN = {
+  embedded: true,
+  returnToOrigin: true,
   ...routeDoor('praetorium-return', 'stairs-up', 370, PRISON_UPPER_FLOOR, 82,
     'Climb to Hierosolyma', 'hierosolyma', 'praetorium-gate'),
   requires: 'judaea-complete',
@@ -1545,16 +1554,20 @@ const PRISON_UPPER = judaeaRooms('praetorium-prison-1', 'Prison of the Praetoriu
 PRISON_UPPER[0].flag = { x: 243, y: PRISON_UPPER_FLOOR };
 
 const CISTERN_EXIT = {
+  embedded: true,
   id: 'cistern-exit', kind: 'gate', x: 797, y: PRISON_LOWER_FLOOR, w: 108, h: 98,
   label: 'Board the ship for Hispania', target: { level: 'slave-ship', entry: 'hold' },
   story: CISTERN_ESCAPE, requires: 'judaea-complete',
   lockedLabel: 'Slip out through the cistern outlet',
 };
 const PRISON_LOWER = judaeaRooms('praetorium-prison-2', 'Prison of the Praetorium · Cisterns', PRISON_LOWER_FLOOR, originalDeepMounds, [
-  [['rat', 183, 328], ['prisoner', 382, 543], ['rat', 569, 732]],
+  [['rat', 278, 376], ['prisoner', 382, 543], ['rat', 569, 732]],
   [['prisoner', 166, 315], ['rat', 340, 443], ['rat', 708, 839], ['guard', 859, 996]],
   [['rat', 169, 338], ['prisoner', 394, 553]],
-], [1, 538, 190], { darkness: .34, doors: { 2: [CISTERN_EXIT] } });
+], [1, 538, 190], { darkness: .34, doors: {
+  0: [stairReturn('cells-return', 228, 520, 'Climb to the Praetorium cells', 'praetorium-prison-1', 'cistern-stairs')],
+  2: [CISTERN_EXIT],
+} });
 PRISON_LOWER[2].stories = [CISTERN_ESCAPE, VANDAL_CAPTURE];
 PRISON_LOWER[2].capture = {
   after: CISTERN_ESCAPE.id, story: VANDAL_CAPTURE, completes: 'judaea-complete',
@@ -1563,10 +1576,10 @@ PRISON_LOWER[2].capture = {
   actors: [[575, 675], [965, 930], [1000, 983]],
 };
 
-const MASADA_ENTRANCE = routeDoor('masada-entrance', 'stairs-down-sand', 881, WILDERNESS_FLOOR, 104,
-  'Descend into the ruins of Masada', 'masada-1', 'west');
-const MASADA_STAIRS = routeDoor('masada-stairs', 'stairs-down-sand', 919, MASADA_UPPER_FLOOR, 104,
-  'Descend to the lower ruins', 'masada-2', 'west');
+const MASADA_ENTRANCE = { ...routeDoor('masada-entrance', 'stairs-down-sand', 881, WILDERNESS_FLOOR, 104,
+  'Descend into the ruins of Masada', 'masada-1', 'west'), embedded: true };
+const MASADA_STAIRS = { ...routeDoor('masada-stairs', 'stairs-down-sand', 919, MASADA_UPPER_FLOOR, 104,
+  'Descend to the lower ruins', 'masada-2', 'west'), embedded: true };
 const WILDERNESS = judaeaRooms('wilderness', 'The Wilderness of Judaea', WILDERNESS_FLOOR, DESERT.slice(0, 5), [
   [['wild', 206, 375], ['wild', 421, 579]],
   [['wild', 169, 363], ['wild', 797, 971]],
@@ -1579,14 +1592,19 @@ const MASADA_UPPER = judaeaRooms('masada-1', 'Masada · Upper Ruins', MASADA_UPP
   [['masada', 208, 455], ['masada', 727, 966]],
   [['masada', 165, 410], ['masada', 698, 968]],
   [['masada', 160, 280], ['masada', 294, 415], ['masada', 690, 824]],
-], [1, 596, 150], { darkness: .15, doors: { 2: [MASADA_STAIRS] } });
+], [1, 596, 150], { darkness: .15, doors: {
+  0: [stairReturn('wilderness-return', 189, 495, 'Return to the Wilderness', 'wilderness', 'masada-entrance', 36)],
+  2: [MASADA_STAIRS],
+} });
 MASADA_UPPER[2].flag.x = 793;
 
 const MASADA_LOWER = judaeaRooms('masada-2', 'Masada · Lower Ruins', MASADA_LOWER_FLOOR, PYRAMID_D2.slice(0, 3), [
   [['masada', 213, 437], ['masada', 869, 999]],
   [['masada', 21, 147], ['masada', 883, 1000]],
   [['masada', 17, 163], ['masada', 829, 913], ['masada', 922, 1008]],
-], [1, 511, 148], { darkness: .30, speedScale: 1.09 });
+], [1, 511, 148], { darkness: .30, speedScale: 1.09, doors: {
+  0: [stairReturn('upper-return', 189, 523, 'Climb to the upper ruins', 'masada-1', 'masada-stairs', 36)],
+} });
 MASADA_LOWER[2].items = [{
   id: 'lorica-x-fretensis', x: 550, y: MASADA_LOWER_FLOOR - 150,
   story: judaeaStory('masada-lorica', 'Lorica of Legio X Fretensis',
@@ -2120,11 +2138,11 @@ export const LEVELS = {
   pyramids: terrainLevel(PYRAMIDS, 'Pyramids of Giza', { level: 'desert', entry: 'east' }, 'wall',
     { exitDoor: PYRAMID_ENTRANCE }),
   'pyramid-d1': terrainLevel(PYRAMID_D1, 'Pyramid D1 · Sandstone Halls',
-    { level: 'pyramids', entry: 'entrance' }, 'wall', { exitDoor: TOMB_STAIRS }),
+    'wall', 'wall', { exitDoor: TOMB_STAIRS }),
   'pyramid-d2': terrainLevel(PYRAMID_D2, 'Pyramid D2 · Tomb Chambers',
-    { level: 'pyramid-d1', entry: 'stairs-down' }, 'wall', { exitDoor: BURIAL_STAIRS }),
+    'wall', 'wall', { exitDoor: BURIAL_STAIRS }),
   'pyramid-d3': terrainLevel(PYRAMID_D3, 'Pyramid D3 · Burial Depths',
-    { level: 'pyramid-d2', entry: 'stairs-down' }, 'wall'),
+    'wall', 'wall'),
   caesarea: terrainLevel(CAESAREA, 'Caesarea Maritima', 'wall', { level: 'judaean-hills', entry: 'west' }),
   'judaean-hills': terrainLevel(JUDAEAN_HILLS, 'The Judaean Hills',
     { level: 'caesarea', entry: 'east' }, { level: 'hierosolyma', entry: 'west' }),
@@ -2134,13 +2152,13 @@ export const LEVELS = {
   'praetorium-prison-1': terrainLevel(PRISON_UPPER, 'Prison of the Praetorium · Cells',
     'wall', 'wall', { exitDoor: PRISON_STAIRS }),
   'praetorium-prison-2': terrainLevel(PRISON_LOWER, 'Prison of the Praetorium · Cisterns',
-    { level: 'praetorium-prison-1', entry: 'cistern-stairs' }, 'wall'),
+    'wall', 'wall'),
   wilderness: terrainLevel(WILDERNESS, 'The Wilderness of Judaea',
     { level: 'hierosolyma', entry: 'east' }, 'wall', { exitDoor: MASADA_ENTRANCE }),
   'masada-1': terrainLevel(MASADA_UPPER, 'Masada · Upper Ruins',
-    { level: 'wilderness', entry: 'masada-entrance' }, 'wall', { exitDoor: MASADA_STAIRS }),
+    'wall', 'wall', { exitDoor: MASADA_STAIRS }),
   'masada-2': terrainLevel(MASADA_LOWER, 'Masada · Lower Ruins',
-    { level: 'masada-1', entry: 'masada-stairs' }, 'wall'),
+    'wall', 'wall'),
   'slave-ship': terrainLevel(SLAVE_SHIP, 'Hold of the Slave Ship', 'wall', 'wall', { exitDoor: SHIP_HATCH }),
   'emerita-arena': terrainLevel(EMERITA_ARENA, 'Amphitheatre of Augusta Emerita',
     { level: 'slave-ship', entry: 'ship-hatch' }, 'wall', { exitDoor: ARENA_CELLS_DOOR }),

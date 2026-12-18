@@ -348,18 +348,18 @@ assert.equal(g.screen.id, 'gaul-pass-6');
 assert(!nearbyDoor(g));
 console.log('PASS trail sign holds and round trip between Gaul screen 6 and Rhine screen 1');
 
-for (const [upper, door, lower] of [
-  ['pyramids', 'entrance', 'pyramid-d1'],
-  ['pyramid-d1', 'stairs-down', 'pyramid-d2'],
-  ['pyramid-d2', 'stairs-down', 'pyramid-d3'],
+for (const [upper, door, lower, back] of [
+  ['pyramids', 'entrance', 'pyramid-d1', 'surface-return'],
+  ['pyramid-d1', 'stairs-down', 'pyramid-d2', 'upper-return'],
+  ['pyramid-d2', 'stairs-down', 'pyramid-d3', 'middle-return'],
 ]) {
   assert(goToLevel(g, upper, door));
   enter(door, lower, 'west');
-  walkOut(-1, `${upper}-6`);
-  landed(upper, door);
+  assert(!travelEdge(g, 'left'));
+  returnBy(back, upper, door);
   assert(!nearbyDoor(g));
 }
-console.log('PASS pyramid entrance and both stair holds with westbound returns');
+console.log('PASS pyramid entrance and both stair holds with painted held returns');
 
 goToLevel(g, 'rome', 'gate');
 enter('gate', 'fields', 'west');

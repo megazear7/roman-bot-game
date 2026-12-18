@@ -2,7 +2,7 @@
 
 Hispania, Germania, the ending, and the ability quests are playable and have final art. The remaining work here is to improve repetitive routes and integrate travel entrances into their scenes. The flatter combat arena, story village, and family villa serve deliberate gameplay purposes. Keep open space where fights, conversations, and the ending need it.
 
-The baseline had 247 screen placements, with 104 on a single uninterrupted full-width floor. The current map has 39 cross-level targets with a separate sprite. Those consist of 22 architectural sprites, 11 signs and 6 boarding props. There are also 43 directed cross-level edge links to review, including unpaired sides of existing held entrances.
+The baseline had 247 screen placements, with 104 on a single uninterrupted full-width floor. The current map has 12 separate architectural travel sprites. Eleven route signs and six boarding props also have destinations. There are 37 directed cross-level edge links to review.
 
 | Order | Screens and batch boundary | Work to verify |
 | --- | --- | --- |
@@ -13,8 +13,14 @@ The baseline had 247 screen placements, with 104 on a single uninterrupted full-
 | 5 | Pict North Coast 1–5, village entrance and jetty | Complete. Five coastal paintings carry the floor through shelves, a headland climb and short descents. The painted village approach at (739, 451) has a held return at (109, 456). The wife-gated jetty keeps its same-level approach and voyage sequence. The village’s conversation area stays open. |
 | 6 | Ruined Rome gate and Judaea art repairs | Complete. The animated Rome 3 scene has a ruined gate at (746, 444), with a held return at (188, 333) in Fields 1 and the original Fields arrival at (80, 333). Lower Praetorium 1–2 now show vaulted water reservoirs. Hierosolyma 5 removes the repeated gate, and Wilderness 5 carries the adjoining cliff toward the valley. The cistern outlet and capture sequence remain in lower Praetorium 3. |
 | 7 | Rome, the dungeons and Alpine stairs | Complete. Six paired stair routes connect Rome 4 ↔ Dungeon 1, Dungeon 6 ↔ Deep Catacombs 1, Deep Catacombs 6 ↔ Abyss Crypts 1, Fields 5 ↔ Alpine Caves 1, Alpine Caves 6 ↔ Alpine Heights 1, and Alpine Heights 1 ↔ Armor Cave 1. Both ends of each pair are painted and use holds. Both ordinary Rome 3 slides and the Alpine Heights checkpoint remain. |
-| 8 | Ports, the pyramids and Judaea entrances | Review Rome/Ostia and Gaul/Rhine road signs alongside the actual boarding points. Paint pyramid entrance/stair pairs, Hierosolyma 5 ↔ Praetorium cells 1, cells 3 ↔ cisterns 1, and both Masada stair pairs. The cistern’s timed capture outlet requires its own art and story-input check. Preserve voyage feedback, signs with distinct directions, and the chief’s travel conditions. |
+| 8 | Ports, the pyramids and Judaea entrances | The three pyramid stair pairs, both Praetorium pairs, and both Masada pairs use painted entrances and held travel. Reused the existing painted Great Pyramid doorway and the Praetorium arcade entrance. The moonlit cistern outlet keeps its capture and boarding conditions. Boarding ships and signs at Rome/Ostia and Gaul/Rhine still identify their destinations. Review the remaining surface edge approaches separately. |
 | 9 | Hispania, Germania and the ability branches | Cover the slave-ship hatch, arena cells and drain, Meseta/Pyrenees road, Rhine crossing approaches, hillfort pits, and the Cumae, Fabrica and mine entrances and stairs. Review the relatively flat forest stretches alongside their approaches. Keep the arena fights, the family supper and existing quest gates. |
+
+## Exceptions and remaining surface approaches
+
+Keep the actual ships and the Tiber boat where passengers board. Preserve the direction signs that already use a hold at Gaul and the Rhine, and the route signs for branching roads. Keep narrative transfers separate from walking, including Vandal capture, the family voyage and the return to the villa.
+
+Review the remaining open-road endpoints in connected groups. In the west those are the two Ostia returns and the Heights–Gaul pass. In Egypt they are Alexandria–desert–Giza. In Judaea they are Caesarea–Hills–Hierosolyma–Wilderness. The later groups are Emerita–Meseta–Pyrenees–Treverorum, Treverorum–Rhine–Limes, and Limes–forest–marsh–Hillfort, plus the villa path back to the countryside. Retain a continuous road where it is the intended affordance. Actual passages and gated boundaries are the priority for painted holds.
 
 ## Route checkpoint
 

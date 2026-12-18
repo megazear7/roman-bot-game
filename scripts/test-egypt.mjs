@@ -47,7 +47,8 @@ test('Egypt has 36 rooms with registered relative art and increasing dungeon dar
     for (const i of level.screens.keys()) {
       const { background, doors, id: roomId } = screenAt(level, i);
       assert.equal(background.image, `./assets/${roomId}.webp`);
-      for (const src of [background.image, ...doors.map(door => M.doors[door.kind].src), M.scarabBot.src]) {
+      const props = doors.filter(door => !door.embedded).map(door => M.doors[door.kind].src);
+      for (const src of [background.image, ...props, M.scarabBot.src]) {
         assert.match(src, /^\.\/assets\/[^/]+\.webp$/);
         accessSync(new URL(`../docs/${src.slice(2)}`, import.meta.url));
       }
