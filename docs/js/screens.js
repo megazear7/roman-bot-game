@@ -272,6 +272,10 @@ const DOCKS_3 = screen('docks-3', [
   { x: 534, y: 271 }, { x: 661, y: 405 }, { x: 815, y: 333 },
 ], { max: 2, lanes: [0, 1] }, [], [{ id: 'east-walkway', x: 965, y: 196 }]);
 DOCKS_3.flag = { x: 972, y: 411 };
+DOCKS_3.doors.push({
+  ...embeddedPass('rome-road', 857, 452, 'Take the road to Rome', 'rome', 'ostia-road'),
+  w: 56, h: 106,
+});
 
 // The first three paintings share a run of stone steps. Beyond them the
 // walkway passes in front of the flooded arches on the same floor line.
@@ -842,6 +846,10 @@ const ALEXANDRIA = terrainRooms('alexandria', [
   [[[0, 223, 354], [223, W, 450]],
     [['slime', 1, 356, 567], ['slime', 1, 665, 839]], [[368, 404], [782, 404]]],
 ], { doors: { 0: [ALEXANDRIA_SHIP], 1: [MERCHANT], 4: [ALEXANDRIA_CARTHAGE_SHIP] }, flag: [965, 450] });
+ALEXANDRIA.at(-1).doors.push({
+  ...embeddedPass('desert-gate', 860, 450, 'Take the road into the Egyptian desert', 'desert', 'west'),
+  w: 32, h: 149,
+});
 ALEXANDRIA.at(-1).stories = [{
   id: 'alexandria-gaul-trail',
   title: 'Back Toward Gaul',
@@ -895,6 +903,10 @@ const DESERT = terrainRooms('desert', [
     [['scarab', 0, 159, 313], ['scarab', 0, 330, 446], ['scarab', 2, 731, 886]],
     [[363, 398], [519, 336], [805, 393]]],
 ], { hearts: { 2: [{ id: 'oasis-crossing', x: 617, y: 229 }] }, flag: [967, 442] });
+
+DESERT[0].doors.push(
+  stairReturn('alexandria-return', 140, 450, 'Return to Alexandria', 'alexandria', 'east', 84),
+);
 
 const PYRAMIDS = terrainRooms('pyramids', [
   [[[0, 548, 442], [548, 589, 425], [727, W, 440]],
@@ -1724,6 +1736,10 @@ const EMERITA = paintedRooms('emerita', 'Augusta Emerita', ALEXANDRIA.slice(1), 
   0: [stairReturn('drain-return', 205, 477, 'Return to the arena drain', 'arena-cells-2', 'arena-drain')],
 } });
 EMERITA[0].flag = { x: 90, y: 477 };
+EMERITA.at(-1).doors.push({
+  ...embeddedPass('meseta-gate', 739, 450, 'Take the north road to Asturica', 'iter-emerita', 'west'),
+  w: 34, h: 118,
+});
 EMERITA[0].stories = [
   hispaniaStory('emerita-cells-escape', 'Out of the Arena Cells',
     'A passage beneath the cells brings you up into daylight. You have escaped the amphitheatre. Take a moment to rest before you cross the city.',
@@ -1739,6 +1755,9 @@ const ITER_EMERITA = paintedRooms('iter-emerita', 'Iter ab Emerita Asturicam', o
   [['meseta', 0, 159, 333], ['meseta', 0, 377, 558], ['meseta', 0, 652, 876]],
   [['meseta', 0, 164, 325], ['meseta', 0, 358, 519], ['meseta', 0, 564, 732], ['meseta', 0, 761, 919]],
 ], [2, 853, 231], { tiers: hispaniaTiers });
+ITER_EMERITA[0].doors.push(
+  stairReturn('emerita-return', 190, 452, 'Return to Augusta Emerita', 'emerita', 'east', 20),
+);
 ITER_EMERITA[0].stories = [hispaniaStory('iter-emerita-road-north', 'The Road North',
   'You follow the milestones of the Iter ab Emerita Asturicam across the high plateau. Traders warn that bands hold the roads ahead. Keep to the old road before turning toward the mountains.')];
 
@@ -2080,7 +2099,7 @@ export const LEVELS = {
     },
     edges: {
       left: { level: 'fields', entry: 'ostia-path' },
-      right: { level: 'rome', entry: 'ostia-road' },
+      right: 'wall',
     },
   },
   dungeon: {
@@ -2167,11 +2186,11 @@ export const LEVELS = {
   mountains: terrainLevel(MOUNTAINS, 'The Mountains', 'wall', 'wall', { exitDoor: NORTH_COAST_PASS }),
   'north-coast': terrainLevel(NORTH_COAST, 'The Pict North Coast', 'wall', 'wall'),
   'pict-village': terrainLevel(PICT_VILLAGE, 'The Pict Village', 'wall', 'wall'),
-  alexandria: terrainLevel(ALEXANDRIA, 'Alexandria', 'wall', { level: 'desert', entry: 'west' },
+  alexandria: terrainLevel(ALEXANDRIA, 'Alexandria', 'wall', 'wall',
     { arrivalDoors: { 0: ALEXANDRIA_SHIP, 4: ALEXANDRIA_CARTHAGE_SHIP } }),
   carthage: terrainLevel(CARTHAGE, 'North Africa · Carthage', 'wall', 'wall',
     { arrivalDoors: { 0: CARTHAGE_SHIP } }),
-  desert: terrainLevel(DESERT, 'Egyptian Desert', { level: 'alexandria', entry: 'east' },
+  desert: terrainLevel(DESERT, 'Egyptian Desert', 'wall',
     { level: 'pyramids', entry: 'west' }),
   pyramids: terrainLevel(PYRAMIDS, 'Pyramids of Giza', { level: 'desert', entry: 'east' }, 'wall',
     { exitDoor: PYRAMID_ENTRANCE }),
@@ -2205,9 +2224,9 @@ export const LEVELS = {
   'arena-cells-2': terrainLevel(ARENA_CELLS_LOWER, 'Arena Cells · Lower Passage',
     'wall', 'wall', { exitDoor: ARENA_DRAIN }),
   emerita: terrainLevel(EMERITA, 'Augusta Emerita',
-    'wall', { level: 'iter-emerita', entry: 'west' }),
+    'wall', 'wall'),
   'iter-emerita': terrainLevel(ITER_EMERITA, 'Iter ab Emerita Asturicam',
-    { level: 'emerita', entry: 'east' }, { level: 'pyrenaei', entry: 'west' }),
+    'wall', { level: 'pyrenaei', entry: 'west' }),
   pyrenaei: terrainLevel(PYRENAEI, 'Pyrenaei Montes',
     { level: 'iter-emerita', entry: 'east' }, 'wall'),
   treverorum: terrainLevel(TREVERORUM, 'Augusta Treverorum',
@@ -2237,6 +2256,7 @@ export const LEVELS = {
 // Keep legacy named arrivals and place new gate arrivals on the approach side.
 for (const [id, rooms] of [
   ['pyrenaei', PYRENAEI], ['limes-rhine', LIMES_RHINE], ['teutoburg', TEUTOBURG],
+  ['alexandria', ALEXANDRIA], ['emerita', EMERITA],
 ]) {
   LEVELS[id].entries.east = { screen: rooms.length - 1, ...rooms.at(-1).respawn.right };
 }

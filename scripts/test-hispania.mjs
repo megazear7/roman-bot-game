@@ -240,12 +240,20 @@ test('the ship, arena, both cell depths, streets, road and passes connect in bot
   hold(g, 'arena-drain');
   for (const prefix of ['emerita', 'iter-emerita', 'pyrenaei']) {
     for (let i = 2; i <= 5; i++) edge(g, 'right', `${prefix}-${i}`);
-    if (prefix !== 'pyrenaei') edge(g, 'right', prefix === 'emerita' ? 'iter-emerita-1' : 'pyrenaei-1');
+    if (prefix === 'emerita') {
+      assert(!travelEdge(g, 'right'));
+      hold(g, 'meseta-gate');
+      assert.equal(g.screen.id, 'iter-emerita-1');
+    } else if (prefix === 'iter-emerita') edge(g, 'right', 'pyrenaei-1');
   }
   assert(!travelEdge(g, 'right'));
   for (const prefix of ['pyrenaei', 'iter-emerita', 'emerita']) {
     for (let i = 4; i >= 1; i--) edge(g, 'left', `${prefix}-${i}`);
-    if (prefix !== 'emerita') edge(g, 'left', prefix === 'pyrenaei' ? 'iter-emerita-5' : 'emerita-5');
+    if (prefix === 'iter-emerita') {
+      assert(!travelEdge(g, 'left'));
+      hold(g, 'emerita-return');
+      assert.equal(g.screen.id, 'emerita-5');
+    } else if (prefix === 'pyrenaei') edge(g, 'left', 'iter-emerita-5');
   }
 });
 

@@ -335,11 +335,16 @@ try {
   await page.keyboard.up('e');
   const checkpoint = await game(() => JSON.parse(localStorage.getItem('romanBot.saves.v1')).slots[0].progress.checkpoint);
   check('holding at the Ostia flag saves the checkpoint', checkpoint?.level === 'docks' && checkpoint.screen === 'docks-3');
-  await page.keyboard.down('ArrowRight');
+  check('Ostia east edge stops at the road gate', await game(() => !romanBot.travelEdge('right')));
+  await page.keyboard.down('ArrowLeft');
+  await page.waitForFunction(() => romanBot.game.player.onGround && romanBot.game.player.y === 452 &&
+    Math.abs(romanBot.game.player.x - 857) < 40, null, { timeout: 3000 });
+  await page.keyboard.up('ArrowLeft');
+  await page.keyboard.down('e');
   await page.waitForFunction(() => !!romanBot.game.fade, null, { timeout: 2500 });
-  await page.keyboard.up('ArrowRight');
+  await page.keyboard.up('e');
   await page.waitForFunction(() => !romanBot.game.fade);
-  check('east edge returns to Rome road with history', await game(() =>
+  check('held Ostia gate returns to Rome road with history', await game(() =>
     romanBot.location().screen === 'screen-2' && romanBot.game.player.x === 260 && romanBot.game.travelStack.length === 2));
 
   // Game over and restart.

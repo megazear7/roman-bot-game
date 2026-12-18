@@ -2,7 +2,7 @@
 
 Hispania, Germania, the ending, and the ability quests are playable and have final art. The remaining work here is to improve repetitive routes and integrate travel entrances into their scenes. The flatter combat arena, story village, and family villa serve deliberate gameplay purposes. Keep open space where fights, conversations, and the ending need it.
 
-The baseline had 247 screen placements, with 104 on a single uninterrupted full-width floor. All architectural travel sprites have been replaced by painted scenery. Seven route signs and six boarding props have destinations. Twenty-three directed cross-level edges remain after the frontier gates.
+The baseline had 247 screen placements, with 104 on a single uninterrupted full-width floor. All architectural travel sprites have been replaced by painted scenery. Seven route signs and six boarding props have destinations. Eighteen directed cross-level road edges remain.
 
 | Order | Screens and batch boundary | Work to verify |
 | --- | --- | --- |
@@ -16,7 +16,8 @@ The baseline had 247 screen placements, with 104 on a single uninterrupted full-
 | 8 | Ports, the pyramids and Judaea entrances | The three pyramid stair pairs, both Praetorium pairs, and both Masada pairs use painted entrances and held travel. Reused the existing painted Great Pyramid doorway and the Praetorium arcade entrance. The moonlit cistern outlet keeps its capture and boarding conditions. Boarding ships and signs at Rome/Ostia and Gaul/Rhine still identify their destinations. Review the remaining surface edge approaches separately. |
 | 9 | Hispania, Germania and the ability branches | Complete for architectural doors. Eleven held pairs cover the slave ship, arena cells, drain, hillfort pits, Cumae, Fabrica and the mine. The arena victory gate, quest actors and rewards, and family supper remain. |
 | 10 | Surface frontier gates | The Pyrenees watch post, Rhine palisade and landing, Limes–Silva forest crossing, and Teutoburg–Hillfort entrance have paired painted holds. The watch-post story still opens the way, the Rhine landing remains available early, and the forest gate waits for the crossing story. |
-| 11 | Other built gates and open-road approaches | The painted Alexandria and Emerita city gates and the Ostia road gate connect to their existing approaches. Review them along with the remaining open roads listed below. |
+| 11 | Alexandria, Emerita and Ostia gates | Complete. The existing painted Alexandria and Emerita gates have paired held entrances. Ostia’s east road returns to Rome through its painted gate, and the Rome sign still points to Ostia. |
+| 12 | Remaining regional roads | Pair the held routes listed below, keeping the contextual boarding and story transfers. |
 
 ## Exceptions and remaining surface approaches
 
