@@ -137,13 +137,19 @@ const { dungeon, rome } = LEVELS;
 assert.deepEqual(dungeon.screens, Array.from({ length: 6 }, (_, i) => `dungeon-${i + 1}`));
 assert.equal(dungeon.entries.west.screen, 0);
 assert.equal(dungeon.edges.right, 'wall');
-assert.equal(dungeon.edges.left.level, 'rome');
-const exit = rome.entries[dungeon.edges.left.entry];
+function checkStairReturn(level, id, target) {
+  assert.equal(level.edges.left, 'wall');
+  const door = screenAt(level, 0).doors.find(door => door.id === id);
+  assert(door?.embedded && door.returnToOrigin);
+  assert.deepEqual(door.target, target);
+}
+checkStairReturn(dungeon, 'rome-return', { level: 'rome', entry: 'stairs-down' });
+const exit = rome.entries['stairs-down'];
 assert(exit.screen > 0, 'stairs must be beyond the first Rome screen');
 const stairsScreen = screenAt(rome, exit.screen);
 assert.equal(stairsScreen.doors.length, 1, 'stairs need their own screen');
 const [stairs] = stairsScreen.doors;
-assert.equal(stairs.kind, 'stairs-down');
+assert(stairs.embedded && stairs.kind === 'stairs-down');
 assert.deepEqual(stairs.target, { level: 'dungeon', entry: 'west' });
 assert.deepEqual(exit, { screen: exit.screen, ...besideDoor(stairsScreen, stairs, stairs.x) });
 
@@ -155,7 +161,7 @@ for (const [i, id] of dungeon.screens.entries()) {
   assert.equal(tiers.includes('skeleton-elite'), i >= 3, `${id}: elite placement`);
 }
 const dungeonArt = [
-  M.doors[stairs.kind].src,
+  stairsScreen.background.image,
   ...Object.values(M.skeletons).map(({ src }) => src),
   ...dungeon.screens.map(id => M.backgrounds[id].image),
 ];
@@ -168,14 +174,15 @@ console.log('PASS dungeon art, tiers, final flag, stairs return and east wall');
 for (const [depth, upperId] of [[2, 'dungeon'], [3, 'dungeon2']]) {
   const level = LEVELS[`dungeon${depth}`];
   assert.deepEqual(level.screens, Array.from({ length: 6 }, (_, i) => `dungeon${depth}-${i + 1}`));
-  assert.deepEqual(level.edges, { left: { level: upperId, entry: 'stairs-down' }, right: 'wall' });
+  assert.equal(level.edges.right, 'wall');
+  checkStairReturn(level, depth === 2 ? 'dungeon-return' : 'catacombs-return', { level: upperId, entry: 'stairs-down' });
   assert.equal(level.entries.west.screen, 0);
   const upper = LEVELS[upperId];
   const exit = upper.entries['stairs-down'];
   assert.equal(exit.screen, 5);
   const stairsRoom = screenAt(upper, exit.screen);
   const [door] = stairsRoom.doors;
-  assert.equal(door.kind, 'stairs-down');
+  assert(door.embedded && door.kind === 'stairs-down');
   assert.deepEqual(door.target, { level: level.id, entry: 'west' });
   assert.deepEqual(exit, { screen: exit.screen, ...besideDoor(stairsRoom, door, door.x) });
   for (const [i, id] of level.screens.entries()) {
@@ -199,13 +206,14 @@ const { alps, fields } = LEVELS;
 assert.equal(alps.name, 'Alpine Mountain Caves');
 assert.deepEqual(alps.screens, Array.from({ length: 6 }, (_, i) => `alps-cave-${i + 1}`));
 assert.equal(alps.entries.west.screen, 0);
-assert.deepEqual(alps.edges, { left: { level: 'fields', entry: 'stairs-up' }, right: 'wall' });
+assert.equal(alps.edges.right, 'wall');
+checkStairReturn(alps, 'fields-return', { level: 'fields', entry: 'stairs-up' });
 const alpineReturn = fields.entries['stairs-up'];
 const alpineEntrance = screenAt(fields, alpineReturn.screen);
 assert.equal(alpineEntrance.id, 'fields-5');
 assert.equal(alpineEntrance.doors.length, 1);
 const [stairsUp] = alpineEntrance.doors;
-assert.equal(stairsUp.kind, 'stairs-up');
+assert(stairsUp.embedded && stairsUp.kind === 'stairs-up');
 assert.deepEqual(stairsUp.target, { level: 'alps', entry: 'west' });
 assert.deepEqual(alpineReturn, { screen: alpineReturn.screen, ...besideDoor(alpineEntrance, stairsUp, stairsUp.x) });
 for (const [i, id] of alps.screens.entries()) {
@@ -213,10 +221,10 @@ for (const [i, id] of alps.screens.entries()) {
   assert.equal(sc.background.image, `./assets/${id}.webp`);
   assert(sc.coins.length > 0 && sc.enemies.lanes.length > 0, id);
   assert(sc.enemies.lanes.every(entry => enemySpawn(entry).tier === 'frost-bot'), id);
-  assert.equal(sc.doors.length, i === 5 ? 1 : 0, id);
+  assert.equal(sc.doors.length, i === 0 || i === 5 ? 1 : 0, id);
   assert.equal(!!sc.flag, i === 5, id);
 }
-for (const src of [M.doors['stairs-up'].src, M.frostBot.src, ...alps.screens.map(id => M.backgrounds[id].image)]) {
+for (const src of [alpineEntrance.background.image, M.frostBot.src, ...alps.screens.map(id => M.backgrounds[id].image)]) {
   assert.match(src, /^\.\/assets\/[^/]+\.webp$/);
   accessSync(new URL(src, new URL('../docs/', import.meta.url)));
 }
@@ -228,12 +236,13 @@ const caveExit = alps.entries['stairs-up'];
 assert.equal(caveExit.screen, 5);
 const caveExitScreen = screenAt(alps, caveExit.screen);
 const [heightsStairs] = caveExitScreen.doors;
-assert.equal(heightsStairs.kind, 'stairs-up');
+assert(heightsStairs.embedded && heightsStairs.kind === 'stairs-up');
 assert.deepEqual(heightsStairs.target, { level: heights.id, entry: 'west' });
 assert.deepEqual(caveExit, { screen: 5, ...besideDoor(caveExitScreen, heightsStairs, heightsStairs.x) });
 assert.deepEqual(heights.edges, {
-  left: { level: alps.id, entry: 'stairs-up' }, right: { level: gaul.id, entry: 'west' },
+  left: 'wall', right: { level: gaul.id, entry: 'west' },
 });
+checkStairReturn(heights, 'caves-return', { level: alps.id, entry: 'stairs-up' });
 assert.deepEqual(gaul.edges, { left: { level: heights.id, entry: 'east' }, right: 'wall' });
 assert.equal(heights.entries.east.screen, 5);
 assert.equal(gaul.entries.west.screen, 0);
@@ -247,7 +256,9 @@ const armorRoom = screenAt(LEVELS['armor-cave'], 0);
 const [armorExit] = armorRoom.doors;
 assert.deepEqual(armorEntrance.target, { level: 'armor-cave', entry: 'stairs' });
 assert.deepEqual(armorExit.target, { level: heights.id, entry: 'armor-cave' });
-assert.equal(armorRoom.background, screenAt(alps, 2).background);
+assert(armorEntrance.embedded && armorExit.embedded && armorExit.returnToOrigin);
+assert.equal(armorRoom.background.image, './assets/armor-cave-1.webp');
+accessSync(new URL(armorRoom.background.image, new URL('../docs/', import.meta.url)));
 assert.equal(armorRoom.items[0].id, 'armor');
 const passes = [...heights.screens, ...gaul.screens];
 const coastRoutes = SCREENS.filter(sc => passes.includes(sc.id)).flatMap(sc =>

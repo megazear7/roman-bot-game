@@ -70,11 +70,19 @@ export default {
       "video": "./assets/rome-3-ruined-gate.mp4",
       "overlap": 24
     },
+    "rome-4": {
+      "image": "./assets/rome-4.webp",
+      "overlap": 24
+    },
     "fields-1": {
       "image": "./assets/fields-1.webp"
     },
     "fields-2": {
       "image": "./assets/fields-2.webp",
+      "overlap": 24
+    },
+    "fields-5": {
+      "image": "./assets/fields-5.webp",
       "overlap": 24
     },
     "fields-3": {
@@ -163,6 +171,9 @@ export default {
     },
     "dungeon3-6": {
       "image": "./assets/dungeon3-6.webp"
+    },
+    "armor-cave-1": {
+      "image": "./assets/armor-cave-1.webp"
     },
     "alps-heights-1": {
       "image": "./assets/alps-heights-1.webp"

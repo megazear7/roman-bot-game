@@ -109,6 +109,7 @@ const ROME_3 = screen('rome-3', [
 }], [], M.backgrounds['rome-3-ruined-gate']);
 
 const STAIRS_DOWN = {
+  embedded: true,
   id: 'stairs-down', kind: 'stairs-down', x: 883, y: 243, w: 144, h: 111,
   label: 'Dungeons under Rome', target: { level: 'dungeon', entry: 'west' },
 };
@@ -124,9 +125,7 @@ const ROME_4 = screen('rome-4', [
 ], [
   { x: 148, y: 398 }, { x: 285, y: 331 }, { x: 419, y: 365 },
   { x: 538, y: 286 }, { x: 685, y: 267 }, { x: 812, y: 146 },
-], { max: 3, lanes: [0, 1, 4] }, [STAIRS_DOWN], [], {
-  image: M.backgrounds['rome-3'].poster, overlap: M.backgrounds['rome-3'].overlap, mirrored: true,
-});
+], { max: 3, lanes: [0, 1, 4] }, [STAIRS_DOWN]);
 
 const ROME_5 = screen('rome-5', [
   { x0: 0, x1: 196, top: 243 },
@@ -195,6 +194,7 @@ const FIELDS_4 = screen('fields-4', [
 ], { max: 3, lanes: [1, 3, 4, 5] }, [], [], { ...M.backgrounds['fields-3'], mirrored: true });
 
 const STAIRS_UP = {
+  embedded: true,
   id: 'stairs-up', kind: 'stairs-up', x: 178, y: 316, w: 144, h: 143.5,
   label: 'Alpine Mountain Caves', target: { level: 'alps', entry: 'west' },
 };
@@ -208,7 +208,7 @@ const FIELDS_5 = screen('fields-5', [
 ], [
   { x: 182, y: 191 }, { x: 327, y: 293 }, { x: 459, y: 279 },
   { x: 566, y: 332 }, { x: 729, y: 301 }, { x: 812, y: 393 },
-], { max: 3, lanes: [0, 1, 2, 3] }, [STAIRS_UP], [], M.backgrounds['fields-3']);
+], { max: 3, lanes: [0, 1, 2, 3] }, [STAIRS_UP]);
 FIELDS_5.flag = { x: 896, y: 384 };
 
 const DOCKS_1 = screen('docks-1', [
@@ -287,7 +287,9 @@ const DUNGEON_1 = screen('dungeon-1', [
 ], [
   { x: 146, y: 242 }, { x: 280, y: 298 }, { x: 431, y: 348 },
   { x: 637, y: 402 }, { x: 864, y: 335 },
-], { max: 2, lanes: [{ lane: 2, tier: 'skeleton' }, { lane: 3, tier: 'skeleton' }] });
+], { max: 2, lanes: [{ lane: 2, tier: 'skeleton' }, { lane: 3, tier: 'skeleton' }] }, [
+  stairReturn('rome-return', 118, DUNGEON_LEDGE, 'Return to the Ruins of Rome', 'rome', 'stairs-down'),
+]);
 
 const DUNGEON_2 = screen('dungeon-2', [
   { x0: 0, x1: 595, top: DUNGEON_FLOOR },
@@ -319,6 +321,7 @@ const DUNGEON_5 = screen('dungeon-5', [{ x0: 0, x1: W, top: DUNGEON_FLOOR }], [
 ], { max: 2, lanes: [{ lane: 0, tier: 'skeleton-elite' }] });
 
 const CATACOMB_STAIRS = {
+  embedded: true,
   id: 'stairs-down', kind: 'stairs-down', x: 836, y: DUNGEON_FLOOR, w: 144, h: 111,
   label: 'Deep Catacombs', target: { level: 'dungeon2', entry: 'west' },
 };
@@ -344,6 +347,7 @@ function deepRoom(id, solids, coins, lanes, doors = [], hearts = [], flag) {
 const skeleton = (lane, patrol) => ({ lane, tier: 'skeleton', patrol });
 const elite = (lane, patrol) => ({ lane, tier: 'skeleton-elite', patrol });
 const ABYSS_STAIRS = {
+  embedded: true,
   id: 'stairs-down', kind: 'stairs-down', x: 932, y: 380, w: 144, h: 111,
   label: 'The Abyss Crypts', target: { level: 'dungeon3', entry: 'west' },
 };
@@ -353,7 +357,9 @@ const CATACOMBS = [
     { x0: 0, x1: 502, top: 405 },
     { x0: 578, x1: 672, top: 349, bottom: 387 },
     { x0: 742, x1: W, top: 289 },
-  ], [{ x: 623, y: 290 }, { x: 847, y: 237 }], [skeleton(0), elite(0), elite(2)]),
+  ], [{ x: 623, y: 290 }, { x: 847, y: 237 }], [skeleton(0, [213, 502]), elite(0, [213, 502]), elite(2)], [
+    stairReturn('dungeon-return', 171, 405, 'Return to the Dungeons under Rome', 'dungeon', 'stairs-down'),
+  ]),
   deepRoom('dungeon2-2', [
     { x0: 0, x1: 366, top: 289 },
     { x0: 430, x1: 638, top: 291, bottom: 379 },
@@ -393,7 +399,9 @@ const ABYSS_CRYPTS = [
     { x0: 0, x1: 350, top: 364 },
     { x0: 475, x1: 636, top: 357, bottom: 428 },
     { x0: 734, x1: W, top: 333 },
-  ], [{ x: 556, y: 303 }], [skeleton(0), elite(0), elite(2), elite(2)]),
+  ], [{ x: 556, y: 303 }], [skeleton(0, [200, 350]), elite(0, [200, 350]), elite(2), elite(2)], [
+    stairReturn('catacombs-return', 158, 364, 'Return to the Deep Catacombs', 'dungeon2', 'stairs-down'),
+  ]),
   deepRoom('dungeon3-2', [
     { x0: 0, x1: 328, top: 333 },
     { x0: 366, x1: 486, top: 209, bottom: 280 },
@@ -451,7 +459,9 @@ const ALPS_1 = screen('alps-cave-1', [
 ], [
   { x: 111, y: 298 }, { x: 224, y: 350 }, { x: 359, y: 390 },
   { x: 528, y: 414 }, { x: 784, y: 353 },
-], frostLanes(3));
+], frostLanes(3), [
+  stairReturn('fields-return', 95, 343, 'Return to the Italian Countryside', 'fields', 'stairs-up', 52),
+]);
 
 const ALPS_2 = screen('alps-cave-2', [
   { x0: 0, x1: 562, top: ALPS_FLOOR },
@@ -494,6 +504,7 @@ const ALPS_5 = screen('alps-cave-5', [
 ], frostLanes(2), [], [{ id: 'ice-shelf', x: 116, y: 167 }]);
 
 const HEIGHTS_STAIRS = {
+  embedded: true,
   id: 'stairs-up', kind: 'stairs-up', x: 704, y: ALPS_FLOOR, w: 144, h: 143.5,
   label: 'Alpine Heights', target: { level: 'alps-heights', entry: 'west' },
 };
@@ -532,19 +543,23 @@ const HEIGHTS_1 = screen('alps-heights-1', [
 ], frostPatrols([3, 492, 649]));
 HEIGHTS_1.flag = { x: 125, y: 460 };
 const ARMOR_STAIRS = {
+  embedded: true,
   id: 'armor-cave', kind: 'stairs-down', x: 228, y: 460, w: 70, h: 85,
   label: 'Descend to the Armor Cave', target: { level: 'armor-cave', entry: 'stairs' },
 };
-HEIGHTS_1.doors.push(ARMOR_STAIRS);
+HEIGHTS_1.doors.push(
+  ARMOR_STAIRS,
+  stairReturn('caves-return', 75, 460, 'Return to the Alpine Mountain Caves', 'alps', 'stairs-up', 36),
+);
 
 const ARMOR_CAVE_EXIT = {
+  embedded: true,
   id: 'stairs-up', kind: 'stairs-up', x: 78, y: ALPS_UPPER_STAIRS, w: 24, h: 86,
-  painting: { y: ALPS_UPPER_STAIRS, w: 86, h: 86 },
+  returnToOrigin: true,
   label: 'Climb back to Alpine Heights', target: { level: 'alps-heights', entry: 'armor-cave' },
 };
 const ARMOR_CAVE = {
   ...screen('armor-cave-1', ALPS_3.solids, [], frostPatrols([3, 380, 655]), [ARMOR_CAVE_EXIT]),
-  background: ALPS_3.background,
   items: [{ id: 'armor', x: 890, y: ALPS_FLOOR - 52 }],
 };
 
@@ -1168,6 +1183,10 @@ const MOUNDS_D3_RETURN = {
 };
 const VILLAGE_ROAD = embeddedPass('village-road', 739, 451, 'Road to the Pict Village', 'pict-village', 'coast-return');
 const VILLAGE_COAST_RETURN = { ...embeddedPass('coast-return', 109, 456, 'Return to the North Coast', 'north-coast', 'village-road'), returnToOrigin: true };
+
+function stairReturn(id, x, y, label, level, entry, w = 84) {
+  return { ...embeddedPass(id, x, y, label, level, entry), w, h: 108, returnToOrigin: true };
+}
 
 function embeddedPass(id, x, y, label, level, entry) {
   return { id, x, y, w: 104, h: 145, embedded: true, label, target: { level, entry } };
@@ -2015,7 +2034,7 @@ export const LEVELS = {
       west: { screen: 0, ...DUNGEON_1.respawn.left },
       'stairs-down': { screen: 5, x: 730, y: CATACOMB_STAIRS.y, facing: 'left' },
     },
-    edges: { left: { level: 'rome', entry: 'stairs-down' }, right: 'wall' },
+    edges: { left: 'wall', right: 'wall' },
   },
   dungeon2: {
     id: 'dungeon2', name: 'Deep Catacombs',
@@ -2024,13 +2043,13 @@ export const LEVELS = {
       west: { screen: 0, ...CATACOMBS[0].respawn.left },
       'stairs-down': { screen: 5, x: 826, y: ABYSS_STAIRS.y, facing: 'left' },
     },
-    edges: { left: { level: 'dungeon', entry: 'stairs-down' }, right: 'wall' },
+    edges: { left: 'wall', right: 'wall' },
   },
   dungeon3: {
     id: 'dungeon3', name: 'The Abyss Crypts',
     screens: ABYSS_CRYPTS.map(room => room.id),
     entries: { west: { screen: 0, ...ABYSS_CRYPTS[0].respawn.left } },
-    edges: { left: { level: 'dungeon2', entry: 'stairs-down' }, right: 'wall' },
+    edges: { left: 'wall', right: 'wall' },
   },
   alps: {
     id: 'alps', name: 'Alpine Mountain Caves',
@@ -2039,7 +2058,7 @@ export const LEVELS = {
       west: { screen: 0, ...ALPS_1.respawn.left },
       'stairs-up': { screen: 5, x: 598, y: HEIGHTS_STAIRS.y, facing: 'left' },
     },
-    edges: { left: { level: 'fields', entry: 'stairs-up' }, right: 'wall' },
+    edges: { left: 'wall', right: 'wall' },
   },
   'alps-heights': {
     id: 'alps-heights', name: 'Alpine Heights',
@@ -2049,7 +2068,7 @@ export const LEVELS = {
       east: { screen: 5, ...HEIGHTS_6.respawn.right },
       'armor-cave': { screen: 0, ...besideDoor(HEIGHTS_1, ARMOR_STAIRS, ARMOR_STAIRS.x) },
     },
-    edges: { left: { level: 'alps', entry: 'stairs-up' }, right: { level: 'gaul-pass', entry: 'west' } },
+    edges: { left: 'wall', right: { level: 'gaul-pass', entry: 'west' } },
   },
   'armor-cave': {
     id: 'armor-cave', name: 'Alpine Armor Cave', screens: [ARMOR_CAVE.id],

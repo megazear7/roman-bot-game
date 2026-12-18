@@ -41,6 +41,7 @@ function renderedEnemy(g, sprite) {
   let facing, drawn, cracks = false;
   const ctx = new Proxy({
     canvas: { width: 1024, height: 576 },
+    measureText(text) { return { width: text.length * 10 }; },
     createRadialGradient() { return { addColorStop() {} }; },
     scale(x) { facing = x; },
     stroke() { if (this.strokeStyle === '#421e2d') cracks = true; },

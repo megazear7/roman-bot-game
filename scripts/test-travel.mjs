@@ -217,6 +217,20 @@ function enter(id, level, entry) {
   assert.deepEqual(totals(), saved);
 }
 
+function returnBy(id, level, entry) {
+  const visits = g.travelStack.length;
+  const door = standAt(id);
+  hold(.4);
+  assert(g.doorProgress > .3 && !g.fade);
+  advance(.3);
+  assert(!g.doorProgress && !g.fade);
+  hold(1.1);
+  assert.equal(g.fade?.door, door);
+  finishTravel();
+  assert.equal(g.travelStack.length, Math.max(0, visits - 1));
+  landed(level, entry);
+}
+
 // Walk from the current landing to the next screen or level without
 // repositioning. These routes have solid ground, so jump at each riser.
 function walkOut(dir, screen) {
@@ -289,17 +303,19 @@ for (const level of Object.values(LEVELS)) {
 
 assert(goToLevel(g, 'rome', 'stairs-down'));
 enter('stairs-down', 'dungeon', 'west');
-walkOut(-1, 'rome-4');
-landed('rome', 'stairs-down');
+assert(!travelEdge(g, 'left'));
+returnBy('rome-return', 'rome', 'stairs-down');
 assert(!nearbyDoor(g));
 checkSpawns();
 console.log('PASS held stairs door and westbound return beside the stairs');
 
-for (const [upper, lower] of [['dungeon', 'dungeon2'], ['dungeon2', 'dungeon3']]) {
+for (const [upper, lower, upDoor] of [
+  ['dungeon', 'dungeon2', 'dungeon-return'], ['dungeon2', 'dungeon3', 'catacombs-return'],
+]) {
   assert(goToLevel(g, upper, 'stairs-down'));
   enter('stairs-down', lower, 'west');
-  walkOut(-1, `${upper}-6`);
-  landed(upper, 'stairs-down');
+  assert(!travelEdge(g, 'left'));
+  returnBy(upDoor, upper, 'stairs-down');
   assert(!nearbyDoor(g));
 }
 console.log('PASS both deeper stair holds and westbound returns beside the stairs');
@@ -383,19 +399,28 @@ walkOut(1, 'fields-3');
 walkOut(1, 'fields-4');
 walkOut(1, 'fields-5');
 enter('stairs-up', 'alps', 'west');
-walkOut(-1, 'fields-5');
-landed('fields', 'stairs-up');
+assert(!travelEdge(g, 'left'));
+returnBy('fields-return', 'fields', 'stairs-up');
 assert(!nearbyDoor(g));
 checkSpawns();
 console.log('PASS held doors, full surface loop and Alpine round trip');
 
 assert(goToLevel(g, 'alps', 'stairs-up'));
 enter('stairs-up', 'alps-heights', 'west');
-walkOut(-1, 'alps-cave-6');
-landed('alps', 'stairs-up');
+assert(!travelEdge(g, 'left'));
+returnBy('caves-return', 'alps', 'stairs-up');
 assert(!nearbyDoor(g));
 checkSpawns();
 console.log('PASS held cave 6 exit to Alpine Heights and westbound return beside the stairs');
+
+assert(goToLevel(g, 'alps-heights', 'armor-cave'));
+standAt('armor-cave');
+tick();
+enter('armor-cave', 'armor-cave', 'stairs');
+returnBy('stairs-up', 'alps-heights', 'armor-cave');
+assert(goToLevel(g, 'armor-cave', 'stairs'));
+returnBy('stairs-up', 'alps-heights', 'armor-cave');
+console.log('PASS held Armor Cave return with and without prior travel history');
 
 assert(goToLevel(g, 'fields', 'stairs-up'));
 // Future-route signs still show their label without starting a hold.

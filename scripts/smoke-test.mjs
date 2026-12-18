@@ -591,7 +591,8 @@ try {
   }
   await holdDoor('stairs-up', 'e');
   await arrive('alps', 'west');
-  await west('fields-5');
+  check('the Alpine cave edge does not travel outdoors', await fixture.evaluate(() => !romanBot.travelEdge('left')));
+  await holdDoor('fields-return', 'e');
   await arrive('fields', 'stairs-up');
   await fixture.evaluate(() => romanBot.teleport('rome', 'ostia-road'));
   await holdDoor('ostia-road', 'ArrowDown');
