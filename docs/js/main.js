@@ -4,7 +4,7 @@ import { abilityEffectRemaining, activeAbility, canActivateAbility, acceptPassag
   coastalDestinations, buyAbility, buyService, canBuyAbility, canBuyArrow, canBuyHealing, canBuyRepair, cancelGameplayInput,
   cancelPlayerIdle, captureProgress, closeInteraction, createGame, dismissStory, progressScreen,
   readLegacyProgress, reopenStory, replayableStory, restoreProgress, skipIntro, slotAbility, slottedAbilityAt, startGame, update,
-  goToLevel, travelDoor, travelEdge, MAX_LIVES, W, H } from './game.js';
+  MAX_LIVES, W, H } from './game.js';
 import { INTRO_BACKGROUND_SCREEN, introAllowsMovement, introSceneVisible } from './intro.js';
 import { drawStoryIllustration, render } from './render.js';
 import { unlockAudio, resumeAudio, setAudioPaused, setTitleMusic, setVolume } from './audio.js';
@@ -30,7 +30,12 @@ const abilityControls = abilityButtons.map(button => ({
   status: button.querySelector('.ability-status'),
 }));
 const introSkip = $('intro-skip');
-const game = createGame({ legacy: false });
+// Keep the live objects (including in-flight combat and travel) paused in
+// memory. No serialization or restoring from a possibly older autosave.
+const campaign = createGame({ legacy: false });
+let game = campaign;
+let suspendedId, currentScenario;
+const normalMenu = menuToggle.cloneNode(true);
 const startScreen = game.screen;
 let storage;
 try { storage = window.localStorage; } catch { /* allow a session without device storage */ }
@@ -117,6 +122,7 @@ const canOpenInventory = () => ready && !paused() && !overlayOpen() &&
   game.state === 'playing' && !game.intro && !game.story && !game.voyage && !game.capture;
 const inventory = createInventoryDialog({
   canOpen: canOpenInventory,
+  playtest: unlockPicker,
   items: () => game.inventory,
   reducedMotion,
   pause() { syncControls(); pauseMedia(); },
@@ -143,7 +149,26 @@ const trade = createTradeDialog({
     dismiss: () => closeInteraction(game),
   },
 });
-const overlayOpen = () => menuOpen() || storyOpen() || inventoryOpen() || trade.isOpen();
+// No scenario data, menu or debug globals on a normal startup.
+let picker, unlocking = false;
+const pickerOpen = () => unlocking || !!picker?.isOpen();
+async function unlockPicker() {
+  unlocking = true;
+  try {
+    if (!picker) {
+      const { createPicker } = await import('./playtest-picker.js');
+      picker = createPicker({ pause: pauseForPicker, resume: resumePlay, start: startScenario, reducedMotion });
+    }
+    unlocking = false;
+    await picker.open(currentScenario);
+  } catch (err) {
+    unlocking = false;
+    console.error(err);
+    game.toast = { text: 'Playtest unavailable. Check your connection.', t: 0 };
+    resumePlay();
+  }
+}
+const overlayOpen = () => pickerOpen() || menuOpen() || storyOpen() || inventoryOpen() || trade.isOpen();
 
 // Measure the OS safe-area insets (camera cutout / rounded corners) via a
 // hidden probe element; env() resolves to 0 where there is no safe area.
@@ -319,7 +344,7 @@ async function preload() {
   game.prepareLevel(game.level, game.screenIndex);
   Promise.all(M.idleAnimations.map(({ src }) => loadImage(src, 'low'))).then(sheets => {
     img.idleAnimations = sheets;
-    game.playerIdle.ready = true;
+    campaign.playerIdle.ready = game.playerIdle.ready = true;
   }).catch(() => { /* keep using the standing sprite if optional art fails */ });
 }
 
@@ -429,7 +454,7 @@ addEventListener('load', checkForUpdate);
 
 function autosave() {
   if (game.inventory.has('magic-sword')) loadMagicBlade();
-  if (activeId === null) return false;
+  if (game.disposable || pickerOpen() || inventory.isUnlocking() || activeId === null) return false;
   return saves.update(activeId, captureProgress(game)) && saves.persistent;
 }
 game.onProgress = autosave;
@@ -536,8 +561,65 @@ function activateSlot(slot, fresh = false) {
   render(ctx, game, img, view, input.state);
 }
 
-const menu = createMenu({ saves, actions: {
-  ready: () => ready && !paused() && !storyOpen() && !inventoryOpen() && !trade.isOpen(),
+function pauseForPicker() {
+  syncControls();
+  pauseMedia();
+}
+
+function switchGame(next) {
+  game = next;
+  input.useGame(next);
+  overEl.hidden = true;
+  backgroundsDirty = true;
+  syncBackgrounds();
+  if (game.disposable) {
+    menuToggle.textContent = 'Playtest';
+    menuToggle.setAttribute('aria-label', 'Playtest menu (Escape)');
+  } else {
+    menuToggle.replaceChildren(...normalMenu.cloneNode(true).childNodes);
+    menuToggle.setAttribute('aria-label', normalMenu.getAttribute('aria-label'));
+  }
+}
+
+async function startScenario(next, choice) {
+  const required = next.intro ? [next.screen, INTRO_BACKGROUND_SCREEN] : [next.screen];
+  await Promise.all(required.map(loadBackground));
+  if (!required.every(screen => decoded.has(screen))) throw new Error('Could not load this area.');
+  if (!game.disposable) suspendedId = activeId;
+  activeId = null;
+  currentScenario = choice;
+  next.playerIdle.ready = campaign.playerIdle.ready;
+  next.prepareLevel = campaign.prepareLevel;
+  next.isScreenReady = campaign.isScreenReady;
+  next.onSlideStart = campaign.onSlideStart;
+  next.onGameOver = showGameOver;
+  next.onProgress = () => {
+    if (next.inventory.has('magic-sword')) loadMagicBlade();
+    return false;
+  };
+  next.onProgress();
+  next.prepareLevel(next.level, next.screenIndex);
+  switchGame(next);
+}
+
+function exitPlaytest() {
+  picker = undefined;
+  switchGame(campaign);
+  activeId = suspendedId;
+  currentScenario = suspendedId = undefined;
+  resumePlay();
+}
+
+const menu = createMenu({ saves: {
+  get persistent() { return saves.persistent; },
+  list: () => game.disposable ? [] : saves.list(),
+  remove: id => !game.disposable && saves.remove(id),
+}, actions: {
+  testing: () => game.disposable,
+  choose: () => picker.open(currentScenario),
+  reset: () => picker.open(currentScenario, true),
+  exit: exitPlaytest,
+  ready: () => ready && !paused() && !pickerOpen() && !storyOpen() && !inventoryOpen() && !trade.isOpen(),
   activeId: () => activeId,
   stats: () => ({ score: game.score, coins: game.coinCount }),
   journal: () => journalEntries(game.storiesSeen),
@@ -560,6 +642,7 @@ const menu = createMenu({ saves, actions: {
     } catch { /* applies for this session */ }
   },
   async newGame() {
+    if (game.disposable) return 'Exit playtest first.';
     await loadBackground(INTRO_BACKGROUND_SCREEN);
     if (!decoded.has(INTRO_BACKGROUND_SCREEN)) return 'Could not load the opening scene. Please try again.';
     const id = saves.create({ introDone: false });
@@ -567,6 +650,7 @@ const menu = createMenu({ saves, actions: {
     activateSlot(saves.load(id), true);
   },
   async load(id) {
+    if (game.disposable) return 'Exit playtest first.';
     const slot = saves.load(id);
     if (!slot) return 'This save is no longer available.';
     const screen = progressScreen(slot.progress);
@@ -576,19 +660,20 @@ const menu = createMenu({ saves, actions: {
     activateSlot(slot);
   },
 } });
-menuToggle.addEventListener('click', () => { if (!paused()) menu.openPause(); });
+menuToggle.addEventListener('click', () => { if (!paused() && !overlayOpen()) menu.openPause(); });
 inventoryToggle.addEventListener('click', inventory.open);
 
 let restarting = false;
 overEl.addEventListener('pointerdown', async (e) => {
   e.preventDefault();
-  if (restarting || menuOpen() || performance.now() - overShownAt < 700) return;
+  if (restarting || overlayOpen() || performance.now() - overShownAt < 700) return;
+  if (game.disposable) return picker.open(currentScenario, true);
   const id = activeId;
   const screen = progressScreen({ checkpoint: game.checkpoint });
   restarting = true;
   await loadBackground(screen);
   restarting = false;
-  if (menuOpen() || activeId !== id || game.state !== 'over' || !decoded.has(screen)) return;
+  if (overlayOpen() || activeId !== id || game.state !== 'over' || !decoded.has(screen)) return;
   overEl.hidden = true;
   input.reset();
   input.state.enabled = true;
@@ -681,7 +766,8 @@ function frame(now) {
       if (game.story && !storyOpen()) {
         const skipLabel = game.intro ? 'Skip Intro' :
           (game.story.skippable || (game.capture && game.story === game.screen.capture.story)) ? 'Skip scene' : '';
-        storyDialog.show(game.story, skipLabel);
+        storyDialog.show(game.story, skipLabel, [], game.startBeat);
+        game.startBeat = undefined;
       }
       else if (game.interaction) trade.show(game.interaction);
       else if (introPhase !== game.intro?.phase || voyage !== game.voyage || capture !== game.capture) syncControls();
@@ -702,15 +788,6 @@ function frame(now) {
   }
 }
 requestAnimationFrame(frame);
-
-// Small debug/test hook (used by the smoke test).
-window.romanBot = {
-  game, view, input: input.state, screens: SCREENS, levels: LEVELS,
-  location: () => ({ level: game.level.id, screen: game.screen.id, index: game.screenIndex }),
-  teleport: (level, entry) => goToLevel(game, level, entry),
-  travelEdge: side => travelEdge(game, side),
-  travelDoor: id => travelDoor(game, id),
-};
 
 preload().catch((err) => {
   $('pct').textContent = 'failed to load, please refresh';

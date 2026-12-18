@@ -157,7 +157,8 @@ function startingPoint(checkpoint) {
   return { level, entry };
 }
 
-export function createGame({ legacy = true } = {}) {
+export function createGame({ disposable = false, legacy = true } = {}) {
+  if (disposable) legacy = false;
   const { checkpoint, collectedHearts } = legacy
     ? readLegacyProgress() : { checkpoint: null, collectedHearts: [] };
   const { level, entry } = startingPoint(checkpoint);
@@ -169,7 +170,8 @@ export function createGame({ legacy = true } = {}) {
     coinsLostOnDeath: 0,
     coinLossFx: null,
     collectedCoins: new Set(),
-    best: Number(readStorage(BEST_KEY)) || 0,
+    disposable,
+    best: disposable ? 0 : Number(readStorage(BEST_KEY)) || 0,
     lives: MAX_LIVES,
     heartFx: [9, 9, 9], // seconds since each heart slot was lost (drives the one-shot heart-lose animation)
     heartGainAt: [-Infinity, -Infinity, -Infinity],
@@ -845,13 +847,15 @@ function placePlayer(g, point, invuln, damageBlink = false) {
 
 // Enemies stay within the solid they spawn on, including while chasing.
 function spawnEnemy(g, respawnClearance) {
+  const random = g.spawnRandom ?? Math.random;
+  const range = (min, max) => min + random() * (max - min);
   const { fixedRoster, lanes, speedScale = 1 } = g.screen.enemies;
   const vacancy = g.enemies.find(en => !en.alive);
   if (!vacancy || !lanes.length) return;
   // A fall can return the bot to its checkpoint immediately after a spawn.
   const entries = Object.values(g.level.entries).filter(entry => entry.screen === g.screenIndex);
   for (let tries = 0; tries < 30; tries++) {
-    const index = Math.floor(Math.random() * lanes.length);
+    const index = Math.floor(random() * lanes.length);
     const e = fixedRoster ? g.enemies[index] : vacancy;
     if (e.alive) continue;
     const spawn = enemySpawn(lanes[index]);
@@ -861,7 +865,7 @@ function spawnEnemy(g, respawnClearance) {
     const [left, right] = lanes[index].patrol ?? [lane.x0, lane.x1];
     const min = left + tier.width / 2, max = right - tier.width / 2;
     if (min > max) continue;
-    const x = rand(min, max);
+    const x = range(min, max);
     const nearRoute = entries.some(entry => Math.abs(x - entry.x) < 90) ||
       g.screen.doors.some(door => Math.abs(x - door.x) < door.w / 2 + 60) ||
       (g.screen.port && Math.abs(x - g.screen.port.x) < g.screen.port.w / 2 + 60);
@@ -877,9 +881,9 @@ function spawnEnemy(g, respawnClearance) {
     Object.assign(e, {
       alive: true, tier: tier.id, hp: tier.hp, swordHit: null, flashUntil: 0, woundedUntil: 0,
       x, y: lane.top, lane, min, max,
-      dir: Math.random() < 0.5 ? -1 : 1,
-      speed: rand(...tier.speed) * speedScale,
-      phase: rand(0, 10), spawnT: 0, spawnedAt: g.time,
+      dir: random() < 0.5 ? -1 : 1,
+      speed: range(...tier.speed) * speedScale,
+      phase: range(0, 10), spawnT: 0, spawnedAt: g.time,
     });
     return;
   }
@@ -1102,7 +1106,9 @@ function gameOver(g) {
   g.slide = null;
   if (g.score > g.best) {
     g.best = g.score;
-    try { localStorage.setItem(BEST_KEY, String(g.best)); } catch { /* storage unavailable */ }
+    if (!g.disposable) {
+      try { localStorage.setItem(BEST_KEY, String(g.best)); } catch { /* storage unavailable */ }
+    }
   }
   sfx.over();
   g.onProgress?.(g);

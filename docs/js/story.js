@@ -51,9 +51,10 @@ export function createStoryDialog({ ready, pause, resume, dismiss, reopen, rerea
     heading.focus({ preventScroll: true });
   }
 
-  function show(story, skipLabel = '', archive = []) {
+  function show(story, skipLabel = '', archive = [], startBeat = 0) {
     readings = [story, ...archive.filter(entry => entry !== story)];
-    readingIndex = beatIndex = 0;
+    readingIndex = 0;
+    beatIndex = startBeat;
     initialSkipLabel = skipLabel;
     browse.hidden = readings.length < 2;
     root.hidden = false;

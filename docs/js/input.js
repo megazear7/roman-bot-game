@@ -149,6 +149,7 @@ export function createInput(canvas, game, view, abilityButtons = []) {
 
   return {
     state,
+    useGame(next) { reset(); game = next; },
     layout(vw, vh, safe) {
       // Anchor the joystick inside the OS safe area (cutout / rounded corners).
       const s = safe || { top: 0, right: 0, bottom: 0, left: 0 };

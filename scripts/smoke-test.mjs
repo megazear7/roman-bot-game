@@ -13,8 +13,32 @@ await mkdir('test-results', { recursive: true });
 const srvDir = await mkdtemp(join('test-results', 'romanbot-srv-'));
 const srvFile = join(srvDir, 'server.py');
 await writeFile(srvFile, `
-import http.server, functools
+import http.server, functools, io
+# Instrument only this private test server. Never ship a live-slot teleport.
+hooks = b"""
+import { goToLevel, travelDoor, travelEdge } from './game.js';
+// Small debug/test hook (used by the smoke test).
+window.romanBot = {
+  get game() { return game; }, view, input: input.state, screens: SCREENS, levels: LEVELS,
+  location: () => ({ level: game.level.id, screen: game.screen.id, index: game.screenIndex }),
+  teleport: (level, entry) => goToLevel(game, level, entry),
+  travelEdge: side => travelEdge(game, side),
+  travelDoor: id => travelDoor(game, id),
+};
+
+"""
+
 class H(http.server.SimpleHTTPRequestHandler):
+    def send_head(self):
+        path = self.translate_path(self.path)
+        if path.endswith('/js/main.js'):
+            with open(path, 'rb') as f: data = f.read() + hooks
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/javascript')
+            self.send_header('Content-Length', str(len(data)))
+            self.end_headers()
+            return io.BytesIO(data)
+        return super().send_head()
     def translate_path(self, path):
         if path.startswith('/roman-bot-game/'): path = path[len('/roman-bot-game'):]
         return super().translate_path(path)
@@ -665,6 +689,63 @@ try {
   check('door sprites slide with their screens in both directions', await fixture.evaluate(() =>
     doorSlides.has(1) && doorSlides.has(-1) && !doorSlides.has('misaligned')));
   await fixture.close();
+  // A separate phone context keeps this user's storage independent of the
+  // traversal fixtures. Use the visible UI for every change of scenario.
+  const tester = await browser.newPage({ viewport: { width: 568, height: 320 }, isMobile: true,
+    hasTouch: true, reducedMotion: 'reduce' });
+  tester.on('pageerror', e => errors.push(String(e)));
+  const testButton = name => tester.getByRole('button', { name, exact: true });
+  const stored = () => tester.evaluate(() => JSON.stringify(Object.entries(localStorage).sort()));
+  await tester.goto(`http://localhost:${PORT}/`);
+  await testButton('New Game').tap();
+  await testButton('Skip Intro').tap();
+  await tester.tap('#inventory-toggle');
+  const original = await stored();
+  for (let tap = 0; tap < 9; tap++) await tester.tap('#inventory-heading');
+  check('no playtest UI or scenario download before tap ten', await tester.evaluate(() =>
+    !document.body.textContent.includes('Playtest') && !performance.getEntriesByType('resource')
+      .some(r => r.name.includes('/playtest'))));
+  await tester.tap('#inventory-heading');
+  await tester.waitForSelector('#playtest[open]');
+  check('tenth inventory title tap opens the phone picker', await tester.evaluate(() => {
+    const panel = document.querySelector('#playtest section');
+    return panel.scrollWidth === panel.clientWidth && panel.scrollHeight === panel.clientHeight;
+  }));
+  await tester.selectOption('#pt-mode', 'map');
+  await tester.selectOption('#pt-level', 'slave-ship');
+  await tester.selectOption('#pt-stop', 'slave-ship-2');
+  await tester.selectOption('#pt-side', 'right');
+  await tester.tap('#pt-start');
+  await tester.waitForFunction(() => romanBot.game.disposable);
+  check('right-side ship arrival in a detached game', await tester.evaluate(() => {
+    const g = romanBot.game;
+    return g.screen.id === 'slave-ship-2' && g.player.dir === -1 && g.player.x === g.screen.respawn.right.x;
+  }));
+  await tester.tap('#menu-toggle');
+  check('playtest has no slot management', !(await testButton('Load Game').count()) &&
+    !(await testButton('Start a New Game').count()) && !(await testButton('Main Menu').count()));
+  await testButton('Choose scenario').tap();
+  await tester.selectOption('#pt-mode', 'story');
+  await tester.fill('#pt-search', 'Zenon');
+  await tester.selectOption('#pt-stop', 'zenon-confession');
+  await tester.tap('#pt-next');
+  await tester.tap('#pt-start');
+  await tester.waitForSelector('#story');
+  check('next beat stages the actual betrayal', await tester.evaluate(() =>
+    romanBot.game.story.id === 'praetorium-betrayal' && romanBot.game.storiesSeen.has('zenon-confession')));
+  await tester.tap('#story-next');
+  await tester.waitForFunction(() => romanBot.game.level.id === 'praetorium-prison-1' && !romanBot.game.fade);
+  await tester.evaluate(() => dispatchEvent(new PageTransitionEvent('pagehide')));
+  await tester.tap('#menu-toggle');
+  await testButton('Exit playtest').tap();
+  await tester.waitForFunction(() => !romanBot.game.disposable);
+  check('exit restores Rome with byte-identical saves after capture and pagehide',
+    (await stored()) === original && await tester.evaluate(() => romanBot.game.screen.id === 'screen-1'));
+  await tester.tap('#menu-toggle');
+  await testButton('Load Game').waitFor();
+  check('campaign autosave resumes', (await stored()) !== original);
+  await tester.close();
+
   check('no console errors', errors.length === 0, errors.join(' | '));
   await browser.close();
 } finally {

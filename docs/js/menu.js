@@ -54,14 +54,20 @@ export function createMenu({ saves, actions }) {
     let focus = heading;
     let scrollTop = 0;
     if (page === 'home') {
-      const latest = saves.list()[0];
+      const testing = actions.testing?.();
+      const latest = !testing && saves.list()[0];
       const main = mode === 'main';
-      heading.textContent = main ? 'Last Legionary' : 'Game Menu';
+      heading.textContent = main ? 'Last Legionary' : testing ? 'Playtest' : 'Game Menu';
       const newGame = button(main ? 'New Game' : 'Start a New Game',
         () => launch(actions.newGame), { primary: main && !latest });
       const loadGame = button('Load Game', () => change('saves'), { disabled: main && !latest });
       const settings = button('Settings', () => change('settings'));
-      const buttons = main
+      const buttons = testing ? [
+        button('Resume', close, { primary: true }),
+        button('Choose scenario', () => close(actions.choose)),
+        button('Reset scenario', () => close(actions.reset)),
+        button('Exit playtest', () => close(actions.exit), { danger: true }),
+      ] : main
         ? [latest && button('Continue', () => load(latest), { primary: true }), newGame, loadGame, settings].filter(Boolean)
         : [button('Resume', close, { primary: true }), newGame, loadGame,
             button('Main Menu', () => change('home', () => {
@@ -79,7 +85,7 @@ export function createMenu({ saves, actions }) {
         content.append(stats);
       }
       content.append(group('menu-actions', ...buttons));
-      if (!main) content.append(group('menu-footer', journal, abilities, settings));
+      if (!main) content.append(group('menu-footer', journal, abilities, ...(testing ? [] : [settings])));
     } else if (page === 'settings') {
       heading.textContent = 'Settings';
       content.append(group('menu-actions', button('Sound', () => change('sound')),

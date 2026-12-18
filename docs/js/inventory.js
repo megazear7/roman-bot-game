@@ -1,7 +1,7 @@
 import { ARROW_PRICE, MAX_ARROWS, COASTAL_PRICE, HEAL_PRICE, REPAIR_PRICE } from './game.js';
 import { ABILITIES, ITEMS } from './items.js';
 
-function animateDialog(root, panel, reducedMotion, opening) {
+export function animateDialog(root, panel, reducedMotion, opening) {
   if (reducedMotion.matches || !panel.animate) return Promise.resolve();
   const fade = [{ opacity: 0 }, { opacity: 1 }];
   const lift = [{ transform: 'translateY(14px) scale(.96)' }, { transform: 'none' }];
@@ -14,11 +14,11 @@ function animateDialog(root, panel, reducedMotion, opening) {
     .then(() => animations);
 }
 
-function resetAnimations(animations) {
+export function resetAnimations(animations) {
   animations?.forEach(animation => animation.cancel?.());
 }
 
-export function createInventoryDialog({ canOpen, items, pause, resume, reducedMotion }) {
+export function createInventoryDialog({ canOpen, items, pause, resume, reducedMotion, playtest }) {
   const root = document.getElementById('inventory');
   const panel = document.getElementById('inventory-panel');
   const heading = document.getElementById('inventory-heading');
@@ -28,8 +28,15 @@ export function createInventoryDialog({ canOpen, items, pause, resume, reducedMo
   let opening;
   let closing = false;
 
+  let taps = 0;
+  function tapHeading() {
+    if (playtest && !closing && !root.hidden && ++taps === 10) close(playtest);
+  }
+  heading.addEventListener('click', tapHeading);
+
   function open() {
     if (!root.hidden || !canOpen()) return false;
+    taps = 0;
     list.replaceChildren();
     for (const id of items()) {
       if (!Object.hasOwn(ITEMS, id)) continue;
@@ -61,7 +68,7 @@ export function createInventoryDialog({ canOpen, items, pause, resume, reducedMo
     return true;
   }
 
-  async function close() {
+  async function close(after = resume) {
     if (root.hidden || closing) return;
     closing = true;
     await opening;
@@ -69,10 +76,10 @@ export function createInventoryDialog({ canOpen, items, pause, resume, reducedMo
     root.hidden = true;
     resetAnimations(animations);
     closing = false;
-    resume();
+    after();
   }
 
-  done.addEventListener('click', close);
+  done.addEventListener('click', () => close());
   addEventListener('keydown', event => {
     const shortcut = event.code === 'KeyI' && !event.ctrlKey && !event.metaKey && !event.altKey;
     if (root.hidden) {
@@ -82,7 +89,10 @@ export function createInventoryDialog({ canOpen, items, pause, resume, reducedMo
       return;
     }
     event.stopImmediatePropagation();
-    if (event.key === 'Tab') {
+    if (event.target === heading && event.shiftKey && event.key === 'Enter') {
+      event.preventDefault();
+      if (!event.repeat) tapHeading();
+    } else if (event.key === 'Tab') {
       event.preventDefault();
       done.focus();
     } else if (shortcut || event.key === 'Escape' || event.key === 'Enter' || event.code === 'Space') {
@@ -91,7 +101,7 @@ export function createInventoryDialog({ canOpen, items, pause, resume, reducedMo
     }
   }, true);
 
-  return { open, isOpen: () => !root.hidden };
+  return { open, isOpen: () => !root.hidden, isUnlocking: () => !root.hidden && taps === 10 };
 }
 
 export function createTradeDialog({ pause, resume, reducedMotion, actions }) {
