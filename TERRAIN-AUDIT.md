@@ -2,7 +2,7 @@
 
 Hispania, Germania, the ending, and the ability quests are playable and have final art. The remaining work here is to improve repetitive routes and integrate travel entrances into their scenes. The flatter combat arena, story village, and family villa serve deliberate gameplay purposes. Keep open space where fights, conversations, and the ending need it.
 
-The baseline had 247 screen placements, with 104 on a single uninterrupted full-width floor. All architectural travel sprites have been replaced by painted scenery. Seven route signs and six boarding props have destinations. Thirty-one directed cross-level edges remain before the surface approach pass.
+The baseline had 247 screen placements, with 104 on a single uninterrupted full-width floor. All architectural travel sprites have been replaced by painted scenery. Seven route signs and six boarding props have destinations. Twenty-three directed cross-level edges remain after the frontier gates.
 
 | Order | Screens and batch boundary | Work to verify |
 | --- | --- | --- |
@@ -15,7 +15,8 @@ The baseline had 247 screen placements, with 104 on a single uninterrupted full-
 | 7 | Rome, the dungeons and Alpine stairs | Complete. Six paired stair routes connect Rome 4 ↔ Dungeon 1, Dungeon 6 ↔ Deep Catacombs 1, Deep Catacombs 6 ↔ Abyss Crypts 1, Fields 5 ↔ Alpine Caves 1, Alpine Caves 6 ↔ Alpine Heights 1, and Alpine Heights 1 ↔ Armor Cave 1. Both ends of each pair are painted and use holds. Both ordinary Rome 3 slides and the Alpine Heights checkpoint remain. |
 | 8 | Ports, the pyramids and Judaea entrances | The three pyramid stair pairs, both Praetorium pairs, and both Masada pairs use painted entrances and held travel. Reused the existing painted Great Pyramid doorway and the Praetorium arcade entrance. The moonlit cistern outlet keeps its capture and boarding conditions. Boarding ships and signs at Rome/Ostia and Gaul/Rhine still identify their destinations. Review the remaining surface edge approaches separately. |
 | 9 | Hispania, Germania and the ability branches | Complete for architectural doors. Eleven held pairs cover the slave ship, arena cells, drain, hillfort pits, Cumae, Fabrica and the mine. The arena victory gate, quest actors and rewards, and family supper remain. |
-| 10 | Surface gates and open-road approaches | Prioritize the Pyrenees watch post, Rhine palisade and forest crossing, and Teutoburg–Hillfort entrance. Review named open roads and voyage connections under the exceptions below. |
+| 10 | Surface frontier gates | The Pyrenees watch post, Rhine palisade and landing, Limes–Silva forest crossing, and Teutoburg–Hillfort entrance have paired painted holds. The watch-post story still opens the way, the Rhine landing remains available early, and the forest gate waits for the crossing story. |
+| 11 | Other built gates and open-road approaches | The painted Alexandria and Emerita city gates and the Ostia road gate connect to their existing approaches. Review them along with the remaining open roads listed below. |
 
 ## Exceptions and remaining surface approaches
 

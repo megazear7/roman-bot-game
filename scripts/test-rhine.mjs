@@ -35,19 +35,20 @@ function reachPlatform(g, platform) {
 test('the Rhine has five registered screens, paired trail signs and a final palisade and flag', () => {
   assert.deepEqual(rhine.screens, Array.from({ length: 5 }, (_, i) => `rhine-${i + 1}`));
   assert.deepEqual(rhine.edges, {
-    left: { level: 'treverorum', entry: 'east' }, right: { level: 'limes-rhine', entry: 'west' },
+    left: { level: 'treverorum', entry: 'east' }, right: 'wall',
   });
   for (const [i, id] of rhine.screens.entries()) {
     const screen = screenAt(rhine, i);
     assert.equal(screen.background.image, `./assets/${id}.webp`);
     accessSync(new URL(screen.background.image, new URL('../docs/', import.meta.url)));
     assert.deepEqual(screen.doors.map(door => door.id),
-      i === 0 ? ['gaul-trail'] : i === 4 ? ['roman-deserter'] : [], id);
+      i === 0 ? ['gaul-trail'] : i === 4 ? ['roman-deserter', 'rhine-landing'] : [], id);
     assert.equal(screen.hearts.length, i === 2 ? 1 : 0, id);
     assert.equal(!!screen.flag, i === 4, id);
   }
   const last = screenAt(rhine, 4);
-  assert(last.palisade && last.flag.x < last.bounds.right && last.bounds.right < W);
+  assert(last.doors.find(door => door.id === 'rhine-landing').embedded);
+  assert(last.flag.x < last.bounds.right && last.bounds.right < W);
   for (const [from, index, id, to, entry] of [
     [gaul, 5, 'rhine-trail', rhine, 'gaul-trail'],
     [rhine, 0, 'gaul-trail', gaul, 'rhine-trail'],

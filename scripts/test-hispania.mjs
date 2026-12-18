@@ -295,8 +295,14 @@ test('the road and escape clues open once and the final parchment saves a quiet 
   startGame(g);
   assert.equal(g.screen.id, 'pyrenaei-5');
   assert.equal(g.player.x, g.screen.flag.x);
-  edge(g, 'right', 'treverorum-1');
-  edge(g, 'left', 'pyrenaei-5');
+  assert(!travelEdge(g, 'right'));
+  hold(g, 'treverorum-pass');
+  assert.equal(g.screen.id, 'treverorum-1');
+  tick(g);
+  read(g, 'treverorum-arrival');
+  assert(!travelEdge(g, 'left'));
+  hold(g, 'pyrenaei-return');
+  assert.equal(g.screen.id, 'pyrenaei-5');
   edge(g, 'left', 'pyrenaei-4');
 });
 

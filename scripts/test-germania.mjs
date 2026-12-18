@@ -101,11 +101,12 @@ function deterministicSpawns(t) {
   });
 }
 
-test('pre-finale saves leave Pyrenaei for Trier and the old Rhine frontier joins the crossing by walking both ways', () => {
+test('pre-finale saves hold through Pyrenaei to Trier and the old Rhine frontier still connects', () => {
   const g = fresh({ storiesSeen: ['hispania-complete', 'hispania-story-continues'] });
   const { saved } = remember(g);
   assert(goToLevel(g, 'pyrenaei', 'east'));
-  walkAcrossEdge(g, 'right', 'treverorum-1');
+  assert(!travelEdge(g, 'right'));
+  holdDoor(g, 'treverorum-pass', 'treverorum-1');
   story(g, beats[0]);
   restoreProgress(g, saved());
   tick(g);
@@ -116,22 +117,24 @@ test('pre-finale saves leave Pyrenaei for Trier and the old Rhine frontier joins
   assert.equal(g.screen.doors.find(d => d.id === 'gaul-trail').target.level, 'gaul-pass');
   for (const to of ['rhine-2', 'rhine-3', 'rhine-4', 'rhine-5']) edge(g, 'right', to);
   assert(g.screen.doors.some(d => d.id === 'roman-deserter'));
-  walkAcrossEdge(g, 'right', 'limes-rhine-1');
+  holdDoor(g, 'rhine-landing', 'limes-rhine-1');
   story(g, beats[1]);
-  walkAcrossEdge(g, 'left', 'rhine-5');
-  walkAcrossEdge(g, 'right', 'limes-rhine-1');
+  holdDoor(g, 'frontier-return', 'rhine-5');
+  holdDoor(g, 'rhine-landing', 'limes-rhine-1');
   tick(g);
   assert(!g.story);
 
   const earlier = fresh({ unlockedRoutes: [] });
   assert(goToLevel(earlier, 'rhine', 'east'));
-  walkAcrossEdge(earlier, 'right', 'limes-rhine-1');
+  holdDoor(earlier, 'rhine-landing', 'limes-rhine-1');
   story(earlier, beats[1]);
-  walkAcrossEdge(earlier, 'left', 'rhine-5');
+  holdDoor(earlier, 'frontier-return', 'rhine-5');
   assert(goToLevel(earlier, 'limes-rhine', 'east'));
   assert(!travelEdge(earlier, 'right'));
+  assert(!travelDoor(earlier, 'hercynian-road'));
   assert(goToLevel(earlier, 'treverorum', 'west'));
   assert(!travelEdge(earlier, 'left'));
+  assert(!travelDoor(earlier, 'pyrenaei-return'));
 });
 
 test('the crossing, forest, marsh, hillfort and both pit depths have routes back and once-per-slot parchments', () => {
@@ -144,7 +147,9 @@ test('the crossing, forest, marsh, hillfort and both pit depths have routes back
   ]) {
     if (firstStory) story(g, firstStory);
     for (const screen of LEVELS[level].screens.slice(1)) edge(g, 'right', screen);
-    if (level !== 'hillfort') edge(g, 'right', LEVELS[LEVELS[level].edges.right.level].screens[0]);
+    if (level === 'limes-rhine') holdDoor(g, 'hercynian-road', 'silva-hercynia-1');
+    else if (level === 'teutoburg') holdDoor(g, 'hillfort-road', 'hillfort-1');
+    else if (level === 'silva-hercynia') edge(g, 'right', 'teutoburg-1');
   }
   holdDoor(g, 'pits-entrance', 'hillfort-pits-1-1');
   story(g, beats[5]);
@@ -168,7 +173,16 @@ test('the crossing, forest, marsh, hillfort and both pit depths have routes back
     ...LEVELS.hillfort.screens.slice(0, -1).reverse(),
     ...['teutoburg', 'silva-hercynia', 'limes-rhine', 'rhine', 'treverorum']
       .flatMap(level => LEVELS[level].screens.slice().reverse()), 'pyrenaei-5',
-  ]) edge(g, 'left', screen);
+  ]) {
+    const pairedReturn = {
+      'teutoburg-5': 'marsh-return',
+      'limes-rhine-3': 'rhine-return',
+      'rhine-5': 'frontier-return',
+      'pyrenaei-5': 'pyrenaei-return',
+    }[screen];
+    if (pairedReturn) holdDoor(g, pairedReturn, screen);
+    else edge(g, 'left', screen);
+  }
   assert.deepEqual(seen(g), beats.slice(0, 6));
   assert.deepEqual(seen(fresh(sibling())), beats.slice(0, 2));
 });
