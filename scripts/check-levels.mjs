@@ -129,7 +129,7 @@ for (const [id, level] of Object.entries(LEVELS)) {
     checkStanding(sc, entry, `${id}.${key}`);
   }
   for (const side of ['left', 'right']) {
-    if (level.edges[side] !== null && level.edges[side] !== 'wall') checkLink(level.edges[side], `${id}.${side}`);
+    assert.equal(level.edges[side], 'wall', `${id}.${side}: use a held entrance for inter-level travel`);
   }
 }
 
@@ -240,10 +240,14 @@ assert(heightsStairs.embedded && heightsStairs.kind === 'stairs-up');
 assert.deepEqual(heightsStairs.target, { level: heights.id, entry: 'west' });
 assert.deepEqual(caveExit, { screen: 5, ...besideDoor(caveExitScreen, heightsStairs, heightsStairs.x) });
 assert.deepEqual(heights.edges, {
-  left: 'wall', right: { level: gaul.id, entry: 'west' },
+  left: 'wall', right: 'wall',
 });
 checkStairReturn(heights, 'caves-return', { level: alps.id, entry: 'stairs-up' });
-assert.deepEqual(gaul.edges, { left: { level: heights.id, entry: 'east' }, right: 'wall' });
+checkStairReturn(gaul, 'alpine-return', { level: heights.id, entry: 'east' });
+assert.equal(gaul.edges.right, 'wall');
+const gaulPassage = screenAt(heights, heights.screens.length - 1).doors.find(door => door.id === 'gaul-passage');
+assert(gaulPassage.embedded);
+assert.deepEqual(gaulPassage.target, { level: gaul.id, entry: 'west' });
 assert.equal(heights.entries.east.screen, 5);
 assert.equal(gaul.entries.west.screen, 0);
 assert.equal(heights.entries.east.y, gaul.entries.west.y);
@@ -356,7 +360,10 @@ for (const sc of SCREENS) {
     else assert(M.doors[d.kind]?.src, label + ' sprite');
     assert(d.id && d.label && d.w > 0 && d.h > 0 && canStand(sc, d), label);
     checkStanding(sc, besideDoor(sc, d, d.x), label + ' return');
-    if (d.target !== null) checkLink(d.target, label);
+    if (d.target !== null) {
+      checkLink(d.target, label);
+      assert(d.embedded || ['sign', 'ship', 'boat'].includes(d.kind), label + ' painted entrance or travel prop');
+    }
     if (d.passage) checkLink(d.passage, label + ' paid destination');
   }
   for (const npc of [...(sc.soldiers ?? []), ...(sc.villagers ?? []), sc.wife].filter(Boolean)) {

@@ -2047,6 +2047,42 @@ function terrainLevel(rooms, name, left, right, { arrivalDoors = {}, exitDoor } 
   };
 }
 
+// Regional roads use the same held interaction as the stairs.
+function roadPair(fromLevel, fromRoom, exit, toLevel, toRoom, back) {
+  const [outId, x, y, width, outLabel] = exit;
+  const [backId, backX, backY, backWidth, backLabel] = back;
+  fromRoom.doors.push({
+    ...embeddedPass(outId, x, y, outLabel, toLevel, 'west'),
+    w: width,
+  });
+  toRoom.doors.push(stairReturn(backId, backX, backY, backLabel, fromLevel, 'east', backWidth));
+}
+
+roadPair('alps-heights', HEIGHTS.at(-1), ['gaul-passage', 956, 458, 28, 'Take the mountain pass to Gaul'],
+  'gaul-pass', GAUL[0], ['alpine-return', 68, 458, 56, 'Return to the Alpine Heights']);
+roadPair('treverorum', TREVERORUM.at(-1), ['frontier-road', 992, 450, 32, 'Take the road to the Rhine Frontier'],
+  'rhine', RHINE[0], ['treverorum-return', 95, 454, 64, 'Return to Augusta Treverorum']);
+roadPair('desert', DESERT.at(-1), ['giza-road', 910, 442, 44, 'Take the road to Giza'],
+  'pyramids', PYRAMIDS[0], ['desert-return', 102, 442, 68, 'Return to the Egyptian desert']);
+roadPair('caesarea', CAESAREA.at(-1), ['hills-road', 992, 432, 32, 'Take the road into the Judaean Hills'],
+  'judaean-hills', JUDAEAN_HILLS[0], ['caesarea-return', 205, 490, 76, 'Return to Caesarea Maritima']);
+roadPair('judaean-hills', JUDAEAN_HILLS.at(-1), ['city-road', 992, 490, 32, 'Take the road to Hierosolyma'],
+  'hierosolyma', HIEROSOLYMA[0], ['hills-return', 67, 492, 64, 'Return to the Judaean Hills']);
+roadPair('hierosolyma', HIEROSOLYMA.at(-1), ['wilderness-road', 992, 492, 32, 'Take the road into the wilderness'],
+  'wilderness', WILDERNESS[0], ['city-return', 67, 506, 64, 'Return to Hierosolyma']);
+roadPair('iter-emerita', ITER_EMERITA.at(-1), ['pyrenaei-road', 992, 452, 32, 'Take the mountain road to the Pyrenees'],
+  'pyrenaei', PYRENAEI[0], ['meseta-return', 68, 458, 56, 'Return to the Meseta road']);
+roadPair('silva-hercynia', SILVA_HERCYNIA.at(-1), ['marsh-road', 992, 452, 32, 'Follow the causeway into the Teutoburg Marshes'],
+  'teutoburg', TEUTOBURG[0], ['forest-return', 67, 454, 66, 'Return to Silva Hercynia']);
+
+DOCKS_1.doors.unshift({
+  ...embeddedPass('countryside-road', 57, 411, 'Take the path to the Italian countryside', 'fields', 'ostia-path'),
+  w: 62, h: 106,
+});
+VILLA[0].doors.push(
+  stairReturn('countryside-return', 180, 456, 'Return to the Italian countryside', 'fields', 'villa-road', 70),
+);
+
 export const SCREENS = [
   SCREEN_1, SCREEN_2, ROME_3, ROME_4, ROME_5,
   FIELDS_1, FIELDS_2, FIELDS_3, FIELDS_4, FIELDS_5,
@@ -2098,7 +2134,7 @@ export const LEVELS = {
       'egypt-ship': { screen: 1, ...besideDoor(DOCKS_2, OSTIA_SHIP, OSTIA_SHIP.x) },
     },
     edges: {
-      left: { level: 'fields', entry: 'ostia-path' },
+      left: 'wall',
       right: 'wall',
     },
   },
@@ -2143,7 +2179,7 @@ export const LEVELS = {
       east: { screen: 5, ...HEIGHTS_6.respawn.right },
       'armor-cave': { screen: 0, ...besideDoor(HEIGHTS_1, ARMOR_STAIRS, ARMOR_STAIRS.x) },
     },
-    edges: { left: 'wall', right: { level: 'gaul-pass', entry: 'west' } },
+    edges: { left: 'wall', right: 'wall' },
   },
   'armor-cave': {
     id: 'armor-cave', name: 'Alpine Armor Cave', screens: [ARMOR_CAVE.id],
@@ -2158,7 +2194,7 @@ export const LEVELS = {
       'coast-road': { screen: 5, ...besideDoor(GAUL_6, COAST_ROAD, COAST_ROAD.x) },
       'rhine-trail': { screen: 5, ...besideDoor(GAUL_6, RHINE_SIGN, RHINE_SIGN.x) },
     },
-    edges: { left: { level: 'alps-heights', entry: 'east' }, right: 'wall' },
+    edges: { left: 'wall', right: 'wall' },
   },
   rhine: {
     id: 'rhine', name: 'Rhine Frontier',
@@ -2168,7 +2204,7 @@ export const LEVELS = {
       east: { screen: 4, ...RHINE_END.respawn.right },
       'gaul-trail': { screen: 0, ...besideDoor(RHINE[0], GAUL_RETURN_SIGN, GAUL_RETURN_SIGN.x) },
     },
-    edges: { left: { level: 'treverorum', entry: 'east' }, right: 'wall' },
+    edges: { left: 'wall', right: 'wall' },
   },
   'gaul-coast': terrainLevel(GAUL_COAST, 'Coast of Gaul', 'wall', 'wall',
     { arrivalDoors: { 0: MOUNTAIN_ROAD }, exitDoor: BRITAIN_SHIP }),
@@ -2191,8 +2227,8 @@ export const LEVELS = {
   carthage: terrainLevel(CARTHAGE, 'North Africa · Carthage', 'wall', 'wall',
     { arrivalDoors: { 0: CARTHAGE_SHIP } }),
   desert: terrainLevel(DESERT, 'Egyptian Desert', 'wall',
-    { level: 'pyramids', entry: 'west' }),
-  pyramids: terrainLevel(PYRAMIDS, 'Pyramids of Giza', { level: 'desert', entry: 'east' }, 'wall',
+    'wall'),
+  pyramids: terrainLevel(PYRAMIDS, 'Pyramids of Giza', 'wall', 'wall',
     { exitDoor: PYRAMID_ENTRANCE }),
   'pyramid-d1': terrainLevel(PYRAMID_D1, 'Pyramid D1 · Sandstone Halls',
     'wall', 'wall', { exitDoor: TOMB_STAIRS }),
@@ -2200,18 +2236,18 @@ export const LEVELS = {
     'wall', 'wall', { exitDoor: BURIAL_STAIRS }),
   'pyramid-d3': terrainLevel(PYRAMID_D3, 'Pyramid D3 · Burial Depths',
     'wall', 'wall'),
-  caesarea: terrainLevel(CAESAREA, 'Caesarea Maritima', 'wall', { level: 'judaean-hills', entry: 'west' }),
+  caesarea: terrainLevel(CAESAREA, 'Caesarea Maritima', 'wall', 'wall'),
   'judaean-hills': terrainLevel(JUDAEAN_HILLS, 'The Judaean Hills',
-    { level: 'caesarea', entry: 'east' }, { level: 'hierosolyma', entry: 'west' }),
+    'wall', 'wall'),
   hierosolyma: terrainLevel(HIEROSOLYMA, 'Hierosolyma',
-    { level: 'judaean-hills', entry: 'east' }, { level: 'wilderness', entry: 'west' },
+    'wall', 'wall',
     { exitDoor: PRAETORIUM_GATE }),
   'praetorium-prison-1': terrainLevel(PRISON_UPPER, 'Prison of the Praetorium · Cells',
     'wall', 'wall', { exitDoor: PRISON_STAIRS }),
   'praetorium-prison-2': terrainLevel(PRISON_LOWER, 'Prison of the Praetorium · Cisterns',
     'wall', 'wall'),
   wilderness: terrainLevel(WILDERNESS, 'The Wilderness of Judaea',
-    { level: 'hierosolyma', entry: 'east' }, 'wall', { exitDoor: MASADA_ENTRANCE }),
+    'wall', 'wall', { exitDoor: MASADA_ENTRANCE }),
   'masada-1': terrainLevel(MASADA_UPPER, 'Masada · Upper Ruins',
     'wall', 'wall', { exitDoor: MASADA_STAIRS }),
   'masada-2': terrainLevel(MASADA_LOWER, 'Masada · Lower Ruins',
@@ -2226,24 +2262,24 @@ export const LEVELS = {
   emerita: terrainLevel(EMERITA, 'Augusta Emerita',
     'wall', 'wall'),
   'iter-emerita': terrainLevel(ITER_EMERITA, 'Iter ab Emerita Asturicam',
-    'wall', { level: 'pyrenaei', entry: 'west' }),
+    'wall', 'wall'),
   pyrenaei: terrainLevel(PYRENAEI, 'Pyrenaei Montes',
-    { level: 'iter-emerita', entry: 'east' }, 'wall'),
+    'wall', 'wall'),
   treverorum: terrainLevel(TREVERORUM, 'Augusta Treverorum',
-    'wall', { level: 'rhine', entry: 'west' }),
+    'wall', 'wall'),
   'limes-rhine': terrainLevel(LIMES_RHINE, 'The Rhine Crossing',
     'wall', 'wall'),
   'silva-hercynia': terrainLevel(SILVA_HERCYNIA, 'Silva Hercynia',
-    'wall', { level: 'teutoburg', entry: 'west' }),
+    'wall', 'wall'),
   teutoburg: terrainLevel(TEUTOBURG, 'Saltus Teutoburgiensis',
-    { level: 'silva-hercynia', entry: 'east' }, 'wall'),
+    'wall', 'wall'),
   hillfort: terrainLevel(HILLFORT, 'Gibuld’s Hillfort', 'wall', 'wall',
     { exitDoor: HILLFORT_ENTRANCE }),
   'hillfort-pits-1': terrainLevel(HILLFORT_PITS_UPPER, 'Hillfort Pits · Upper Galleries',
     'wall', 'wall', { exitDoor: PITS_STAIRS }),
   'hillfort-pits-2': terrainLevel(HILLFORT_PITS_LOWER, 'Hillfort Pits · Lower Chambers',
     'wall', 'wall'),
-  villa: terrainLevel(VILLA, 'The Family Villa', { level: 'fields', entry: 'villa-road' }, 'wall'),
+  villa: terrainLevel(VILLA, 'The Family Villa', 'wall', 'wall'),
   'sibyl-cave-1': terrainLevel(SIBYL_UPPER, 'Cave of the Sibyl · Upper Galleries', 'wall', 'wall',
     { exitDoor: SIBYL_DESCENT }),
   'sibyl-cave-2': terrainLevel(SIBYL_LOWER, 'Cave of the Sibyl · Lower Galleries', 'wall', 'wall'),
@@ -2257,6 +2293,9 @@ export const LEVELS = {
 for (const [id, rooms] of [
   ['pyrenaei', PYRENAEI], ['limes-rhine', LIMES_RHINE], ['teutoburg', TEUTOBURG],
   ['alexandria', ALEXANDRIA], ['emerita', EMERITA],
+  ['treverorum', TREVERORUM], ['desert', DESERT], ['caesarea', CAESAREA],
+  ['judaean-hills', JUDAEAN_HILLS], ['hierosolyma', HIEROSOLYMA],
+  ['iter-emerita', ITER_EMERITA], ['silva-hercynia', SILVA_HERCYNIA],
 ]) {
   LEVELS[id].entries.east = { screen: rooms.length - 1, ...rooms.at(-1).respawn.right };
 }

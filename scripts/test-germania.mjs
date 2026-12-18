@@ -68,15 +68,6 @@ function edge(g, side, destination) {
   assert.equal(g.screen.id, destination);
 }
 
-function walkAcrossEdge(g, side, destination) {
-  stand(g, g.screen.respawn[side]);
-  const moveX = side === 'left' ? -1 : 1;
-  for (let i = 0; i < 240 && !g.fade; i++) tick(g, { moveX });
-  assert(g.fade, `${g.screen.id} ${side} via walking`);
-  settle(g);
-  assert.equal(g.screen.id, destination);
-}
-
 function holdDoor(g, id, destination) {
   const door = g.screen.doors.find(d => d.id === id);
   stand(g, door);
@@ -113,7 +104,8 @@ test('pre-finale saves hold through Pyrenaei to Trier and the old Rhine frontier
   assert(!g.story);
   assert.equal(reopenStory(g)?.id, beats[0]);
   assert(dismissStory(g));
-  for (const to of ['treverorum-2', 'treverorum-3', 'treverorum-4', 'treverorum-5', 'rhine-1']) edge(g, 'right', to);
+  for (const to of ['treverorum-2', 'treverorum-3', 'treverorum-4', 'treverorum-5']) edge(g, 'right', to);
+  holdDoor(g, 'frontier-road', 'rhine-1');
   assert.equal(g.screen.doors.find(d => d.id === 'gaul-trail').target.level, 'gaul-pass');
   for (const to of ['rhine-2', 'rhine-3', 'rhine-4', 'rhine-5']) edge(g, 'right', to);
   assert(g.screen.doors.some(d => d.id === 'roman-deserter'));
@@ -149,7 +141,7 @@ test('the crossing, forest, marsh, hillfort and both pit depths have routes back
     for (const screen of LEVELS[level].screens.slice(1)) edge(g, 'right', screen);
     if (level === 'limes-rhine') holdDoor(g, 'hercynian-road', 'silva-hercynia-1');
     else if (level === 'teutoburg') holdDoor(g, 'hillfort-road', 'hillfort-1');
-    else if (level === 'silva-hercynia') edge(g, 'right', 'teutoburg-1');
+    else if (level === 'silva-hercynia') holdDoor(g, 'marsh-road', 'teutoburg-1');
   }
   holdDoor(g, 'pits-entrance', 'hillfort-pits-1-1');
   story(g, beats[5]);
@@ -178,6 +170,8 @@ test('the crossing, forest, marsh, hillfort and both pit depths have routes back
       'teutoburg-5': 'marsh-return',
       'limes-rhine-3': 'rhine-return',
       'rhine-5': 'frontier-return',
+      'treverorum-5': 'treverorum-return',
+      'silva-hercynia-5': 'forest-return',
       'pyrenaei-5': 'pyrenaei-return',
     }[screen];
     if (pairedReturn) holdDoor(g, pairedReturn, screen);
@@ -304,7 +298,8 @@ test('Gibuld falls once, the rescue and victory save, and the family villa stays
   assert(dismissStory(g));
   edge(g, 'left', 'villa-2');
   edge(g, 'left', 'villa-1');
-  walkAcrossEdge(g, 'left', 'fields-3');
+  assert(!travelEdge(g, 'left'));
+  holdDoor(g, 'countryside-return', 'fields-3');
   holdDoor(g, 'villa-road', 'villa-1');
   startGame(g);
   assert.equal(g.screen.id, 'villa-3');

@@ -198,7 +198,7 @@ test('entry clues open once per save and the Journal keeps each slot’s discove
     ['rome', 'gate', travelDoor, 'gate', 'fields-1', 'fields-northbound'],
     ['docks', 'west', travelEdge, 'right', 'docks-2', 'ostia-alexandria-rumor'],
     ['alexandria', 'carthage-ship', travelEdge, 'right', 'alexandria-6', 'alexandria-gaul-trail'],
-    ['alps-heights', 'east', travelEdge, 'right', 'gaul-pass-1', 'gaul-captive-trail'],
+    ['alps-heights', 'east', travelDoor, 'gaul-passage', 'gaul-pass-1', 'gaul-captive-trail'],
     ['alexandria', 'carthage-ship', travelDoor, 'carthage-ship', 'carthage-1', 'carthage-britain-passage'],
     ['gaul-coast', { screen: 3, ...screenAt(LEVELS['gaul-coast'], 3).respawn.right },
       travelEdge, 'right', 'gaul-coast-5', 'gaul-general-passage'],

@@ -336,10 +336,20 @@ try {
   const checkpoint = await game(() => JSON.parse(localStorage.getItem('romanBot.saves.v1')).slots[0].progress.checkpoint);
   check('holding at the Ostia flag saves the checkpoint', checkpoint?.level === 'docks' && checkpoint.screen === 'docks-3');
   check('Ostia east edge stops at the road gate', await game(() => !romanBot.travelEdge('right')));
+  await game(() => {
+    romanBot.game.enemies.length = 0;
+    romanBot.game.spawnTimer = 1e9;
+  });
   await page.keyboard.down('ArrowLeft');
-  await page.waitForFunction(() => romanBot.game.player.onGround && romanBot.game.player.y === 452 &&
-    Math.abs(romanBot.game.player.x - 857) < 40, null, { timeout: 3000 });
+  await page.waitForFunction(() => romanBot.game.player.onGround && romanBot.game.player.y === 452,
+    null, { timeout: 3000 });
   await page.keyboard.up('ArrowLeft');
+  await page.waitForFunction(() => !romanBot.input.moveX && !romanBot.game.doorBlocked);
+  await game(() => {
+    const g = romanBot.game;
+    const gate = g.screen.doors.find(door => door.id === 'rome-road');
+    Object.assign(g.player, { x: gate.x, y: gate.y, vx: 0, vy: 0 });
+  });
   await page.keyboard.down('e');
   await page.waitForFunction(() => !!romanBot.game.fade, null, { timeout: 2500 });
   await page.keyboard.up('e');
@@ -510,24 +520,24 @@ try {
         g.player.x === e.x && g.player.y === e.y && g.player.dir === (e.facing === 'left' ? -1 : 1);
     }, [level, entry]));
   };
-  const overlapDoor = async () => {
-    const label = await fixture.evaluate(() => {
+  const overlapDoor = async id => {
+    const door = await fixture.evaluate(id => {
       const g = romanBot.game;
-      const door = g.screen.doors[0];
+      const door = g.screen.doors.find(door => door.id === id);
       g.enemies.length = 0;
       g.spawnTimer = 1e9;
       Object.assign(g.player, { x: door.x, y: door.y, vx: 0, vy: 0, onGround: true });
       window.drawnLabels.clear();
-      return door.label;
-    });
-    await fixture.waitForFunction(label => window.drawnLabels.has(label), label, { timeout: 2000 });
-    check(`overlap label: ${label}`, true);
+      return door;
+    }, id);
+    await fixture.waitForFunction(label => window.drawnLabels.has(label), door.label, { timeout: 2000 });
+    check(`overlap label: ${door.label}`, true);
+    return door;
   };
   const holdDoor = async (id, key) => {
-    await overlapDoor();
+    const { x, y, h } = await overlapDoor(id);
     if (key) await fixture.keyboard.down(key);
     else {
-      const { x, y, h } = await fixture.evaluate(() => romanBot.game.screen.doors[0]);
       await fixture.mouse.move(x, y - h / 2);
       await fixture.mouse.down();
     }
@@ -640,7 +650,8 @@ try {
   await west('docks-quay');
   await west('docks-2');
   await west('docks-1');
-  await west('fields-2');
+  check('Ostia west edge stops at the countryside path', await fixture.evaluate(() => !romanBot.travelEdge('left')));
+  await holdDoor('countryside-road', 'e');
   await arrive('fields', 'ostia-path');
   await west('fields-1');
   check('the countryside edge does not travel to Rome', await fixture.evaluate(() => !romanBot.travelEdge('left')));

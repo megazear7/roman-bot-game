@@ -244,7 +244,11 @@ test('the ship, arena, both cell depths, streets, road and passes connect in bot
       assert(!travelEdge(g, 'right'));
       hold(g, 'meseta-gate');
       assert.equal(g.screen.id, 'iter-emerita-1');
-    } else if (prefix === 'iter-emerita') edge(g, 'right', 'pyrenaei-1');
+    } else if (prefix === 'iter-emerita') {
+      assert(!travelEdge(g, 'right'));
+      hold(g, 'pyrenaei-road');
+      assert.equal(g.screen.id, 'pyrenaei-1');
+    }
   }
   assert(!travelEdge(g, 'right'));
   for (const prefix of ['pyrenaei', 'iter-emerita', 'emerita']) {
@@ -253,7 +257,11 @@ test('the ship, arena, both cell depths, streets, road and passes connect in bot
       assert(!travelEdge(g, 'left'));
       hold(g, 'emerita-return');
       assert.equal(g.screen.id, 'emerita-5');
-    } else if (prefix === 'pyrenaei') edge(g, 'left', 'iter-emerita-5');
+    } else if (prefix === 'pyrenaei') {
+      assert(!travelEdge(g, 'left'));
+      hold(g, 'meseta-return');
+      assert.equal(g.screen.id, 'iter-emerita-5');
+    }
   }
 });
 

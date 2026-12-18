@@ -154,15 +154,27 @@ test('the coast road requires crossing the whole Gaul pass and returns to the pa
     assert.equal(g.screen.id, destination);
   }
   advanceTo(g, 'alps-heights-6');
-  pathToEdge(g, 1);
-  pushEdge(g, 1);
+  assert(!travelEdge(g, 'right'));
+  approach(g, 'gaul-passage');
+  hold(g);
+  settle(g);
   clearStory(g);
   assert.equal(g.screen.id, 'gaul-pass-1');
+  assert(!travelEdge(g, 'left'));
+  approach(g, 'alpine-return');
+  hold(g);
+  settle(g);
+  assert.equal(g.screen.id, 'alps-heights-6');
+  approach(g, 'gaul-passage');
+  hold(g);
+  settle(g);
   assert.equal(travelDoor(g, 'coast-road'), false);
   const heights = LEVELS['alps-heights'];
   for (const i of heights.screens.keys()) {
     const room = screenAt(heights, i);
     assert(room.doors.every(d => d.target?.level !== gaul.id));
+    assert.deepEqual(room.doors.filter(d => d.target?.level === 'gaul-pass').map(d => d.id),
+      i === heights.screens.length - 1 ? ['gaul-passage'] : []);
   }
   advanceTo(g, 'gaul-pass-6');
   const road = approach(g, 'coast-road');

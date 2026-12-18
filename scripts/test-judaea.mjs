@@ -128,14 +128,23 @@ test('all eight Judaea levels have two-way links along the road and back up each
       assert.equal(g.screenIndex, i);
     }
   }
-  for (const [left, right] of [
-    ['caesarea', 'judaean-hills'], ['judaean-hills', 'hierosolyma'], ['hierosolyma', 'wilderness'],
+  for (const [left, right, out, back] of [
+    ['caesarea', 'judaean-hills', 'hills-road', 'caesarea-return'],
+    ['judaean-hills', 'hierosolyma', 'city-road', 'hills-return'],
+    ['hierosolyma', 'wilderness', 'wilderness-road', 'city-return'],
   ]) {
-    assert(goToLevel(g, left, 'east'));
-    assert(travelEdge(g, 'right'));
+    const index = LEVELS[left].entries.east.screen;
+    const door = screenAt(LEVELS[left], index).doors.find(item => item.id === out);
+    visit(g, left, index, door);
+    assert(!travelEdge(g, 'right'));
+    hold(g, door);
     settle(g);
     assert.equal(g.level.id, right);
-    assert(travelEdge(g, 'left'));
+    assert(!travelEdge(g, 'left'));
+    const returnDoor = g.screen.doors.find(item => item.id === back);
+    Object.assign(g.player, { x: returnDoor.x, y: returnDoor.y, vx: 0, vy: 0, onGround: true });
+    tick(g);
+    hold(g, returnDoor);
     settle(g);
     assert.equal(g.level.id, left);
   }
