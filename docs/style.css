@@ -104,7 +104,14 @@ body { position: fixed; inset: 0; }
 .menu-overlay[data-mode="main"] {
   justify-items: start;
   padding-inline-start: max(clamp(20px, 8vw, 130px), var(--safe-left));
-  background: linear-gradient(90deg, rgba(32, 13, 9, .72), rgba(25, 14, 11, .13) 78%);
+  /* Use the Rome poster while the animation loads or if it is unavailable. */
+  background:
+    linear-gradient(90deg, rgba(32, 13, 9, .72), rgba(25, 14, 11, .13) 78%),
+    var(--title-motion, none) center / contain no-repeat,
+    url("./assets/bg.webp") center / contain no-repeat;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .menu-overlay[data-mode="main"] { --title-motion: url("./assets/title.gif"); }
 }
 
 .menu-panel {

@@ -1569,5 +1569,6 @@ export default {
       "./assets/magic-idle-4.webp"
     ]
   },
-  "placeholderAssets": {}
+  "placeholderAssets": {},
+  "titleMusic": "./assets/sounds/the-aqueduct.mp3"
 };

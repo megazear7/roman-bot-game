@@ -7,7 +7,7 @@ import { abilityEffectRemaining, activeAbility, canActivateAbility, acceptPassag
   goToLevel, travelDoor, travelEdge, MAX_LIVES, W, H } from './game.js';
 import { INTRO_BACKGROUND_SCREEN, introAllowsMovement, introSceneVisible } from './intro.js';
 import { drawStoryIllustration, render } from './render.js';
-import { unlockAudio, resumeAudio, setAudioPaused, setVolume } from './audio.js';
+import { unlockAudio, resumeAudio, setAudioPaused, setTitleMusic, setVolume } from './audio.js';
 import { createSaveStore } from './saves.js';
 import { createMenu } from './menu.js';
 import { createStoryDialog, journalEntries } from './story.js';
@@ -314,6 +314,8 @@ async function preload() {
   syncBackgrounds(); // show the starting screen's background before the first frame
   saves.migrate(readLegacyProgress(storage));
   menu.showMain();
+  setTitleMusic(true);
+  setAudioPaused(paused());
   game.prepareLevel(game.level, game.screenIndex);
   Promise.all(M.idleAnimations.map(({ src }) => loadImage(src, 'low'))).then(sheets => {
     img.idleAnimations = sheets;
@@ -514,6 +516,8 @@ function resumePlay() {
 function returnToMain() {
   activeId = null;
   mainBackdrop = true;
+  setTitleMusic(true);
+  setAudioPaused(paused());
   canvas.hidden = overEl.hidden = true;
   syncBackgrounds();
 }
@@ -524,6 +528,7 @@ function activateSlot(slot, fresh = false) {
   if (fresh) beginIntro(game);
   autosave();
   mainBackdrop = false;
+  setTitleMusic(false);
   canvas.hidden = false;
   overEl.hidden = true;
   if (game.state === 'over') showGameOver(game);
@@ -621,7 +626,13 @@ function pauseMedia() {
   for (const v of bgs) v.pause?.();
 }
 function restoreMedia() {
-  if (paused() || overlayOpen()) return;
+  if (paused()) return;
+  if (ready && mainBackdrop) {
+    setAudioPaused(false);
+    resumeAudio();
+    return;
+  }
+  if (overlayOpen()) return;
   last = performance.now();
   acc = 0;
   input.reset();

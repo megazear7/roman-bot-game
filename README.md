@@ -94,7 +94,11 @@ Use **Resume** or `Escape` to resume play, **Main Menu** to return to the title
 screen, **Start a New Game** to start a fresh run, or **Load Game** to open
 another slot. In either menu, choose **Settings** for **Controls** and **Sound**.
 The volume slider saves the device preference from 0% to 100%.
-Menu motion follows the device's reduce-motion setting.
+The title uses a nine-second animated GIF made from the existing Rome loop.
+Reduced motion selects the original still. The title instrumental, *The Aqueduct*,
+is an original synthesized piece with plucked strings, a reed melody and a soft
+drum. It starts after a browser gesture, follows the saved volume and stops
+when the game opens. It contains no third-party samples.
 
 Open **Journal** from the pause menu to see the current slot's story clues in
 discovery order, including the intro and Holy Grail parchments once they have

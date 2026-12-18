@@ -6,6 +6,7 @@ const swipe = number => `./assets/sounds/sword-swipe-${number}.mp3`;
 async function setupAudio(t, draws) {
   const contexts = [];
   const played = [];
+  const loops = new Set();
   const fetch = t.mock.method(globalThis, 'fetch', async src => ({
     ok: true,
     arrayBuffer: async () => src,
@@ -28,7 +29,12 @@ async function setupAudio(t, draws) {
       createBufferSource() {
         return {
           connect: destination => assert.equal(destination, this.output),
-          start() { played.push(this.buffer); },
+          start() {
+            if (this.loop) loops.add(this);
+            played.push(this.buffer);
+          },
+          stop() { loops.delete(this); },
+          disconnect() {},
         };
       }
     },
@@ -38,8 +44,31 @@ async function setupAudio(t, draws) {
   // Give each test a fresh audio context, sample cache and last swipe.
   const audio = await import(`../docs/js/audio.js?${encodeURIComponent(t.name)}`);
   audio.unlockAudio();
-  return { ...audio, contexts, fetch, played };
+  return { ...audio, contexts, fetch, played, loops };
 }
+
+test('title audio follows master volume and cannot start late or overlap another loop', async t => {
+  const { setTitleMusic, unlockAudio, setVolume, contexts, played, loops } = await setupAudio(t, []);
+  const decoded = () => new Promise(resolve => setImmediate(resolve));
+  setTitleMusic(true);
+  setTitleMusic(false);
+  await decoded();
+  assert.deepEqual(played, []);
+  setVolume(0);
+  setTitleMusic(true);
+  await decoded();
+  assert.equal(loops.size, 0);
+  setVolume(.25);
+  unlockAudio();
+  setTitleMusic(true);
+  await decoded();
+  assert.equal(loops.size, 1);
+  assert.equal(contexts[0].output.gain.value, .25);
+  setTitleMusic(false);
+  assert.equal(loops.size, 0);
+  unlockAudio();
+  assert.equal(played.length, 1);
+});
 
 test('swipes use all four sounds and exclude the last play from each draw', async t => {
   const { sfx, fetch, played } = await setupAudio(t, [0.99, 0.99, 0, 0, 0.5, 0.5]);

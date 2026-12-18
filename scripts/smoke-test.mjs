@@ -59,6 +59,12 @@ try {
       ['index.html', 'style.css', 'manifest.webmanifest'].includes(path) || /^js\/[^/]+\.js$/.test(path));
   }));
   await page.screenshot({ path: 'test-results/start.png' });
+  const titleBackground = () => page.locator('#menu').evaluate(el => getComputedStyle(el).backgroundImage);
+  check('title uses the animated Rome scene', (await titleBackground()).includes('/assets/title.gif'));
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const stillTitle = await titleBackground();
+  check('reduced motion selects the still Rome scene', !stillTitle.includes('title.gif') && stillTitle.includes('/assets/bg.webp'));
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
 
   const cdp = await context.newCDPSession(page);
   const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
