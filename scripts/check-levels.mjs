@@ -69,19 +69,26 @@ assert(INTRO_IMPACT_X >= PLAYER_W / 2 && INTRO_IMPACT_X < INTRO_GEAR_X && INTRO_
 assert.equal(intro.y, INTRO_BACKGROUND_SCREEN.respawn.right.y, 'intro feet must align with the painted street');
 const storyIds = new Set();
 const placedItems = new Set();
+const bowLocations = new Set(['dungeon2-3', 'alps-heights-6']);
 for (const sc of SCREENS) {
   if (sc.introStory) assert.equal(sc, firstScreen, 'intro story belongs on the start screen');
   const stories = [...(sc.stories ?? [])];
   if (sc.introStory) stories.push(sc.introStory);
   for (const item of sc.items ?? []) {
     const { id, x, y, story } = item;
-    assert(Object.hasOwn(ITEMS, id) && !placedItems.has(id), `${sc.id}: unknown or repeated item ${id}`);
+    const duplicate = placedItems.has(id);
+    if (id === 'bow-kit') {
+      assert(bowLocations.delete(sc.id), `${sc.id}: unexpected bow cache`);
+      assert.equal(story, ABILITIES.bow.story);
+    } else {
+      assert(Object.hasOwn(ITEMS, id) && !duplicate, `${sc.id}: unknown or repeated item ${id}`);
+    }
     placedItems.add(id);
     assert(x >= sc.bounds.left && x <= sc.bounds.right && y >= 0 && y <= H,
       `${sc.id}: invalid item position ${id}`);
     assert(canReachPickup(sc, p => touchesItem(p, item)), `${sc.id}: unreachable item ${id}`);
     console.log(`PASS ${sc.id} item ${id}, reachable by jumping`);
-    if (story) stories.push(story);
+    if (story && !duplicate) stories.push(story);
   }
   for (const { id, title, text, at, checkpoint, awards, awardsAbility, consumes } of stories) {
     assert([id, title, text].every(value => typeof value === 'string' && value.trim()),
@@ -99,6 +106,7 @@ for (const sc of SCREENS) {
     }
   }
 }
+assert.equal(bowLocations.size, 0, 'both bow caches must be reachable');
 console.log('PASS story data, prologue backdrop and street footing');
 const levelsWithoutHearts = new Set([
   'armor-cave', 'alexandria', 'pyramids', 'pyramid-d1', 'pyramid-d3', 'burial-mounds-1', 'pict-village', 'villa', 'fabrica',

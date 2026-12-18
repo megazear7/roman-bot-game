@@ -9,6 +9,8 @@ import { journalEntries } from './story.js';
 
 export const PLAYER_H = 105; // on-screen body height (helmet top to bottom) in world px
 export const MAX_LIVES = 3;
+export const MAX_ARROWS = 10;
+export const ARROW_PRICE = 5;
 export const HEAL_PRICE = 10;
 export const REPAIR_PRICE = 5;
 export const ABILITY_HOLD = .6;
@@ -197,6 +199,7 @@ export function createGame({ legacy = true } = {}) {
     abilityTimers: {},
     abilityHold: null,
     abilityProgress: 0,
+    arrows: 0,
     arrow: null,
     discoveredPorts: new Set(),
     voyage: null,
@@ -295,6 +298,7 @@ export function captureProgress(g) {
     slottedAbility: g.slottedAbility,
     secondSlottedAbility: g.secondSlottedAbility,
     abilityTimers: { ...g.abilityTimers },
+    arrows: g.arrows,
     discoveredPorts: [...g.discoveredPorts],
     passageOffered: g.passageOffered,
     collectedItems: [...g.collectedItems],
@@ -341,6 +345,8 @@ export function restoreProgress(g, progress) {
   }
   const second = progress?.secondSlottedAbility;
   g.secondSlottedAbility = second !== g.slottedAbility && g.ownedAbilities.has(second) ? second : null;
+  // Owners from before quivers have no count. An empty quiver is valid progress.
+  g.arrows = g.ownedAbilities.has('bow') ? Math.min(MAX_ARROWS, count(progress.arrows ?? MAX_ARROWS)) : 0;
   g.abilityTimers = {};
   let activeRestored = false;
   for (const id of g.ownedAbilities) {
@@ -362,6 +368,7 @@ export function restoreProgress(g, progress) {
   }
   g.passageOffered = progress?.passageOffered === true;
   g.collectedItems = pickupKeys(progress?.collectedItems);
+  if (g.ownedAbilities.has('bow')) g.collectedItems.add('bow-kit');
   g.unlockedRoutes = pickupKeys(progress?.unlockedRoutes);
   // Loading an unfinished prologue resumes at the normal, equipped start.
   g.introDone = typeof progress?.introDone === 'boolean' ? true : undefined;
@@ -551,8 +558,16 @@ export function canBuyRepair(g) {
   return g.interaction?.kind === 'shop' && g.coinCount >= REPAIR_PRICE && repairableShield(g) !== undefined;
 }
 
+export function canBuyArrow(g) {
+  return g.interaction?.kind === 'shop' && g.ownedAbilities.has('bow') &&
+    g.arrows < MAX_ARROWS && g.coinCount >= ARROW_PRICE;
+}
+
 export function buyService(g, service) {
-  if (service === 'heal' && canBuyHealing(g)) {
+  if (service === 'arrow' && canBuyArrow(g)) {
+    g.coinCount -= ARROW_PRICE;
+    g.arrows++;
+  } else if (service === 'heal' && canBuyHealing(g)) {
     g.coinCount -= HEAL_PRICE;
     gainHeart(g);
   } else if (service === 'repair' && canBuyRepair(g)) {
@@ -566,6 +581,7 @@ export function buyService(g, service) {
 }
 
 function learnAbility(g, id) {
+  if (id === 'bow' && !g.ownedAbilities.has(id)) g.arrows = MAX_ARROWS;
   if (!g.ownedAbilities.size) g.slottedAbility = id;
   g.ownedAbilities.add(id);
   g.storiesSeen.add(ABILITIES[id].story.id);
@@ -614,7 +630,7 @@ export function canActivateAbility(g, slot = 0) {
   const id = slottedAbilityAt(g, slot);
   return g.ownedAbilities.has(id) && !g.abilityTimers[id] && !activeAbility(g) &&
     canTravel(g) && !g.capture &&
-    (id !== 'draught' || g.lives < MAX_LIVES);
+    (id !== 'bow' || g.arrows > 0) && (id !== 'draught' || g.lives < MAX_LIVES);
 }
 
 function updateAbilityTimers(g, dt) {
@@ -654,7 +670,8 @@ function updateAbilityHold(g, dt, press) {
   if (id === 'draught') gainHeart(g);
   if (id === 'bow') {
     const { x, y, dir } = g.player;
-    g.arrow = { x, y: y - 20, dir, remaining: BOW_RANGE };
+    g.arrows--;
+    g.arrow = { x, y: y - 20, dir, remaining: BOW_RANGE, damage: g.inventory.has('barbed-arrow') ? 2 : 1 };
   }
   g.onProgress?.(g);
 }
@@ -956,7 +973,7 @@ function updateArrow(g, dt) {
       target = { enemy, tier };
     }
   }
-  if (target) hitEnemy(g, target.enemy, target.tier);
+  if (target) hitEnemy(g, target.enemy, target.tier, arrow.damage);
   if (target || step >= limit) g.arrow = null;
   else {
     arrow.x += step * dir;

@@ -1,4 +1,4 @@
-import { COASTAL_PRICE, HEAL_PRICE, REPAIR_PRICE } from './game.js';
+import { ARROW_PRICE, MAX_ARROWS, COASTAL_PRICE, HEAL_PRICE, REPAIR_PRICE } from './game.js';
 import { ABILITIES, ITEMS } from './items.js';
 
 function animateDialog(root, panel, reducedMotion, opening) {
@@ -98,6 +98,7 @@ export function createTradeDialog({ pause, resume, reducedMotion, actions }) {
   const get = id => document.getElementById(`trade-${id}`);
   const root = get('dialog'), panel = get('panel'), heading = get('heading');
   const description = get('description'), balance = get('balance');
+  const arrow = get('arrow');
   const heal = get('heal'), repair = get('repair'), accept = get('accept'), done = get('close');
   const destinations = get('destinations');
   heal.textContent = `Restore a heart · ${HEAL_PRICE} coins`;
@@ -109,6 +110,11 @@ export function createTradeDialog({ pause, resume, reducedMotion, actions }) {
   function refresh() {
     const coins = actions.coins();
     balance.textContent = `${coins} ${coins === 1 ? 'coin' : 'coins'}`;
+    arrow.hidden = interaction.kind !== 'shop' || !actions.ownsAbility('bow');
+    if (!arrow.hidden) {
+      arrow.disabled = !actions.canBuyArrow();
+      arrow.textContent = `Buy 1 arrow · ${ARROW_PRICE} coins (${actions.arrows()}/${MAX_ARROWS})`;
+    }
     heal.disabled = !actions.canHeal();
     repair.disabled = !actions.canRepair();
     accept.disabled = interaction.kind !== 'passage' || coins < interaction.passage.price;
@@ -189,7 +195,7 @@ export function createTradeDialog({ pause, resume, reducedMotion, actions }) {
     resume();
   }
 
-  for (const [button, service] of [[heal, 'heal'], [repair, 'repair']]) {
+  for (const [button, service] of [[heal, 'heal'], [arrow, 'arrow'], [repair, 'repair']]) {
     button.addEventListener('click', () => {
       if (closing || !actions.buy(service)) return;
       refresh();
@@ -203,7 +209,7 @@ export function createTradeDialog({ pause, resume, reducedMotion, actions }) {
     event.stopImmediatePropagation();
     if (event.key === 'Tab') {
       event.preventDefault();
-      const available = [...destinations.children, heal, repair, accept, done]
+      const available = [...destinations.children, heal, arrow, repair, accept, done]
         .filter(button => !button.hidden && !button.disabled);
       const index = available.indexOf(document.activeElement);
       const next = index < 0 ? (event.shiftKey ? available.length - 1 : 0) :

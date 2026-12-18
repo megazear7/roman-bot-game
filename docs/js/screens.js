@@ -152,7 +152,6 @@ const FIELDS_1 = screen('fields-1', [
   ...embeddedPass('rome-return', 188, 333, 'Return to the Ruins of Rome', 'rome', 'gate'),
   w: 84, returnToOrigin: true,
 }]);
-FIELDS_1.items = [{ id: 'bow-kit', x: 260, y: 281, story: ABILITIES.bow.story }];
 FIELDS_1.stories = [{
   id: 'fields-northbound',
   title: 'The North Road',
@@ -398,6 +397,10 @@ const CATACOMBS = [
   [ABYSS_STAIRS], [{ id: 'catacombs-end', x: 704, y: 276 }], { x: 766, y: 380 }),
 ];
 
+// Both caches grant the same pickup and Journal entry, including in old saves.
+const bowKit = { id: 'bow-kit', story: ABILITIES.bow.story };
+CATACOMBS[2].items = [{ ...bowKit, x: 491, y: 265 }];
+
 const ABYSS_CRYPTS = [
   deepRoom('dungeon3-1', [
     { x0: 0, x1: 350, top: 364 },
@@ -616,6 +619,7 @@ const HEIGHTS_6 = screen('alps-heights-6', [
 ], [
   { x: 269, y: 306 }, { x: 560, y: 304 }, { x: 800, y: 348 }, { x: 964, y: 413 },
 ], frostPatrols([0, 326, 492], [0, 532, 715]));
+HEIGHTS_6.items = [{ ...bowKit, x: 155, y: 298 }];
 HEIGHTS_6.flag = { x: 820, y: 393 };
 
 const GAUL_1 = screen('gaul-pass-1', [
@@ -640,6 +644,14 @@ const GAUL_2 = screen('gaul-pass-2', [
 ], [
   { x: 217, y: 377 }, { x: 335, y: 333 }, { x: 548, y: 332 }, { x: 942, y: 414 },
 ], slimePatrols([2, 267, 376], [4, 731, 847]));
+
+GAUL_2.items = [{
+  id: 'barbed-arrow', x: 668, y: 326,
+  story: {
+    id: 'barbed-arrow-found', title: 'Barbed Arrow',
+    text: 'A hunter left a broad iron arrowhead at the mountain pass. You learn to cut its shape. Every arrow you fire now deals two damage and uses one arrow from your quiver.',
+  },
+}];
 
 const GAUL_3 = screen('gaul-pass-3', [
   { x0: 0, x1: 156, top: 460 },
@@ -2083,6 +2095,17 @@ DOCKS_1.doors.unshift({
 VILLA[0].doors.push(
   stairReturn('countryside-return', 180, 456, 'Return to the Italian countryside', 'fields', 'villa-road', 70),
 );
+
+function addRoadMerchant(room, x, y, name) {
+  room.doors.push({
+    id: 'merchant', kind: 'merchant-bot', x, y, w: 94,
+    h: 94 * M.doors['merchant-bot'].h / M.doors['merchant-bot'].w,
+    label: `Shop with ${name}`, target: null, shop: { name },
+  });
+}
+
+addRoadMerchant(FIELDS_3, 630, 381, 'Lucius');
+addRoadMerchant(EMERITA[0], 750, 477, 'Flavia');
 
 export const SCREENS = [
   SCREEN_1, SCREEN_2, ROME_3, ROME_4, ROME_5,

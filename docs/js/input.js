@@ -111,7 +111,7 @@ export function createInput(canvas, game, view, abilityButtons = []) {
     abilityButton.addEventListener('pointermove', e => {
       if (state.abilityPress?.pointer !== e.pointerId) return;
       const { left, right, top, bottom } = abilityButton.getBoundingClientRect();
-      if (e.clientX < left || e.clientX > right || e.clientY < top || e.clientY > bottom) releaseAbility();
+      if (e.clientX < left || e.clientX > right || e.clientY < top || e.clientY > bottom + 18) releaseAbility();
     });
     for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
       abilityButton.addEventListener(event, e => {

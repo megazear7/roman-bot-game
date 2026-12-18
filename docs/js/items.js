@@ -9,8 +9,8 @@ function ability(id, name, description, duration, recharge, text, price) {
 }
 
 export const ABILITIES = {
-  bow: ability('bow', 'Bow & Arrow', 'Fire one arrow in the direction you face.', 0, 20,
-    'A leather bow case lies at the side of the north road. The patrol that left it is long gone. You take the bow and a bundle of arrows.'),
+  bow: ability('bow', 'Bow & Arrow', 'Fire a single arrow. Merchants sell arrows for 5 coins each.', 0, 5,
+    'You find a leather bow case tucked between the stones. The patrol that left it is long gone. You take the bow and ten arrows. Merchants sell replacements for five coins each.'),
   ward: ability('ward', 'Ward of the Sibyl', 'Become invincible for 20 seconds.', 20, 90,
     'In the innermost cave at Cumae, the Sibyl spoke a verse and had you repeat it. When you recite it, a golden light turns harm aside. A fall still sends you back to safe ground.'),
   draught: ability('draught', 'Healing Draught', 'Restore one heart.', 0, 60,
@@ -22,6 +22,11 @@ export const ABILITIES = {
 };
 
 export const ITEMS = {
+  'barbed-arrow': {
+    name: 'Barbed Arrow',
+    description: 'Your arrows now deal two damage. Each shot still uses one arrow from your quiver.',
+    draw: drawBarbedArrow,
+  },
   'bow-kit': {
     name: ABILITIES.bow.name,
     description: ABILITIES.bow.description,
@@ -73,6 +78,35 @@ export const ITEMS = {
     sprite: M.equipment['armor-pickup'],
   },
 };
+
+function drawBarbedArrow(ctx, x, y, size) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(-Math.PI / 4);
+  ctx.scale(size / 48, size / 48);
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#371b15';
+  ctx.lineWidth = 2;
+  for (const [color, points] of [
+    ['#ecb352', [[-25, -2], [14, -2], [14, 2], [-25, 2]]],
+    ['#ba3931', [[-30, -8], [-18, -8], [-11, 0], [-18, 8], [-30, 8], [-24, 0]]],
+    ['#8edddc', [[5, -12], [30, 0], [5, 12], [11, 0]]],
+  ]) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    for (const [px, py] of points) ctx.lineTo(px, py);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#fff4bd';
+  ctx.beginPath();
+  ctx.moveTo(10, -8);
+  ctx.lineTo(25, 0);
+  ctx.lineTo(13, -1);
+  ctx.fill();
+  ctx.restore();
+}
 
 function drawChalice(ctx, x, y, size) {
   ctx.save();

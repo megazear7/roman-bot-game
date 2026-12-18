@@ -83,7 +83,7 @@ export function render(ctx, g, img, view, input) {
   }
 }
 
-function drawArrow(ctx, { x, y, dir }) {
+function drawArrow(ctx, { x, y, dir, damage }) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(dir, 1);
@@ -97,7 +97,7 @@ function drawArrow(ctx, { x, y, dir }) {
   ctx.strokeStyle = '#ffd087';
   ctx.lineWidth = 3;
   ctx.stroke();
-  ctx.fillStyle = '#fff4cc';
+  ctx.fillStyle = damage === 2 ? '#82fff1' : '#fff4cc';
   ctx.beginPath();
   ctx.moveTo(0, 0);
   ctx.lineTo(-10, -5);

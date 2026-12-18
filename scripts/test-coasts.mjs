@@ -76,6 +76,7 @@ function approach(g, id) {
     const solids = g.screen.solids.slice(Math.min(start, end), Math.max(start, end) + 1);
     for (const input of planCrossing({ ...g.screen, solids }, g.player, Math.sign(end - start))) {
       tick(g, input);
+      if (g.story?.awardsAbility === 'bow') dismissStory(g);
       if (nearbyDoor(g) === door) break;
     }
   }
@@ -156,6 +157,7 @@ test('the coast road requires crossing the whole Gaul pass and returns to the pa
   advanceTo(g, 'alps-heights-6');
   assert(!travelEdge(g, 'right'));
   approach(g, 'gaul-passage');
+  assert(g.ownedAbilities.has('bow'));
   hold(g);
   settle(g);
   clearStory(g);

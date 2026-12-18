@@ -24,8 +24,23 @@ but also playable with keyboard/mouse on desktop.
 A wall jump sends you back away from a solid ledge and a little higher than a
 regular jump. Land before you can wall jump again.
 
-- **Bow & Arrow** is a free pickup on the first Italian Countryside terrace.
-  Hold its ability slot to fire one arrow. Each shot recharges in 20 seconds.
+- **Bow & Arrow** is free at either of two locations. In the **Deep Catacombs**
+  (second dungeon beneath Rome), climb to the middle stone ledge on screen 3,
+  one step below the coin. In **Alpine Heights**, look on the snowy ledge
+  before the first coin on screen 6, the last screen before the pass to Gaul.
+  Collecting either bow removes the other. Hold a slot to fire. Each shot uses
+  one arrow and recharges in five seconds. Your quiver holds ten arrows.
+- **Barbed Arrow** on the east end of the meadow rope bridge in Mountain Pass
+  to Gaul 2 permanently raises bow damage from one to two per shot.
+- **Merchants** sell replacement arrows for five coins each. Look for Lucius
+  on the stepped road in Italian Countryside 3 and Flavia near the east end
+  of Augusta Emerita 1. Alexandria, Avitus in Gaul and the Imperial Fabrica
+  also sell arrows after you learn the bow.
+- **Ability rings** fill gold as the ability recharges. Hold on or just below
+  the icon to fill the white outer ring. A turquoise arc tracks an active effect.
+  The number beside the bow counts arrows. Choose slots in Menu → Abilities.
+- **Settings** contains Controls and Sound. Volume is saved on this device.
+  Move the slider to zero for silence.
 - **Coins** give 25 points each. Once collected, a coin stays gone when you
   revisit a screen or respawn after losing a heart. Starting a new run restores
   every coin. The counter next to the hearts shows the spendable balance.

@@ -1,13 +1,13 @@
 import M from './asset-manifest.js';
 import { createInput } from './input.js';
 import { abilityEffectRemaining, activeAbility, canActivateAbility, acceptPassage, beginIntro, bookCoastalPassage,
-  coastalDestinations, buyAbility, buyService, canBuyAbility, canBuyHealing, canBuyRepair, cancelGameplayInput,
+  coastalDestinations, buyAbility, buyService, canBuyAbility, canBuyArrow, canBuyHealing, canBuyRepair, cancelGameplayInput,
   cancelPlayerIdle, captureProgress, closeInteraction, createGame, dismissStory, progressScreen,
   readLegacyProgress, reopenStory, replayableStory, restoreProgress, skipIntro, slotAbility, slottedAbilityAt, startGame, update,
   goToLevel, travelDoor, travelEdge, MAX_LIVES, W, H } from './game.js';
 import { INTRO_BACKGROUND_SCREEN, introAllowsMovement, introSceneVisible } from './intro.js';
 import { drawStoryIllustration, render } from './render.js';
-import { unlockAudio, resumeAudio, setAudioPaused, setMuted } from './audio.js';
+import { unlockAudio, resumeAudio, setAudioPaused, setVolume } from './audio.js';
 import { createSaveStore } from './saves.js';
 import { createMenu } from './menu.js';
 import { createStoryDialog, journalEntries } from './story.js';
@@ -27,7 +27,7 @@ const inventoryToggle = $('inventory-toggle');
 const abilityButtons = [$('ability-slot'), $('ability-slot-2')];
 const abilityControls = abilityButtons.map(button => ({
   button, icon: button.querySelector('img'), ring: button.querySelector('.ability-ring'),
-  status: button.querySelector('.ability-status'), key: button.getAttribute('aria-keyshortcuts'),
+  status: button.querySelector('.ability-status'),
 }));
 const introSkip = $('intro-skip');
 const game = createGame({ legacy: false });
@@ -37,9 +37,13 @@ try { storage = window.localStorage; } catch { /* allow a session without device
 const saves = createSaveStore(storage);
 let activeId = null;
 let mainBackdrop = true;
-let muted = false;
-try { muted = storage?.getItem('romanBot.muted') === 'true'; } catch { /* use the default */ }
-setMuted(muted);
+let volume = 1;
+try {
+  const saved = storage?.getItem('romanBot.volume');
+  if (saved?.trim() && Number(saved) >= 0 && Number(saved) <= 1) volume = Number(saved);
+  else if (storage?.getItem('romanBot.muted') === 'true') volume = 0;
+} catch { /* use the default */ }
+setVolume(volume);
 setAudioPaused(true);
 canvas.hidden = true;
 const view = { dpr: 1, scale: 1, ox: 0, oy: 0, vw: 0, vh: 0, safe: { top: 0, right: 0, bottom: 0, left: 0 } };
@@ -126,6 +130,8 @@ const trade = createTradeDialog({
   actions: {
     coins: () => game.coinCount,
     canHeal: () => canBuyHealing(game),
+    arrows: () => game.arrows,
+    canBuyArrow: () => canBuyArrow(game),
     canRepair: () => canBuyRepair(game),
     buy: service => buyService(game, service),
     canBuyAbility: id => canBuyAbility(game, id),
@@ -434,7 +440,7 @@ function syncAbilityControl() {
   const hidden = !ready || paused() || mainBackdrop || overlayOpen() || !!game.story ||
     game.state !== 'playing' || game.player.dead || !!game.intro || !!game.voyage || !!game.capture;
   const active = activeAbility(game);
-  abilityControls.forEach(({ button, icon, ring, status, key }, slot) => {
+  abilityControls.forEach(({ button, icon, ring, status }, slot) => {
     const id = slottedAbilityAt(game, slot);
     const ability = ABILITIES[id];
     button.hidden = hidden || !ability;
@@ -444,16 +450,20 @@ function syncAbilityControl() {
     const enabled = canActivateAbility(game, slot);
     const fullHealth = id === 'draught' && game.lives === MAX_LIVES;
     const state = remaining ? 'active' : recharge ? 'recharge' : enabled ? 'ready' : 'blocked';
-    const value = remaining ? `${Math.ceil(remaining)}s` : recharge ? `${Math.ceil(recharge)}s` :
-      fullHealth ? 'Full' : key;
-    const detail = remaining ? `Active ${value}` : recharge ? `Recharge ${value}` :
-      fullHealth ? 'Full health' : active ? `${ABILITIES[active].name} active` : `Hold · ${key}`;
-    const label = `Slot ${slot + 1}: ${ability.name}. ${detail}`;
+    const empty = id === 'bow' && !game.arrows;
+    const value = id === 'bow' ? String(game.arrows) : fullHealth && !recharge ? 'Full' : '';
+    const detail = remaining ? `Active for ${Math.ceil(remaining)} seconds` :
+      empty ? 'Empty quiver. Buy arrows at a shop' : recharge ? `Recharging, ${Math.ceil(recharge)} seconds left` :
+      fullHealth ? 'Full health' : active ? `${ABILITIES[active].name} active` : 'Hold to activate';
+    const ammo = id === 'bow' ? ` ${game.arrows} ${game.arrows === 1 ? 'arrow' : 'arrows'}.` : '';
+    const label = `Slot ${slot + 1}: ${ability.name}.${ammo} ${detail}`;
+    const fill = remaining ? remaining / ability.duration : recharge ? 1 - recharge / ability.recharge : Number(enabled);
+    ring.style.setProperty('--ready-fill', `${fill * 100}%`);
     if (status.textContent !== value) status.textContent = value;
     if (button.dataset.state !== state) button.dataset.state = state;
     if (button.getAttribute('aria-label') !== label) {
       button.setAttribute('aria-label', label);
-      button.title = label;
+      button.title = remaining || recharge ? ability.name : label;
     }
     if (button.getAttribute('aria-disabled') !== String(!enabled)) {
       button.setAttribute('aria-disabled', String(!enabled));
@@ -535,11 +545,14 @@ const menu = createMenu({ saves, actions: {
   pause: pauseForMenu,
   resume: resumePlay,
   main: returnToMain,
-  muted: () => muted,
-  setMuted(value) {
-    muted = value;
-    setMuted(value);
-    try { storage?.setItem('romanBot.muted', String(value)); } catch { /* applies for this session */ }
+  volume: () => volume,
+  setVolume(value) {
+    volume = value;
+    setVolume(volume);
+    try {
+      storage?.setItem('romanBot.volume', String(volume));
+      storage?.setItem('romanBot.muted', String(volume === 0));
+    } catch { /* applies for this session */ }
   },
   async newGame() {
     await loadBackground(INTRO_BACKGROUND_SCREEN);
