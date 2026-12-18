@@ -17,12 +17,15 @@ but also playable with keyboard/mouse on desktop.
 | Wall jump | Push the joystick away from the wall while touching it in midair | Press the direction away from the wall with `A`/`D` or `←`/`→` |
 | Sword attack | Tap anywhere else (works with a second finger while moving) | `J` or left click |
 | Enter a door | Stand at the door and hold the sprite, its ring or the right half of the screen for about a second | Hold `E`, `↓` or `S`, or click and hold |
+| Use a slotted ability | Hold its button to the right of Menu for about 0.6 seconds | Hold `Q` for slot 1 or `R` for slot 2, or click and hold its button |
 | Open the menu | Tap **Menu** in the top-right | Press `Escape` |
 | Open or close inventory | Tap **Inventory** beside **Menu**, then **Close** in the panel | Press `I` to toggle or `Escape` to close |
 
 A wall jump sends you back away from a solid ledge and a little higher than a
 regular jump. Land before you can wall jump again.
 
+- **Bow & Arrow** is a free pickup on the first Italian Countryside terrace.
+  Hold its ability slot to fire one arrow. Each shot recharges in 20 seconds.
 - **Coins** give 25 points each. Once collected, a coin stays gone when you
   revisit a screen or respawn after losing a heart. Starting a new run restores
   every coin. The counter next to the hearts shows the spendable balance.
@@ -89,7 +92,8 @@ saves at game over, when you open the pause menu, and when the page
 goes into the background. Each slot in `localStorage` (`romanBot.saves.v1`)
 holds the level and screen, a safe landing position and facing, respawn point,
 lives, score, the spendable coin balance, coin and heart pickups, the last flag,
-inventory and shield condition, the one-time offer, return route history,
+inventory and shield condition, learned abilities, both ability slots, remaining
+ability and recharge time, the one-time offer, return route history,
 unlocked routes, discovered ports, the Northman’s defeat, and the current screen's enemy roster and respawn timer. Airborne saves load at the
 screen's respawn point. Enemies on other screens still spawn as you enter.
 Saves belong to the current browser and site. If storage is unavailable,
@@ -149,6 +153,42 @@ optional pickup `story`. In [docs/js/game.js](docs/js/game.js),
 autosave on success. `handoffItem(game, npc, id)` consumes an owned item
 when `npc.requestedItem` matches. Call it from a future NPC interaction
 after checking proximity and dialogue.
+
+### Abilities and optional quests
+
+Open **Menu → Abilities** to slot one learned ability. The first ability learned
+fills the slot automatically. Hold the top-center button or `Q` for 0.6 seconds
+until its ring fills. The button counts down the active effect and then the
+recharge. Timers advance during play and pause with the game. Each ability keeps
+its own recharge when you switch slots, and an active effect must end before
+you can use another ability. The Abilities panel uses opacity fades with Reduce
+Motion. Learning an ability also adds its story to the Journal. Older saves
+start with an empty slot.
+
+| Ability | Effect | Duration | Recharge | Where to learn it |
+| --- | --- | --- | --- | --- |
+| Ward of the Sibyl | Prevents all damage. Falls return you to safe ground. | 20 seconds | 90 seconds | Speak with the Sibyl in `sibyl-cave-2-3`. |
+| Healing Draught | Restores one missing heart. | Instant | 60 seconds | Buy for 20 coins from the merchant in `alexandria-2`. |
+| Fleet Foot | Increases run speed by 35%. | 15 seconds | 45 seconds | Buy for 30 coins from the merchant in `alexandria-2`. |
+| Legion Standard | Doubles sword and stomp damage. | 12 seconds | 60 seconds | Recover the standard in `hadrians-wall-2` and return it to the signifer in `hadrians-wall-1`. |
+
+The **Cave of the Sibyl** branches from `fields-2`, east of the path to Ostia
+on the same countryside screen. Hold **Follow the road to Cumae** at
+`(600, 448)`. Cross three upper galleries and take the stairs in
+`sibyl-cave-1-3` to three lower galleries. The Sibyl waits in the last chamber.
+The stairs at the west end of each depth lead back. A steady golden glow shows
+when the Ward is active.
+
+Enter the **Imperial Fabrica** from `treverorum-1` at `(671, 477)` and speak
+with the master smith in `fabrica-1`. Enter the iron mine from
+`silva-hercynia-2` at `(598, 452)`. The mine has three upper galleries and
+three lower galleries, with ore in `mine-2-3`. Each depth has stairs back at
+its west end. Return the ore to the master smith for the **Gilded Lorica**.
+
+The Masada lorica adds one shield, while the Gilded Lorica covers all three heart
+slots by itself and takes over as soon as the smith gives it to you. Each shield
+absorbs one point of damage and can be repaired for five coins at the Fabrica
+or the Alexandria merchant. A checkpoint restart restores all three shields.
 
 ### The Sack of Rome
 
@@ -210,6 +250,9 @@ plus `docs/js/asset-manifest.js` for the game.
 ./scripts/optimize-assets --gen4     # armor, shield, merchant, general and soldier WebPs
 ./scripts/optimize-assets --gen5     # northern backgrounds, enemies, quest art and glowing blade sheets
 ./scripts/optimize-assets --gen6     # Judaea backgrounds and sprites
+./scripts/optimize-assets --gen7     # Hispania backgrounds, sprites and current placeholders
+./scripts/optimize-assets --gen8     # Germania backgrounds, sprites and current placeholders
+./scripts/optimize-assets --gen9     # ability and side quest backgrounds, sprites and current placeholders
 ./scripts/optimize-assets --egypt    # Egypt backgrounds, ship, entrances and scarab
 ./scripts/optimize-assets --north-africa  # Carthage backgrounds
 ./scripts/optimize-assets --rhine   # Rhine frontier backgrounds
@@ -635,19 +678,19 @@ to any booking sign and pay the usual 50 coins to sail to Caesarea.
 | --- | --- | --- |
 | Caesarea Maritima | `caesarea-1` through `caesarea-5` | Land at the west quay. Follow the dockworker’s clue and head east. |
 | Judaean Hills | `judaean-hills-1` through `judaean-hills-5` | Follow the road east into Hierosolyma. |
-| Hierosolyma | `hierosolyma-1` through `hierosolyma-5` | Hold the action control beside Zenon at `(498, 468)` on the final screen. |
+| Hierosolyma | `hierosolyma-1` through `hierosolyma-5` | Hold the action control beside Zenon at `(498, 492)` on the final screen. |
 | Prison of the Praetorium | `praetorium-prison-1-1` through `praetorium-prison-1-3` | Start in the cells with your equipment. Go east and use the cistern stairs. |
-| Cisterns | `praetorium-prison-2-1` through `praetorium-prison-2-3` | Go east and hold the action control at the outlet at `(797, 460)`. |
+| Cisterns | `praetorium-prison-2-1` through `praetorium-prison-2-3` | Go east and hold the action control at the outlet at `(797, 520)`. |
 | Wilderness of Judaea | `wilderness-1` through `wilderness-5` | Take the optional road east from Hierosolyma. Hold at the Masada entrance on screen 5. |
 | Masada | `masada-1-1` through `masada-1-3`, then `masada-2-1` through `masada-2-3` | Take the stairs to the lower ruins and jump for the Lorica of Legio X Fretensis on the last screen. |
 
 Zenon admits he sold the children to Gibuld, king of the Alamanni, and
 signals the city guards. The first capture sets a checkpoint in the
 Praetorium cells. At the cistern outlet, Vandal slavers seize the hero
-and take him in chains to Hispania. After the second capture, play
-resumes at a new checkpoint on the Caesarea docks. Chapter II opens
-in a later update. The prison can then be revisited via its entrance
-on `hierosolyma-5`.
+and take him in chains to Hispania. The second capture starts Chapter II
+at a checkpoint in the slave ship’s hold. Older saves that ended at the
+Caesarea docks can revisit the prison via `hierosolyma-5` and use the
+cistern outlet to board the ship.
 
 Each capture parchment offers **Continue** and **Skip scene**. Reduce
 Motion shows the captors already in position. Reloading after a capture
@@ -657,8 +700,55 @@ choose **Next clue** to read the other Judaea parchments.
 
 The Lorica shields one additional heart, up to three with the two earlier
 armor pieces. The merchants in Alexandria and Gaul repair one damaged shield
-for five coins. See [PLACEHOLDERS.md](PLACEHOLDERS.md) for the final Judaea art
+for five coins. See [PLACEHOLDERS.md](PLACEHOLDERS.md#judaea) for the final Judaea art
 and its source filenames.
+
+### Chapter II · Hispania
+
+| Route | Screens | How to proceed |
+| --- | --- | --- |
+| Hold of the Slave Ship | `slave-ship-1` to `slave-ship-3` | Cross the hold and hold the action control at the hatch on the last screen. |
+| Amphitheatre of Augusta Emerita | `emerita-arena-1` | Defeat one gladiator, then two more, then the champion. Hold at the stairs after victory. |
+| Arena cells | `arena-cells-1-1` to `arena-cells-1-3`, then `arena-cells-2-1` to `arena-cells-2-3` | Descend to the lower passage, cross the broken floor, and climb out through the drain. |
+| Augusta Emerita | `emerita-1` to `emerita-5` | Leave the drain and follow the streets east to the north road. |
+| Iter ab Emerita Asturicam | `iter-emerita-1` to `iter-emerita-5` | Follow the road across the high plateau to the mountain approach. |
+| Pyrenaei Montes | `pyrenaei-1` to `pyrenaei-5` | Cross the passes and reach the flag at the Gaul-side watch post. |
+
+In the game’s AD 410 story, the warlords who hold Augusta Emerita revive the
+gladiatorial games after Honorius’s ban around AD 404. The champion stays defeated
+in that save. Victory awards the **rudis**, a wooden sword that marks release from
+the arena. It goes into your inventory while your equipped weapon and armor remain
+available. [The Royal Armouries on the gladiatorial games](https://royalarmouries.org/objects-and-stories/stories/the-world-of-the-gladiators)
+
+The Journal records each new story when its parchment first opens. Use **Story**
+and **Next clue** to reread the chapter’s seen entries. The final crossing
+automatically saves a checkpoint at the enemy-free watch post on `pyrenaei-5`.
+Read **Across the Pyrenees** and continue east to start Chapter III.
+Chapter II has 25 backgrounds, five enemy sprites, and the rudis. See
+[PLACEHOLDERS.md](PLACEHOLDERS.md#hispania) for the art pipeline and any remaining replacements.
+
+### Chapter III · Germania
+
+| Route | Screens | How to proceed |
+| --- | --- | --- |
+| Augusta Treverorum | `treverorum-1` to `treverorum-5` | Cross the imperial city and walk east into the Rhine Frontier. |
+| Rhine Frontier and crossing | Existing `rhine-1` to `rhine-5`, then `limes-rhine-1` to `limes-rhine-3` | Walk east past the palisade to the crossing. Walk west from the crossing to return to the frontier. The trail sign on `rhine-1` still leads back to the Mountain Pass to Gaul. The route into the forest opens after **Across the Pyrenees**. |
+| Silva Hercynia | `silva-hercynia-1` to `silva-hercynia-5` | Follow the wagon tracks through the forest to the marshes. |
+| Saltus Teutoburgiensis | `teutoburg-1` to `teutoburg-5` | Follow the causeway to the hillfort. |
+| Gibuld’s Hillfort | `hillfort-1` to `hillfort-5` | Hold at the stairs on the last screen to enter the pits. |
+| Hillfort pits | `hillfort-pits-1-1` to `hillfort-pits-1-3`, then `hillfort-pits-2-1` to `hillfort-pits-2-3` | Take the second staircase to the lower chambers. Defeat King Gibuld in the last chamber to free the children. |
+| The Family Villa | `villa-1` to `villa-3` | Continue or skip the reunion parchment to arrive at the villa. Approach the supper table on the final screen for **Game Won**. |
+
+Gibuld stays defeated in that save slot. The rescue, reunion, arrival at the villa,
+and victory save automatically. The other Germania parchments and **Game Won**
+appear in the Journal, and **Story** and **Next clue** let you reread them.
+The reunion animation respects reduced motion. You can walk west from the villa
+to the Italian Countryside and use the villa road sign on `fields-3` to return.
+The villa has no enemies and remains accessible after the ending.
+
+The chapter has 32 backgrounds, five enemy sprites, and two child sprites.
+A painted supper prop appears in the villa and in the ending. See
+[PLACEHOLDERS.md](PLACEHOLDERS.md#germania) for the art pipeline.
 
 ### Egypt
 
@@ -917,6 +1007,19 @@ The Judaea tests cover the deserter’s per-slot unlock, the 50-coin booking,
 both captures and reloads, the prison returns, Journal entries, the Lorica,
 and the 42 chapter art assets. The travel test and level checker exercise
 all 32 Judaea screens in both directions.
+The Hispania tests cover the ship transfer from Judaea, ordered arena waves,
+the champion and rudis award, the escape route in both directions, per-slot
+Journal and reload behavior, the final checkpoint, and all 31 chapter art assets.
+The Germania tests cover the Pyrenees continuation, the two-way Rhine join,
+the forest, marsh and hillfort routes, safe enemy placement, both pit depths,
+Gibuld’s defeat, the children’s rescue, per-slot ending and reload behavior,
+the villa return road, and the 39 chapter art assets plus the supper prop.
+The ability tests cover keyboard and pointer holds, slot selection, timers,
+old saves, per-slot persistence and Journal entries, the two shop purchases,
+both side-quest dungeons, the smith's iron handoff, gilded shield damage and
+repair, and the signifer's standard. The level checker covers all 13 new
+screens in both directions. See [PLACEHOLDERS.md](PLACEHOLDERS.md) for the
+25 gen9 art assets and their source paths.
 The deeper dungeon tests cover walking into pits, respawning on the arrival bank,
 preserving checkpoints and pickups, game over, and ground and stair clearance
 for both skeleton rosters. The level checker verifies the westbound wall-jump

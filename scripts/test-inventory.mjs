@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  beginIntro, buyService, captureProgress, closeInteraction, createGame, giveItem, goToLevel, handoffItem, nearbyHoldTarget, removeItem,
+  beginIntro, buyAbility, buyService, canBuyAbility, captureProgress, closeInteraction, createGame, giveItem, goToLevel, handoffItem, nearbyHoldTarget, removeItem,
   restoreProgress, skipIntro, startGame, travelDoor, travelEdge, update,
 } from '../docs/js/game.js';
 import { createInventoryDialog, createTradeDialog } from '../docs/js/inventory.js';
@@ -198,7 +198,7 @@ test('entry clues open once per save and the Journal keeps each slot’s discove
     ['rome', 'gate', travelDoor, 'gate', 'fields-1', 'fields-northbound'],
     ['docks', 'west', travelEdge, 'right', 'docks-2', 'ostia-alexandria-rumor'],
     ['alexandria', 'carthage-ship', travelEdge, 'right', 'alexandria-6', 'alexandria-gaul-trail'],
-    ['alps-heights', 'east', travelEdge, 'right', 'gaul-pass-1', 'gaul-captive-trail'],
+    ['alps-heights', 'east', travelDoor, 'gaul-passage', 'gaul-pass-1', 'gaul-captive-trail'],
     ['alexandria', 'carthage-ship', travelDoor, 'carthage-ship', 'carthage-1', 'carthage-britain-passage'],
     ['gaul-coast', { screen: 3, ...screenAt(LEVELS['gaul-coast'], 3).respawn.right },
       travelEdge, 'right', 'gaul-coast-5', 'gaul-general-passage'],
@@ -213,6 +213,13 @@ test('entry clues open once per save and the Journal keeps each slot’s discove
     .map(story => `${screen.id}:${story.id}`));
   assert.deepEqual(triggers.sort(), [
     ...routes.map(([, , , , screen, story]) => `${screen}:${story}`), 'caesarea-1:caesarea-arrival',
+    // These arrivals are exercised with their preceding scenes in the chapter tests.
+    'slave-ship-1:slave-ship', 'emerita-arena-1:emerita-revived-games',
+    'emerita-1:emerita-cells-escape', 'emerita-1:emerita-streets',
+    'iter-emerita-1:iter-emerita-road-north', 'pyrenaei-1:pyrenaei-passes',
+    'limes-rhine-1:limes-rhine-crossing',
+    'silva-hercynia-1:hercynian-forest', 'teutoburg-1:teutoburg-marshes',
+    'hillfort-1:gibuld-hillfort', 'hillfort-pits-1-1:hillfort-pits',
   ].sort());
 
   const reversedRoutes = routes.slice().reverse();
@@ -319,7 +326,11 @@ test('merchant and coastal dialogs hold input through their opening and closing 
   globalThis.addEventListener = window.addEventListener.bind(window);
   globalThis.document = {
     getElementById: id => elements[id],
-    createElement: () => Object.assign(new EventTarget(), { focus() { document.activeElement = this; } }),
+    createElement: () => Object.assign(new EventTarget(), {
+      dataset: {},
+      append(...children) { this.children = children; this.firstChild = children[0]; },
+      focus() { document.activeElement = this; },
+    }),
   };
   t.after(() => {
     delete globalThis.addEventListener;
@@ -328,6 +339,7 @@ test('merchant and coastal dialogs hold input through their opening and closing 
   const signals = [];
   const reducedMotion = { matches: false };
   let coins = 10;
+  const shopper = createGame({ legacy: false });
   const dialog = createTradeDialog({
     pause: () => signals.push('pause'),
     resume: () => signals.push('resume'),
@@ -337,6 +349,13 @@ test('merchant and coastal dialogs hold input through their opening and closing 
       canHeal: () => coins >= 10,
       canRepair: () => false,
       buy: () => { coins -= 10; return true; },
+      canBuyAbility: id => canBuyAbility(shopper, id),
+      ownsAbility: id => shopper.ownedAbilities.has(id),
+      buyAbility(id) {
+        const bought = buyAbility(shopper, id);
+        coins = shopper.coinCount;
+        return bought;
+      },
       destinations: () => [{ level: 'alexandria', name: 'Alexandria' }, { level: 'carthage', name: 'Carthage' }],
       sail: level => { signals.push(level); return true; },
       dismiss: () => signals.push('dismiss'),
@@ -401,4 +420,18 @@ test('merchant and coastal dialogs hold input through their opening and closing 
   assert.deepEqual(signals.slice(-4), ['pause', 'carthage', 'dismiss', 'resume']);
   assert(!dialog.isOpen());
   assert.equal(animations.length, 0);
+
+  coins = shopper.coinCount = 30;
+  shopper.interaction = { kind: 'shop', abilities: ['draught', 'fleet-foot'] };
+  dialog.show(shopper.interaction);
+  const [draught, fleetFoot] = destinations.children;
+  assert.equal(draught.firstChild.textContent, 'Healing Draught · 20 coins');
+  assert.equal(fleetFoot.firstChild.textContent, 'Fleet Foot · 30 coins');
+  key('Tab');
+  assert.equal(document.activeElement, draught);
+  draught.dispatchEvent(new Event('click'));
+  assert.equal(elements['trade-balance'].textContent, '10 coins');
+  assert.equal(draught.firstChild.textContent, 'Healing Draught · Learned');
+  assert(draught.disabled && fleetFoot.disabled);
+  assert.equal(document.activeElement, elements['trade-close']);
 });

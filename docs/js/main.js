@@ -1,19 +1,20 @@
 import M from './asset-manifest.js';
 import { createInput } from './input.js';
-import { acceptPassage, beginIntro, bookCoastalPassage, coastalDestinations, buyService, canBuyHealing, canBuyRepair, cancelGameplayInput,
+import { abilityEffectRemaining, activeAbility, canActivateAbility, acceptPassage, beginIntro, bookCoastalPassage,
+  coastalDestinations, buyAbility, buyService, canBuyAbility, canBuyHealing, canBuyRepair, cancelGameplayInput,
   cancelPlayerIdle, captureProgress, closeInteraction, createGame, dismissStory, progressScreen,
-  readLegacyProgress, reopenStory, replayableStory, restoreProgress, skipIntro, startGame, update,
-  goToLevel, travelDoor, travelEdge, W, H } from './game.js';
+  readLegacyProgress, reopenStory, replayableStory, restoreProgress, skipIntro, slotAbility, slottedAbilityAt, startGame, update,
+  goToLevel, travelDoor, travelEdge, MAX_LIVES, W, H } from './game.js';
 import { INTRO_BACKGROUND_SCREEN, introAllowsMovement, introSceneVisible } from './intro.js';
-import { render } from './render.js';
+import { drawStoryIllustration, render } from './render.js';
 import { unlockAudio, resumeAudio, setAudioPaused, setMuted } from './audio.js';
 import { createSaveStore } from './saves.js';
 import { createMenu } from './menu.js';
 import { createStoryDialog, journalEntries } from './story.js';
 import { createInventoryDialog, createTradeDialog } from './inventory.js';
-import { ITEMS } from './items.js';
+import { ABILITIES, ITEMS } from './items.js';
 import { STEP } from './world.js';
-import { LEVELS, SCREENS, screenAt } from './screens.js';
+import { CHILD_SPRITES, LEVELS, SCREENS, screenAt } from './screens.js';
 import { ENEMY_TIERS, enemySpawn } from './enemy-tiers.js';
 
 const $ = (id) => document.getElementById(id);
@@ -23,6 +24,11 @@ const overEl = $('gameover');
 const menuEl = $('menu');
 const menuToggle = $('menu-toggle');
 const inventoryToggle = $('inventory-toggle');
+const abilityButtons = [$('ability-slot'), $('ability-slot-2')];
+const abilityControls = abilityButtons.map(button => ({
+  button, icon: button.querySelector('img'), ring: button.querySelector('.ability-ring'),
+  status: button.querySelector('.ability-status'), key: button.getAttribute('aria-keyshortcuts'),
+}));
 const introSkip = $('intro-skip');
 const game = createGame({ legacy: false });
 const startScreen = game.screen;
@@ -37,10 +43,13 @@ setMuted(muted);
 setAudioPaused(true);
 canvas.hidden = true;
 const view = { dpr: 1, scale: 1, ox: 0, oy: 0, vw: 0, vh: 0, safe: { top: 0, right: 0, bottom: 0, left: 0 } };
-const input = createInput(canvas, game, view);
+const input = createInput(canvas, game, view, abilityButtons);
 const img = {};
 const portrait = matchMedia('(orientation: portrait)');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const storyArt = $('story-art');
+const storyArtContext = storyArt.getContext('2d');
+let illustration, illustrationStart;
 let ready = false;
 let overShownAt = 0;
 
@@ -86,6 +95,16 @@ const storyDialog = createStoryDialog({
   dismiss: skip => skip && game.intro ? skipIntro(game) : dismissStory(game),
   reopen: () => ready && !overlayOpen() && reopenStory(game),
   reread: chapter => journalEntries(game.storiesSeen).filter(story => story.chapter === chapter).reverse(),
+  illustrate(kind) {
+    illustration = kind;
+    illustrationStart = undefined;
+    storyArt.hidden = !kind;
+    if (kind) {
+      storyArtContext?.clearRect(0, 0, storyArt.width, storyArt.height);
+      loadChildren().catch(() => { /* keep the parchment readable if artwork fails */ });
+      if (kind === 'meal') loadVillaSupper();
+    }
+  },
   resume: resumePlay,
 });
 const storyOpen = storyDialog.isOpen;
@@ -108,6 +127,9 @@ const trade = createTradeDialog({
     canHeal: () => canBuyHealing(game),
     canRepair: () => canBuyRepair(game),
     buy: service => buyService(game, service),
+    canBuyAbility: id => canBuyAbility(game, id),
+    ownsAbility: id => game.ownedAbilities.has(id),
+    buyAbility: id => buyAbility(game, id),
     accept: () => acceptPassage(game),
     destinations: () => coastalDestinations(game),
     sail: destination => bookCoastalPassage(game, destination),
@@ -198,6 +220,15 @@ function loadScreenSprite(key, src) {
   return screenSprites.get(key);
 }
 
+function loadChildren() {
+  return Promise.all(CHILD_SPRITES.map(key => loadScreenSprite(key, M.equipment[key].src)));
+}
+
+function loadVillaSupper() {
+  return loadScreenSprite('villa-supper', M.equipment['villa-supper'].src)
+    .catch(() => { /* keep the villa and cinematic playable if the prop fails to load */ });
+}
+
 // Decode the full-size still or video poster before revealing a new
 // screen. An unsupported or slow video never blocks play.
 const loading = new Map();
@@ -218,7 +249,7 @@ function loadBackground(screen) {
   if (screen.items?.some(item => item.id === 'magic-sword')) loadMagicBlade();
   const job = Promise.all([
     ...images.map(el => el.decode()),
-    ...screen.doors.map(({ kind }) => loadScreenSprite(kind, M.doors[kind].src)),
+    ...screen.doors.filter(door => !door.embedded).map(({ kind }) => loadScreenSprite(kind, M.doors[kind].src)),
     ...(screen.items ?? []).filter(({ id }) => ITEMS[id].sprite)
       .map(({ id }) => loadScreenSprite(id, ITEMS[id].sprite.src)),
     ...(screen.port ? [loadScreenSprite('sign', M.doors.sign.src)] : []),
@@ -226,6 +257,8 @@ function loadBackground(screen) {
     ...(screen.port?.port === 'north-coast' ? [loadScreenSprite('coastal-ship', M.equipment['coastal-ship'].src)] : []),
     ...(screen.soldiers ? [loadScreenSprite('roman-soldier', M.equipment['roman-soldier'].src)] : []),
     ...(screen.capture ? [loadScreenSprite(screen.capture.sprite.src, screen.capture.sprite.src)] : []),
+    ...(screen.children || screen.meal ? [loadChildren().catch(() => { /* the story can retry the artwork */ })] : []),
+    ...(screen.meal ? [loadVillaSupper()] : []),
     ...enemySheets.map(src => loadScreenSprite(src, src)),
     ...damageSheets.map(src => loadScreenSprite(src, src).catch(() => { /* draw the crack overlay */ })),
   ]).then(() => {
@@ -355,10 +388,12 @@ const fullscreenOnClick = target => target.closest?.(
   '#menu button, #story button, #inventory button, #trade-dialog button, #intro-skip, #inventory-toggle, #story-reopen',
 );
 document.addEventListener('pointerdown', (e) => {
+  if (e.target.closest?.('.ability-control')) { if (ready) unlockAudio(); return; }
   if (e.pointerType === 'mouse' && !overlayOpen() && !fullscreenOnClick(e.target)) onGesture();
   else if (ready) unlockAudio();
 }, true);
 document.addEventListener('pointerup', (e) => {
+  if (e.target.closest?.('.ability-control')) return;
   if (e.pointerType !== 'mouse' && !overlayOpen() && !fullscreenOnClick(e.target)) onGesture();
 }, true);
 document.addEventListener('click', (e) => {
@@ -394,6 +429,40 @@ function syncStoryControl() {
   storyDialog.syncReopen(ready && !paused() && !overlayOpen() && !!replayableStory(game));
 }
 
+function syncAbilityControl() {
+  const hidden = !ready || paused() || mainBackdrop || overlayOpen() || !!game.story ||
+    game.state !== 'playing' || game.player.dead || !!game.intro || !!game.voyage || !!game.capture;
+  const active = activeAbility(game);
+  abilityControls.forEach(({ button, icon, ring, status, key }, slot) => {
+    const id = slottedAbilityAt(game, slot);
+    const ability = ABILITIES[id];
+    button.hidden = hidden || !ability;
+    if (button.hidden) return;
+    const remaining = abilityEffectRemaining(game, id);
+    const recharge = game.abilityTimers[id];
+    const enabled = canActivateAbility(game, slot);
+    const fullHealth = id === 'draught' && game.lives === MAX_LIVES;
+    const state = remaining ? 'active' : recharge ? 'recharge' : enabled ? 'ready' : 'blocked';
+    const value = remaining ? `${Math.ceil(remaining)}s` : recharge ? `${Math.ceil(recharge)}s` :
+      fullHealth ? 'Full' : key;
+    const detail = remaining ? `Active ${value}` : recharge ? `Recharge ${value}` :
+      fullHealth ? 'Full health' : active ? `${ABILITIES[active].name} active` : `Hold · ${key}`;
+    const label = `Slot ${slot + 1}: ${ability.name}. ${detail}`;
+    if (status.textContent !== value) status.textContent = value;
+    if (button.dataset.state !== state) button.dataset.state = state;
+    if (button.getAttribute('aria-label') !== label) {
+      button.setAttribute('aria-label', label);
+      button.title = label;
+    }
+    if (button.getAttribute('aria-disabled') !== String(!enabled)) {
+      button.setAttribute('aria-disabled', String(!enabled));
+    }
+    if (icon.getAttribute('src') !== ability.icon.src) icon.src = ability.icon.src;
+    const holding = game.abilityHold?.press && (game.abilityHold.press.slot ?? 0) === slot;
+    ring.style.setProperty('--hold-fill', `${holding ? game.abilityProgress * 100 : 0}%`);
+  });
+}
+
 function syncControls() {
   const blocked = overlayOpen() || !!game.story;
   const enabled = !blocked && game.state === 'playing' && !game.voyage && !game.capture &&
@@ -405,6 +474,7 @@ function syncControls() {
   inventoryToggle.hidden = blocked || game.state !== 'playing' || !!game.intro || !!game.voyage || !!game.capture;
   introSkip.hidden = blocked || !game.intro;
   syncStoryControl();
+  syncAbilityControl();
 }
 
 introSkip.addEventListener('click', () => {
@@ -419,6 +489,7 @@ function pauseForMenu() {
   pauseMedia();
   canvas.inert = overEl.inert = true;
   menuToggle.hidden = inventoryToggle.hidden = true;
+  for (const button of abilityButtons) button.hidden = true;
   introSkip.hidden = true;
   storyDialog.syncReopen(false);
 }
@@ -454,6 +525,12 @@ const menu = createMenu({ saves, actions: {
   activeId: () => activeId,
   stats: () => ({ score: game.score, coins: game.coinCount }),
   journal: () => journalEntries(game.storiesSeen),
+  abilities: () => [...game.ownedAbilities].map(id => ({ id, ...ABILITIES[id], slot: [game.slottedAbility, game.secondSlottedAbility].indexOf(id) })),
+  slotAbility: (id, slot) => slotAbility(game, id, slot),
+  replay(story) {
+    if (reopenStory(game, story)) storyDialog.show(story);
+    else resumePlay();
+  },
   pause: pauseForMenu,
   resume: resumePlay,
   main: returnToMain,
@@ -563,6 +640,7 @@ function frame(now) {
   if (paused()) {
     acc = 0;
     storyDialog.syncReopen(false);
+    for (const button of abilityButtons) button.hidden = true;
     return;
   }
   if (overlayOpen()) acc = 0;
@@ -577,7 +655,7 @@ function frame(now) {
       update(game, STEP, input.state);
       if (game.story && !storyOpen()) {
         const skipLabel = game.intro ? 'Skip Intro' :
-          game.capture && game.story === game.screen.capture.story ? 'Skip scene' : '';
+          (game.story.skippable || (game.capture && game.story === game.screen.capture.story)) ? 'Skip scene' : '';
         storyDialog.show(game.story, skipLabel);
       }
       else if (game.interaction) trade.show(game.interaction);
@@ -586,6 +664,11 @@ function frame(now) {
     }
   }
   syncStoryControl();
+  syncAbilityControl();
+  if (storyOpen() && illustration && storyArtContext && CHILD_SPRITES.every(key => img[key])) {
+    illustrationStart ??= now;
+    drawStoryIllustration(storyArtContext, img, illustration, (now - illustrationStart) / 1000, reducedMotion.matches);
+  }
   if (ready && !mainBackdrop) {
     if (backgroundsDirty || game.slide || visibleScreen !== backgroundScreen()) syncBackgrounds();
     render(ctx, game, img, view, input.state);

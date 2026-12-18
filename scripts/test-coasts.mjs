@@ -11,7 +11,7 @@ import {
 import { createSaveStore } from '../docs/js/saves.js';
 import { H, LEVELS, screenAt } from '../docs/js/screens.js';
 import { journalEntries } from '../docs/js/story.js';
-import { besideDoor, edgePoint, STEP } from '../docs/js/world.js';
+import { besideDoor, canStand, edgePoint, STEP } from '../docs/js/world.js';
 import { planCrossing } from './screen-crossing.mjs';
 
 const { 'gaul-coast': gaul, 'britain-coast': britain, 'hadrians-wall': wall } = LEVELS;
@@ -44,7 +44,10 @@ function settle(g) {
 }
 
 function pathToEdge(g, dir) {
-  for (const input of planCrossing(g.screen, g.player, dir)) tick(g, input);
+  for (const input of planCrossing(g.screen, g.player, dir)) {
+    tick(g, input);
+    if (g.story?.awardsAbility === 'bow') dismissStory(g);
+  }
 }
 
 function pushEdge(g, dir) {
@@ -151,15 +154,27 @@ test('the coast road requires crossing the whole Gaul pass and returns to the pa
     assert.equal(g.screen.id, destination);
   }
   advanceTo(g, 'alps-heights-6');
-  pathToEdge(g, 1);
-  pushEdge(g, 1);
+  assert(!travelEdge(g, 'right'));
+  approach(g, 'gaul-passage');
+  hold(g);
+  settle(g);
   clearStory(g);
   assert.equal(g.screen.id, 'gaul-pass-1');
+  assert(!travelEdge(g, 'left'));
+  approach(g, 'alpine-return');
+  hold(g);
+  settle(g);
+  assert.equal(g.screen.id, 'alps-heights-6');
+  approach(g, 'gaul-passage');
+  hold(g);
+  settle(g);
   assert.equal(travelDoor(g, 'coast-road'), false);
   const heights = LEVELS['alps-heights'];
   for (const i of heights.screens.keys()) {
     const room = screenAt(heights, i);
     assert(room.doors.every(d => d.target?.level !== gaul.id));
+    assert.deepEqual(room.doors.filter(d => d.target?.level === 'gaul-pass').map(d => d.id),
+      i === heights.screens.length - 1 ? ['gaul-passage'] : []);
   }
   advanceTo(g, 'gaul-pass-6');
   const road = approach(g, 'coast-road');
@@ -438,27 +453,64 @@ test('the Alexandria merchant pauses play and spends only the slot wallet', () =
   assert(!g.inventory.has('armor'));
 });
 
+test('old Britannia saves resume safely at the revised tidal cut and lookout floor', () => {
+  const game = createGame({ legacy: false });
+  for (const [screen, x, y, expectedX] of [
+    ['britain-coast-1', 400, 479, 400],
+    ['britain-coast-1', 545, 479, 616],
+    ['britain-coast-2', 594, 478, 594],
+  ]) {
+    restoreProgress(game, {
+      location: { level: britain.id, screen, x, y, facing: 'left' },
+      checkpoint: { level: britain.id, screen: 'britain-coast-5', x: 960, y: 443 },
+      coinCount: 37,
+    });
+    assert.equal(game.screen.id, screen);
+    assert.equal(game.player.x, expectedX);
+    assert(canStand(game.screen, game.player));
+    assert.equal(captureProgress(game).location.facing, 'left');
+    assert.equal(game.coinCount, 37);
+    assert.equal(game.checkpoint.screen, 'britain-coast-5');
+  }
+  assert(screenAt(britain, 0).doors.find(door => door.id === 'gaul-ship').embedded);
+});
+
 test('Britain leads to the Wall and the north road leads to the Pict Lands', () => {
   const g = createGame({ legacy: false });
   startGame(g);
   enter(g, britain, 4);
   pathToEdge(g, 1);
-  pushEdge(g, 1);
-  assert.equal(g.screen.id, 'hadrians-wall-1');
-  pushEdge(g, -1);
+  for (let i = 0; i < 180; i++) tick(g, { moveX: 1 });
   assert.equal(g.screen.id, 'britain-coast-5');
+  assert(!g.fade, 'walking into the outer boundary does not open the gate');
+  approach(g, 'wall-gate');
+  for (let i = 0; i < 30; i++) tick(g, { doorHeld: true });
+  for (let i = 0; i < 60; i++) tick(g);
+  assert(!g.fade);
+  hold(g);
+  settle(g);
+  assert.equal(g.screen.id, 'hadrians-wall-1');
+  approach(g, 'coast-gate');
+  hold(g);
+  settle(g);
+  assert.equal(g.screen.id, 'britain-coast-5');
+  assert.equal(g.travelStack.length, 0);
 
   enter(g, wall, 4);
   clearStory(g);
   approach(g, 'north-road');
-  for (let i = 0; i < 120 && g.player.x < 910; i++) tick(g, { moveX: 1 });
-  assert(g.player.x >= 910);
   assert.equal(doorPromptLabel(g, nearbyDoor(g)), 'Road to the Pict Lands');
   assert.equal(nearbyHoldTarget(g).id, 'north-road');
   hold(g);
   settle(g);
   assert.equal(g.screen.id, 'pict-lands-1');
-  assert(travelEdge(g, 'left'));
+  assert.equal(travelEdge(g, 'left'), false);
+  approach(g, 'wall-return');
+  for (let i = 0; i < 35; i++) tick(g, { doorHeld: true });
+  for (let i = 0; i < 55; i++) tick(g);
+  assert.equal(g.screen.id, 'pict-lands-1');
+  assert(!g.fade);
+  hold(g);
   settle(g);
   assert.equal(g.screen.id, 'hadrians-wall-5');
 });

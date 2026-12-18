@@ -699,6 +699,123 @@ def build_gen5_backgrounds():
     return backgrounds
 
 
+GEN7_BACKGROUNDS = {
+    "slave-ship": ("dungeon", (4, 5, 6)),
+    "emerita-arena": ("alexandria", (3,)),
+    "arena-cells-1": ("burial-mounds-1", (1, 2, 3)),
+    "arena-cells-2": ("burial-mounds-3", (1, 2, 3)),
+    "emerita": ("alexandria", (2, 3, 4, 5, 6)),
+    "iter-emerita": ("highlands", (1, 2, 3, 4, 5)),
+    "pyrenaei": ("gaul-pass", (1, 2, 3, 4, 5)),
+}
+GEN7_SPRITES = {
+    "bots": {
+        "arena-champion": "nemesis-northman",
+        "gladiator-bot": "city-guard-bot",
+        "ship-rat-bot": "cistern-rat-bot",
+        "meseta-bot": "highlands-bot",
+        "pyrenees-bot": "mountain-bot",
+    },
+    "equipment": {"rudis": "magic-sword"},
+}
+GEN8_BACKGROUNDS = {
+    "treverorum": ("alexandria", (2, 3, 4, 5, 6)),
+    "limes-rhine": ("rhine", (2, 4, 5)),
+    "silva-hercynia": ("pict-lands", (1, 2, 3, 4, 5)),
+    "teutoburg": ("rhine", (1, 2, 3, 4, 5)),
+    "hillfort": ("hadrians-wall", (1, 2, 3, 4, 5)),
+    "hillfort-pits-1": ("burial-mounds-2", (1, 2, 3)),
+    "hillfort-pits-2": ("burial-mounds-3", (1, 2, 3)),
+    "villa": ("pict-village", (1, 2, 3)),
+}
+GEN8_SPRITES = {
+    "bots": {
+        "alamanni-warrior-bot": "mountain-bot",
+        "forest-bot": "pict-lands-bot",
+        "marsh-bot": "wilderness-bot",
+        "hillfort-guard-bot": "wall-bot",
+        "king-gibuld": "nemesis-northman",
+    },
+    "equipment": {"kid-son": "pict-villager", "kid-daughter": "pict-villager", "villa-supper": None},
+}
+
+
+GEN9_BACKGROUNDS = {
+    "sibyl-cave-1": ("burial-mounds-1", (1, 2, 3)),
+    "sibyl-cave-2": ("burial-mounds-2", (1, 2, 3)),
+    "mine-1": ("burial-mounds-2", (1, 2, 3)),
+    "mine-2": ("burial-mounds-3", (1, 2, 3)),
+    "fabrica": ("alexandria", (2,)),
+}
+GEN9_SPRITES = {
+    "doors": {
+        "sibyl-npc": "pict-villager",
+        "smith-npc": "merchant-bot",
+        "signifer-npc": "roman-soldier",
+    },
+    "bots": {
+        "sibyl-cave-bot": "barrow-wight-bot",
+        "mine-bot": "barrow-guardian-bot",
+    },
+    "equipment": {
+        "ability-bow": None,
+        "ability-ward": "shield-heart-icon",
+        "ability-draught": "heart",
+        "ability-fleet-foot": "magic-sword",
+        "ability-standard": "door-sign",
+        "gilded-lorica": "lorica-x-fretensis",
+        "iron-ore": "armor-pickup",
+        "legion-standard": "door-sign",
+    },
+}
+
+
+def build_placeholder_set(manifest, generation, backgrounds, sprite_groups):
+    raw = os.path.join(SRC, generation)
+    placeholders = manifest.setdefault("placeholderAssets", {})
+    for region, (source, rooms) in backgrounds.items():
+        for i, room in enumerate(rooms, 1):
+            name = f"{region}-{i}"
+            placeholders.pop(name, None)
+            original = f"{source}-{room}"
+            target = os.path.join(OUT, f"{name}.webp")
+            jpg = os.path.join(raw, f"{name}-raw.jpg")
+            png = os.path.join(raw, f"{name}-raw.png")
+            if os.path.isfile(jpg) or os.path.isfile(png):
+                with Image.open(jpg if os.path.isfile(jpg) else png) as image:
+                    image.convert("RGB").resize((960, 540), Image.Resampling.LANCZOS).save(
+                        target, quality=82, method=6)
+            else:
+                placeholders[name] = original
+                donor = os.path.join(OUT, f"{original}.webp")
+                with Image.open(donor) as image:
+                    if image.size != (960, 540):
+                        image.convert("RGB").resize((960, 540), Image.Resampling.LANCZOS).save(
+                            target, quality=82, method=6)
+                    else:
+                        shutil.copyfile(donor, target)
+            manifest["backgrounds"][name] = {"image": f"./assets/{name}.webp"}
+    for group, sprites in sprite_groups.items():
+        for name, original in sprites.items():
+            placeholders.pop(name, None)
+            if original and not os.path.isfile(os.path.join(raw, f"{name}-raw.png")):
+                placeholders[name] = original
+                source = os.path.join(OUT, f"{original}.webp")
+                target = os.path.join(OUT, f"{name}.webp")
+                meta = next((assets[original] for assets in
+                             (manifest["bots"], manifest["equipment"], manifest["doors"]) if original in assets), None)
+                if meta is not None:
+                    shutil.copyfile(source, target)
+                    manifest[group][name] = {**meta, "src": f"./assets/{name}.webp"}
+                else:
+                    with Image.open(source) as image:
+                        image = image.convert("RGBA")
+                        image.save(target, quality=88, alpha_quality=100, method=6)
+                        manifest[group][name] = {"src": f"./assets/{name}.webp", "w": image.width, "h": image.height}
+            else:
+                manifest[group][name] = coast_sprite(generation, name)
+
+
 GEN6_BACKGROUNDS = {
     "caesarea": ("carthage", (1, 2, 3, 4, 5)),
     "judaean-hills": ("highlands", (1, 2, 3, 4, 5)),
@@ -720,7 +837,7 @@ GEN6_SPRITES = {
 
 def build_gen6(manifest):
     raw = os.path.join(SRC, "gen6")
-    placeholders = {}
+    placeholders = manifest.setdefault("placeholderAssets", {})
     for region, (source, rooms) in GEN6_BACKGROUNDS.items():
         paintings = {}
         for i, room in enumerate(rooms, 1):
@@ -733,7 +850,8 @@ def build_gen6(manifest):
                 with Image.open(jpg if os.path.isfile(jpg) else png) as image:
                     painting = image.convert("RGB").resize((960, 540), Image.Resampling.LANCZOS)
                     paintings[i] = np.array(painting, dtype=np.float32)
-            else:
+                placeholders.pop(name, None)
+            elif name in placeholders or name not in manifest["backgrounds"] or not os.path.isfile(target):
                 placeholders[name] = original
                 donor = os.path.join(OUT, f"{original}.webp")
                 with Image.open(donor) as image:
@@ -752,15 +870,18 @@ def build_gen6(manifest):
             manifest["backgrounds"][name] = save_room_background(name, painting)
     for group, sprites in GEN6_SPRITES.items():
         for name, original in sprites.items():
-            if original and not os.path.isfile(os.path.join(raw, f"{name}-raw.png")):
+            target = os.path.join(OUT, f"{name}.webp")
+            if os.path.isfile(os.path.join(raw, f"{name}-raw.png")):
+                manifest[group][name] = coast_sprite("gen6", name)
+                placeholders.pop(name, None)
+            elif original and (name in placeholders or name not in manifest[group] or not os.path.isfile(target)):
                 placeholders[name] = original
                 shutil.copyfile(os.path.join(OUT, f"{original}.webp"), os.path.join(OUT, f"{name}.webp"))
                 meta = next(assets[original] for assets in
-                            (manifest["bots"], manifest["equipment"]) if original in assets)
+                            (manifest["bots"], manifest["equipment"], manifest["doors"]) if original in assets)
                 manifest[group][name] = {**meta, "src": f"./assets/{name}.webp"}
-            else:
+            elif name not in manifest[group] or not os.path.isfile(target):
                 manifest[group][name] = coast_sprite("gen6", name)
-    manifest["placeholderAssets"] = placeholders
 
 
 def magic_blade_sheet(meta):
@@ -808,6 +929,9 @@ def main():
     mode.add_argument("--gen4", action="store_true", help="only build armor, shield, merchant and Roman NPC art")
     mode.add_argument("--gen5", action="store_true", help="only build the northern lands and quest art")
     mode.add_argument("--gen6", action="store_true", help="only build Judaea art and placeholders")
+    mode.add_argument("--gen7", action="store_true", help="only build Hispania art and placeholders")
+    mode.add_argument("--gen8", action="store_true", help="only build Germania art and placeholders")
+    mode.add_argument("--gen9", action="store_true", help="only build ability and side quest art and placeholders")
     mode.add_argument("--wounded", action="store_true", help="only build wounded enemy sheets")
     mode.add_argument("--hearts", action="store_true", help="only build collectible heart art and sound")
     mode.add_argument("--coins", action="store_true", help="only draw and optimize the Roman coin sheet")
@@ -886,6 +1010,12 @@ def main():
             manifest[group].update({name: coast_sprite("gen5", name) for name in names})
     if full_build or args.gen6:
         build_gen6(manifest)
+    if full_build or args.gen7:
+        build_placeholder_set(manifest, "gen7", GEN7_BACKGROUNDS, GEN7_SPRITES)
+    if full_build or args.gen8:
+        build_placeholder_set(manifest, "gen8", GEN8_BACKGROUNDS, GEN8_SPRITES)
+    if full_build or args.gen9:
+        build_placeholder_set(manifest, "gen9", GEN9_BACKGROUNDS, GEN9_SPRITES)
     if full_build or args.gen5 or (args.idle and "magicBlade" in manifest):
         manifest["magicBlade"] = {
             "idle": magic_blade_sheet(manifest["idle"]),
@@ -896,7 +1026,7 @@ def main():
         f.write("// Generated by scripts/optimize-assets. Do not edit by hand.\n")
         f.write("export default " + json.dumps(manifest, indent=2) + ";\n")
 
-    if args.levels or args.gen4 or args.gen5 or args.gen6:
+    if args.levels or args.gen4 or args.gen5 or args.gen6 or args.gen7 or args.gen8 or args.gen9:
         return
 
     if full_build or args.coins:

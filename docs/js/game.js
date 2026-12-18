@@ -4,12 +4,14 @@ import { W, H, LEVELS, PORTS, START, screenAt } from './screens.js';
 import { PLAYER_W, moveBody, steer, tryJump, edgePoint, besideDoor, canStand } from './world.js';
 import { sfx } from './audio.js';
 import { createIntro, updateIntro } from './intro.js';
-import { ITEMS } from './items.js';
+import { ABILITIES, ITEMS } from './items.js';
+import { journalEntries } from './story.js';
 
 export const PLAYER_H = 105; // on-screen body height (helmet top to bottom) in world px
 export const MAX_LIVES = 3;
 export const HEAL_PRICE = 10;
 export const REPAIR_PRICE = 5;
+export const ABILITY_HOLD = .6;
 export const COASTAL_PRICE = 50;
 export const COIN_LOSS_DURATION = 0.85;
 export const VOYAGE_DURATION = 3.2;
@@ -33,6 +35,8 @@ const ENEMY_CONTACT_PADDING = 24 - 6;
 const ENEMY_SPAWN_RADIUS = 230;
 const DEEP_RESPAWN_CLEARANCE = 100;
 const STOMP_BOUNCE_V = 360;
+const BOW_RANGE = 390;
+const ARROW_SPEED = 760;
 export const WOUNDED_DURATION = 0.32;
 const WOUND_KNOCKBACK_TIME = 0.10;
 const WOUND_KNOCKBACK_DIST = 16;
@@ -117,6 +121,14 @@ function savedFooting(screen, point) {
   if (screen.legacySolids && canStand({ ...screen, solids: screen.legacySolids }, point)) {
     return { ...point, y: screen.solids[0].top };
   }
+  if (screen.previousSolids && canStand({ ...screen, solids: screen.previousSolids }, point)) {
+    const landings = screen.solids.map(solid => {
+      const left = solid.x0 + PLAYER_W / 2, right = solid.x1 - PLAYER_W / 2;
+      return { ...point, x: Math.max(left, Math.min(right, point.x)), y: solid.top };
+    }).filter(landing => canStand(screen, landing));
+    const distance = landing => Math.hypot(landing.x - point.x, landing.y - point.y);
+    return landings.sort((a, b) => distance(a) - distance(b))[0] ?? null;
+  }
   return null;
 }
 
@@ -178,6 +190,14 @@ export function createGame({ legacy = true } = {}) {
     shield: false,
     secondShield: false,
     thirdShield: false,
+    gildedShields: Array(MAX_LIVES).fill(false),
+    ownedAbilities: new Set(),
+    slottedAbility: null,
+    secondSlottedAbility: null,
+    abilityTimers: {},
+    abilityHold: null,
+    abilityProgress: 0,
+    arrow: null,
     discoveredPorts: new Set(),
     voyage: null,
     collectedItems: new Set(),
@@ -218,6 +238,7 @@ export function startGame(g) {
   g.shield = g.inventory.has('armor');
   g.secondShield = g.inventory.has('pyramid-armor');
   g.thirdShield = g.inventory.has('lorica-x-fretensis');
+  g.gildedShields.fill(g.inventory.has('gilded-lorica'));
   const { level, entry } = startingPoint(g.checkpoint);
   if (goToLevel(g, level.id, entry) && lost) g.coinLossFx = { lost, startedAt: g.time };
 }
@@ -240,13 +261,15 @@ function resetRun(g, progress) {
   g.toast.text = '';
   g.toast.t = 9;
   g.interaction = g.voyage = g.capture = null;
+  g.abilityHold = null;
+  g.abilityProgress = 0;
   g.player.attackId = 0;
   g.playerIdle.last = -1;
 }
 
 export function captureProgress(g) {
   const p = g.player;
-  // Commit a paid fare or scripted capture with its destination, even during the fade.
+  // Commit a paid fare or scripted transfer with its destination, even during the fade.
   const transfer = g.fade?.saveDestination && !g.fade.entered ? g.fade : null;
   const level = transfer?.level ?? g.level;
   const screen = transfer ? screenAt(level, transfer.entry.screen) : g.screen;
@@ -267,6 +290,11 @@ export function captureProgress(g) {
     shield: g.shield,
     secondShield: g.secondShield,
     thirdShield: g.thirdShield,
+    gildedShields: g.gildedShields.slice(),
+    ownedAbilities: [...g.ownedAbilities],
+    slottedAbility: g.slottedAbility,
+    secondSlottedAbility: g.secondSlottedAbility,
+    abilityTimers: { ...g.abilityTimers },
     discoveredPorts: [...g.discoveredPorts],
     passageOffered: g.passageOffered,
     collectedItems: [...g.collectedItems],
@@ -304,6 +332,27 @@ export function restoreProgress(g, progress) {
   g.shield = g.lives > 0 && g.inventory.has('armor') && progress?.shield !== false;
   g.secondShield = g.lives > 0 && g.inventory.has('pyramid-armor') && progress?.secondShield !== false;
   g.thirdShield = g.lives > 0 && g.inventory.has('lorica-x-fretensis') && progress?.thirdShield !== false;
+  g.gildedShields = Array.from({ length: MAX_LIVES }, (_, i) =>
+    g.lives > 0 && g.inventory.has('gilded-lorica') && progress?.gildedShields?.[i] !== false);
+  g.ownedAbilities = new Set([...pickupKeys(progress?.ownedAbilities)].filter(id => Object.hasOwn(ABILITIES, id)));
+  g.slottedAbility = g.ownedAbilities.has(progress?.slottedAbility) ? progress.slottedAbility : null;
+  if (!Object.hasOwn(progress ?? {}, 'secondSlottedAbility') && !g.slottedAbility) {
+    g.slottedAbility = g.ownedAbilities.values().next().value ?? null;
+  }
+  const second = progress?.secondSlottedAbility;
+  g.secondSlottedAbility = second !== g.slottedAbility && g.ownedAbilities.has(second) ? second : null;
+  g.abilityTimers = {};
+  let activeRestored = false;
+  for (const id of g.ownedAbilities) {
+    const { duration, recharge, story } = ABILITIES[id];
+    const saved = progress?.abilityTimers?.[id];
+    if (Number.isFinite(saved) && saved > 0) {
+      const limit = g.lives > 0 && !activeRestored ? duration + recharge : recharge;
+      g.abilityTimers[id] = Math.min(saved, limit);
+      activeRestored ||= g.abilityTimers[id] > recharge;
+    }
+    g.storiesSeen.add(story.id);
+  }
   g.discoveredPorts = pickupKeys(progress?.discoveredPorts);
   // Old slots have no discovery list, but their coastal Journal clues record visits.
   if (!Array.isArray(progress?.discoveredPorts)) {
@@ -339,12 +388,19 @@ export function restoreProgress(g, progress) {
   g.player.dead = g.state === 'over';
 }
 
+function enemySlotOpen(g, spawn) {
+  const tier = ENEMY_TIERS[enemySpawn(spawn).tier];
+  return !g.unlockedRoutes.has(spawn?.defeatUnlock ?? tier.defeatUnlock) &&
+    (!spawn?.requires || spawn.requires.every(flag => g.unlockedRoutes.has(flag)));
+}
+
 function restoreEnemies(g, screen, saved) {
   if (!Array.isArray(saved) || saved.length !== screen.enemies.max) return null;
   const enemies = saved.map((e, index) => {
-    const configured = screen.enemies.fixedRoster && ENEMY_TIERS[enemySpawn(screen.enemies.lanes[index]).tier];
-    if (e === null || (configured?.defeatUnlock &&
-        (e?.tier !== configured.id || g.unlockedRoutes.has(configured.defeatUnlock)))) return { alive: false };
+    const slot = screen.enemies.fixedRoster ? screen.enemies.lanes[index] : null;
+    const configured = slot && ENEMY_TIERS[enemySpawn(slot).tier];
+    if (e === null || (slot && !enemySlotOpen(g, slot)) ||
+        ((slot?.defeatUnlock || configured?.defeatUnlock) && e?.tier !== configured.id)) return { alive: false };
     const oldLane = screen.legacySolids?.[e?.lane];
     if (oldLane && e.y === oldLane.top && oldLane.x0 <= e.min && e.max <= oldLane.x1) {
       e = { ...e, lane: 0, y: screen.solids[0].top };
@@ -366,6 +422,8 @@ export function cancelGameplayInput(g) {
   g.doorHold = null;
   g.doorProgress = g.edgeT = g.player.attackBuffer = 0;
   g.doorBlocked = false;
+  g.abilityHold = null;
+  g.abilityProgress = 0;
 }
 
 export function beginIntro(g) {
@@ -402,6 +460,13 @@ function openStory(g, story) {
   g.storiesSeen.add(story.id);
   if (story.unlocks) g.unlockedRoutes.add(story.unlocks);
   if (story.discovers) g.discoveredPorts.add(story.discovers);
+  if (story.consumes) removeItem(g, story.consumes, { save: false });
+  if (story.awards) addItem(g, story.awards);
+  if (story.awardsAbility) learnAbility(g, story.awardsAbility);
+  if (story.checkpoint) {
+    const { x, y } = g.screen.flag;
+    g.checkpoint = { level: g.level.id, screen: g.screen.id, x, y };
+  }
   g.onProgress?.(g);
 }
 
@@ -411,15 +476,16 @@ export function replayableStory(g) {
   if (stories?.length > 1) {
     let latest;
     for (const id of g.storiesSeen) latest = stories.find(story => story.id === id) ?? latest;
-    return latest;
+    if (latest) return latest;
   }
   const story = stories?.[0] ?? introStory;
   if (g.storiesSeen.has(story?.id)) return story;
+  if (g.screen.chapter) return journalEntries(g.storiesSeen).findLast(entry => entry.chapter === g.screen.chapter);
 }
 
-export function reopenStory(g) {
-  const story = replayableStory(g);
-  if (story) openStory(g, story);
+export function reopenStory(g, story = replayableStory(g)) {
+  if (!story || !g.storiesSeen.has(story.id) || g.story || g.intro || g.interaction) return;
+  openStory(g, story);
   return story;
 }
 
@@ -436,6 +502,7 @@ function addItem(g, id) {
   if (id === 'armor') g.shield = true;
   if (id === 'pyramid-armor') g.secondShield = true;
   if (id === 'lorica-x-fretensis') g.thirdShield = true;
+  if (id === 'gilded-lorica') g.gildedShields.fill(true);
   return true;
 }
 
@@ -445,12 +512,13 @@ export function giveItem(g, id) {
   return true;
 }
 
-export function removeItem(g, id) {
+export function removeItem(g, id, { save = true } = {}) {
   if (!g.inventory.delete(id)) return false;
   if (id === 'armor') g.shield = false;
   if (id === 'pyramid-armor') g.secondShield = false;
   if (id === 'lorica-x-fretensis') g.thirdShield = false;
-  g.onProgress?.(g);
+  if (id === 'gilded-lorica') g.gildedShields.fill(false);
+  if (save) g.onProgress?.(g);
   return true;
 }
 
@@ -464,13 +532,23 @@ export function handoffItem(g, npc, id) {
 }
 
 export function canBuyHealing(g) {
-  return g.interaction?.kind === 'shop' && g.lives < MAX_LIVES && g.coinCount >= HEAL_PRICE;
+  return g.interaction?.kind === 'shop' && !g.interaction.repairOnly && g.lives < MAX_LIVES && g.coinCount >= HEAL_PRICE;
+}
+
+const armorShields = [
+  ['armor', 'shield'], ['pyramid-armor', 'secondShield'], ['lorica-x-fretensis', 'thirdShield'],
+];
+
+function repairableShield(g) {
+  if (g.inventory.has('gilded-lorica')) {
+    const index = g.gildedShields.indexOf(false);
+    return index < 0 ? undefined : index;
+  }
+  return armorShields.find(([id, shield]) => g.inventory.has(id) && !g[shield])?.[1];
 }
 
 export function canBuyRepair(g) {
-  return g.interaction?.kind === 'shop' && g.coinCount >= REPAIR_PRICE &&
-    ((g.inventory.has('armor') && !g.shield) || (g.inventory.has('pyramid-armor') && !g.secondShield) ||
-      (g.inventory.has('lorica-x-fretensis') && !g.thirdShield));
+  return g.interaction?.kind === 'shop' && g.coinCount >= REPAIR_PRICE && repairableShield(g) !== undefined;
 }
 
 export function buyService(g, service) {
@@ -479,12 +557,106 @@ export function buyService(g, service) {
     gainHeart(g);
   } else if (service === 'repair' && canBuyRepair(g)) {
     g.coinCount -= REPAIR_PRICE;
-    if (g.inventory.has('armor') && !g.shield) g.shield = true;
-    else if (g.inventory.has('pyramid-armor') && !g.secondShield) g.secondShield = true;
-    else g.thirdShield = true;
+    const shield = repairableShield(g);
+    if (typeof shield === 'number') g.gildedShields[shield] = true;
+    else g[shield] = true;
   } else return false;
   g.onProgress?.(g);
   return true;
+}
+
+function learnAbility(g, id) {
+  if (!g.ownedAbilities.size) g.slottedAbility = id;
+  g.ownedAbilities.add(id);
+  g.storiesSeen.add(ABILITIES[id].story.id);
+}
+
+export function canBuyAbility(g, id) {
+  return g.interaction?.kind === 'shop' && !!g.interaction.abilities?.includes(id) &&
+    Object.hasOwn(ABILITIES, id) && !g.ownedAbilities.has(id) && g.coinCount >= ABILITIES[id].price;
+}
+
+export function buyAbility(g, id) {
+  if (!canBuyAbility(g, id)) return false;
+  g.coinCount -= ABILITIES[id].price;
+  learnAbility(g, id);
+  g.onProgress?.(g);
+  return true;
+}
+
+const ABILITY_SLOTS = ['slottedAbility', 'secondSlottedAbility'];
+
+export function slottedAbilityAt(g, slot) {
+  return g[ABILITY_SLOTS[slot]];
+}
+
+export function slotAbility(g, id, slot = 0) {
+  const field = ABILITY_SLOTS[slot];
+  const other = ABILITY_SLOTS[1 - slot];
+  if (!field || (id !== null && !g.ownedAbilities.has(id)) || g[field] === id) return false;
+  if (id !== null && g[other] === id) g[other] = g[field];
+  g[field] = id;
+  g.abilityProgress = 0;
+  if (g.abilityHold) g.abilityHold.eligible = false;
+  g.onProgress?.(g);
+  return true;
+}
+
+export function abilityEffectRemaining(g, id) {
+  return Math.max(0, (g.abilityTimers[id] ?? 0) - (ABILITIES[id]?.recharge ?? 0));
+}
+
+export function activeAbility(g) {
+  return Object.keys(g.abilityTimers).find(id => abilityEffectRemaining(g, id) > 0);
+}
+
+export function canActivateAbility(g, slot = 0) {
+  const id = slottedAbilityAt(g, slot);
+  return g.ownedAbilities.has(id) && !g.abilityTimers[id] && !activeAbility(g) &&
+    canTravel(g) && !g.capture &&
+    (id !== 'draught' || g.lives < MAX_LIVES);
+}
+
+function updateAbilityTimers(g, dt) {
+  for (const id of Object.keys(g.abilityTimers)) {
+    const remaining = g.abilityTimers[id] - dt;
+    if (remaining <= 1e-9) delete g.abilityTimers[id];
+    else if (Math.abs(remaining - ABILITIES[id].recharge) <= 1e-9) g.abilityTimers[id] = ABILITIES[id].recharge;
+    else g.abilityTimers[id] = remaining;
+  }
+}
+
+function updateAbilityHold(g, dt, press) {
+  if (!press) {
+    g.abilityHold = null;
+    g.abilityProgress = 0;
+    return;
+  }
+  const slot = press.slot ?? 0;
+  if (g.abilityHold?.press !== press) {
+    g.abilityHold = { press, eligible: canActivateAbility(g, slot) };
+    g.abilityProgress = 0;
+  }
+  if (!g.abilityHold.eligible) return;
+  if (!canActivateAbility(g, slot)) {
+    g.abilityHold.eligible = false;
+    g.abilityProgress = 0;
+    return;
+  }
+  g.abilityProgress += dt / ABILITY_HOLD;
+  if (g.abilityProgress < 1 - 1e-9) return;
+  g.abilityProgress = 0;
+  g.abilityHold.eligible = false;
+  const id = slottedAbilityAt(g, slot);
+  const { duration, recharge } = ABILITIES[id];
+  // Keep the active interval at the front of the saved recharge timer.
+  g.abilityTimers[id] = duration + recharge;
+  if (id === 'draught') gainHeart(g);
+  if (id === 'bow') {
+    const { x, y, dir } = g.player;
+    g.arrow = { x, y: y - 20, dir, remaining: BOW_RANGE };
+  }
+  g.onProgress?.(g);
 }
 
 export function closeInteraction(g) {
@@ -525,7 +697,7 @@ function collectItem(g) {
   if (!item) return false;
   const { id, x, y, story } = item;
   // Save the grant, world pickup and story seen flag together.
-  addItem(g, id);
+  if (!story?.awardsAbility) addItem(g, id);
   g.collectedItems.add(id);
   if (!g.reducedMotion) {
     burst(g, x, y, '#ffcf56', 20, 250);
@@ -557,7 +729,7 @@ export function goToLevel(g, levelId, entryId, { via, door } = {}) {
     enterScreen(g, level, entry);
     g.onProgress?.(g);
   } else {
-    const saveDestination = via === 'paid-passage' || via === 'capture';
+    const saveDestination = via === 'paid-passage' || via === 'story-transfer';
     const originStack = saveDestination ? undefined : g.travelStack.slice();
     if (via === 'return') g.travelStack.pop();
     else if (saveDestination) g.travelStack.length = 0;
@@ -583,7 +755,7 @@ export function goToLevel(g, levelId, entryId, { via, door } = {}) {
 }
 
 function enterScreen(g, level, entry, progress) {
-  g.capture = null;
+  g.capture = g.arrow = null;
   g.level = level;
   g.screenIndex = entry.screen;
   g.screen = screenAt(level, entry.screen);
@@ -655,7 +827,7 @@ function spawnEnemy(g, respawnClearance) {
     const spawn = enemySpawn(lanes[index]);
     const lane = g.screen.solids[spawn.lane];
     const tier = ENEMY_TIERS[spawn.tier];
-    if (tier.defeatUnlock && g.unlockedRoutes.has(tier.defeatUnlock)) continue;
+    if (!enemySlotOpen(g, lanes[index])) continue;
     const [left, right] = lanes[index].patrol ?? [lane.x0, lane.x1];
     const min = left + tier.width / 2, max = right - tier.width / 2;
     if (min > max) continue;
@@ -746,22 +918,61 @@ function hitEnemy(g, e, tier, damage = 1) {
   burst(g, e.x, e.y - tier.height / 2, tier.hitFlash.color, 8, 220);
   floatText(g, e.x, e.y - tier.height - 10, `+${tier.score}`, '#ffe27a');
   sfx.pop();
-  if (tier.defeatUnlock) {
-    g.unlockedRoutes.add(tier.defeatUnlock);
-    const story = g.screen.stories?.find(story => story.requires === tier.defeatUnlock);
+  const slot = g.screen.enemies.fixedRoster ? g.screen.enemies.lanes[g.enemies.indexOf(e)] : null;
+  const defeatUnlock = slot?.defeatUnlock ?? tier.defeatUnlock;
+  if (defeatUnlock) {
+    g.unlockedRoutes.add(defeatUnlock);
+    const story = g.screen.stories?.find(story => story.requires === defeatUnlock);
     if (story) openStory(g, story);
     else g.onProgress?.(g);
   }
 }
 
+function updateArrow(g, dt) {
+  const arrow = g.arrow;
+  if (!arrow) return;
+  const { x, y, dir } = arrow;
+  const { bounds, solids } = g.screen;
+  const boundary = dir > 0 ? bounds.right - x : x - bounds.left;
+  let limit = Math.min(arrow.remaining, boundary);
+  for (const solid of solids) {
+    if (y <= solid.top || y >= (solid.bottom ?? Infinity)) continue;
+    const face = dir > 0 ? solid.x0 - x : x - solid.x1;
+    const farSide = dir > 0 ? solid.x1 - x : x - solid.x0;
+    if (farSide > 0) limit = Math.min(limit, Math.max(0, face));
+  }
+  const step = ARROW_SPEED * dt;
+  let nearest = Math.min(step, limit);
+  let target;
+  for (const enemy of g.enemies) {
+    if (!enemy.alive) continue;
+    const tier = ENEMY_TIERS[enemy.tier ?? DEFAULT_ENEMY_TIER];
+    if (y <= enemy.y - tier.height || y >= enemy.y) continue;
+    const offset = (enemy.x - x) * dir;
+    const half = tier.width / 2;
+    const distance = Math.max(0, offset - half);
+    if (offset + half > 0 && distance < nearest) {
+      nearest = distance;
+      target = { enemy, tier };
+    }
+  }
+  if (target) hitEnemy(g, target.enemy, target.tier);
+  if (target || step >= limit) g.arrow = null;
+  else {
+    arrow.x += step * dir;
+    arrow.remaining -= step;
+  }
+}
+
 function shieldSlot(g, index) {
+  if (g.inventory.has('gilded-lorica')) return g.gildedShields[index] ? index : undefined;
   if (index === 0 && g.shield) return 'shield';
   if (index === Number(g.inventory.has('armor')) && g.secondShield) return 'secondShield';
   if (index === Number(g.inventory.has('armor')) + Number(g.inventory.has('pyramid-armor')) &&
       g.thirdShield) return 'thirdShield';
 }
 
-export const heartIsShielded = (g, index) => !!shieldSlot(g, index);
+export const heartIsShielded = (g, index) => shieldSlot(g, index) !== undefined;
 
 function loseHearts(g, damage = 1) {
   cancelPlayerIdle(g);
@@ -772,7 +983,8 @@ function loseHearts(g, damage = 1) {
   const previous = g.lives;
   while (damage-- > 0 && g.lives > 0) {
     const shield = shieldSlot(g, g.lives - 1);
-    if (shield) g[shield] = false;
+    if (typeof shield === 'number') g.gildedShields[shield] = false;
+    else if (shield) g[shield] = false;
     else g.lives--;
   }
   g.heartFx.fill(0, g.lives, previous);
@@ -843,6 +1055,9 @@ function takeDeathCoins(g) {
 
 function killPlayer(g) {
   g.player.dead = true;
+  g.arrow = null;
+  const active = activeAbility(g);
+  if (active) g.abilityTimers[active] = ABILITIES[active].recharge;
   takeDeathCoins(g);
   g.coinLossFx = null;
   g.collectedHearts.clear();
@@ -869,9 +1084,14 @@ function pendingCapture(g) {
   if (scene && g.storiesSeen.has(scene.after) && !g.unlockedRoutes.has(scene.completes)) return scene;
 }
 
+function pendingStoryTransfer(g) {
+  const transfer = g.screen.storyTransfer;
+  if (transfer && g.storiesSeen.has(transfer.after) && !g.unlockedRoutes.has(transfer.completes)) return transfer;
+}
+
 function canTravel(g) {
   return g.state === 'playing' && !g.player.dead && !g.slide && !g.fade && !g.story && !g.intro &&
-    !g.interaction && !g.voyage && !pendingCapture(g);
+    !g.interaction && !g.voyage && !pendingCapture(g) && !pendingStoryTransfer(g);
 }
 
 export function nearbyDoor(g) {
@@ -893,11 +1113,23 @@ function isStoryDoor(g, door) {
   return door.story?.onTalk && (!door.target || !routeIsUnlocked(g, door));
 }
 
+function npcQuestStory(g, npc) {
+  const { request, reward } = npc.quest;
+  if (!g.storiesSeen.has(request.id)) return request;
+  if (!g.storiesSeen.has(reward.id) && g.inventory.has(reward.consumes)) return reward;
+  if (!npc.shop) return g.storiesSeen.has(reward.id) ? reward : request;
+}
+
 export function doorPromptLabel(g, door) {
   if (!routeIsUnlocked(g, door)) return door.lockedLabel;
   if (door.requestedItem && g.inventory.has(door.requestedItem) &&
       !g.unlockedRoutes.has(door.unlocks)) return 'Give the Holy Grail';
   if (door.passage && !g.passageOffered) return door.label;
+  if (door.quest) {
+    const story = npcQuestStory(g, door);
+    if (story === door.quest.reward && !g.storiesSeen.has(story.id)) return door.quest.turnInLabel;
+    if (!story && door.shop) return 'Repair shields';
+  }
   if (door.requestedItem && g.unlockedRoutes.has(door.unlocks)) return 'Passage granted';
   return door.label;
 }
@@ -906,7 +1138,7 @@ export function doorPromptLabel(g, door) {
 export function nearbyHoldTarget(g) {
   const door = nearbyDoor(g);
   if (door && ((door.target && routeIsUnlocked(g, door)) ||
-      isStoryDoor(g, door) || door.shop || door.chief || door.port || (door.passage && !g.passageOffered) ||
+      isStoryDoor(g, door) || door.quest || door.shop || door.chief || door.port || (door.passage && !g.passageOffered) ||
       (door.requestedItem && !g.unlockedRoutes.has(door.unlocks)))) return door;
   const { flag, id } = g.screen;
   const p = g.player;
@@ -944,6 +1176,11 @@ export function travelDoor(g, id) {
   if (!canTravel(g)) return false;
   const door = g.screen.doors.find(d => d.id === id);
   if (!door?.target || !routeIsUnlocked(g, door)) return false;
+  const origin = g.travelStack.at(-1);
+  if (door.returnToOrigin && (!origin || origin.level === door.target.level)) {
+    // Checkpoint restarts can leave us inside the branch without a recorded arrival.
+    return goToLevel(g, door.target.level, origin?.entry ?? door.target.entry, { via: 'return', door });
+  }
   const via = besideDoor(g.screen, door, g.player.x);
   return !!via && goToLevel(g, door.target.level, door.target.entry, { via, door });
 }
@@ -968,8 +1205,8 @@ export function travelEdge(g, side) {
 }
 
 function edgeIsUnlocked(g, side) {
-  const { rightRequires } = g.screen;
-  return side === 'left' || !rightRequires || g.unlockedRoutes.has(rightRequires);
+  const requires = side === 'left' ? g.screen.leftRequires : g.screen.rightRequires;
+  return !requires || g.unlockedRoutes.has(requires);
 }
 
 function updateEdgeHold(g, dt, input) {
@@ -1050,20 +1287,22 @@ function updateFade(g, dt) {
   if (f.t >= 2 * f.half) g.fade = null;
 }
 
+function finishStoryTransfer(g, { destination: { level, entry }, completes }) {
+  if (!goToLevel(g, level, entry, { via: 'story-transfer' })) return;
+  const point = g.fade.entry;
+  g.checkpoint = { level, screen: screenAt(g.fade.level, point.screen).id, x: point.x, y: point.y };
+  g.capture = null;
+  g.unlockedRoutes.add(completes);
+  g.onProgress?.(g);
+}
+
 function updateCapture(g, dt, input) {
   const scene = pendingCapture(g);
   if (!scene) return false;
   input.attack = false;
   // A save made on the capture parchment resumes at the transfer.
   if (g.storiesSeen.has(scene.story.id)) {
-    const { level, entry } = scene.destination;
-    if (goToLevel(g, level, entry, { via: 'capture' })) {
-      const point = g.fade.entry;
-      g.checkpoint = { level, screen: screenAt(g.fade.level, point.screen).id, x: point.x, y: point.y };
-      g.capture = null;
-      g.unlockedRoutes.add(scene.completes);
-      g.onProgress?.(g);
-    }
+    finishStoryTransfer(g, scene);
   } else {
     if (!g.capture) {
       cancelGameplayInput(g);
@@ -1091,9 +1330,11 @@ export function update(g, dt, input) {
   g.time += dt;
   updateEffects(g, dt);
   if (g.state !== 'playing') { input.attack = false; return; }
+  if (!g.player.dead) updateAbilityTimers(g, dt);
 
   if (g.slide || g.fade) {
     input.attack = false;
+    updateAbilityHold(g, dt, null);
     if (g.slide) updateSlide(g, dt);
     else updateFade(g, dt);
     g.doorBlocked = !!input.doorHeld;
@@ -1126,6 +1367,12 @@ export function update(g, dt, input) {
     return;
   }
   if (updateCapture(g, dt, input)) return;
+  const transfer = pendingStoryTransfer(g);
+  if (transfer) {
+    input.attack = false;
+    finishStoryTransfer(g, transfer);
+    return;
+  }
 
   // Screen entries trigger anywhere. A spot measures distance from the feet.
   const story = g.screen.stories?.find(({ id, at, requires, onTalk }) => !onTalk &&
@@ -1138,7 +1385,10 @@ export function update(g, dt, input) {
     return;
   }
 
-  const hasInput = input.active || input.moveX || input.jumpHeld || input.attack || input.doorHeld;
+  updateAbilityHold(g, dt, input.abilityPress);
+  const hasInput = input.active || input.moveX || input.jumpHeld || input.attack || input.doorHeld || input.abilityPress;
+  const warded = abilityEffectRemaining(g, 'ward') > 0;
+  const attackMultiplier = abilityEffectRemaining(g, 'standard') > 0 ? 2 : 1;
 
   // --- movement & jumping
   p.invuln = Math.max(0, p.invuln - dt);
@@ -1148,7 +1398,7 @@ export function update(g, dt, input) {
   if (g.doorHold) {
     p.vx = 0;
   } else if (p.stun <= 0) {
-    steer(p, input.moveX, dt);
+    steer(p, input.moveX, dt, abilityEffectRemaining(g, 'fleet-foot') > 0 ? 1.35 : 1);
     if (moveDir) p.dir = moveDir;
   }
   if (tryJump(p, g.screen, moveDir, input.jumpHeld, dt)) {
@@ -1181,7 +1431,8 @@ export function update(g, dt, input) {
 
   // --- fell into the gap
   if (p.y > H + 110) {
-    loseHearts(g);
+    g.arrow = null;
+    if (!warded) loseHearts(g);
     if (g.lives <= 0) {
       killPlayer(g);
       return;
@@ -1221,9 +1472,12 @@ export function update(g, dt, input) {
     p.coyote = 0;
     // A stomp during windup or the hit window uses this swing's hit on this enemy.
     if (p.attackT <= ATTACK.hitTo) stomped.swordHit = p.attackId;
-    hitEnemy(g, stomped, tier);
+    hitEnemy(g, stomped, tier, attackMultiplier);
     if (g.story) return;
   }
+
+  updateArrow(g, dt);
+  if (g.story) return;
 
   const hitting = p.attackT >= ATTACK.hitFrom && p.attackT <= ATTACK.hitTo;
   const ax0 = p.dir > 0 ? p.x - 12 : p.x - ATTACK.reach;
@@ -1237,20 +1491,20 @@ export function update(g, dt, input) {
     const ex0 = e.x - tier.width / 2, ex1 = e.x + tier.width / 2, ey0 = e.y - tier.height;
     if (hitting && e.swordHit !== p.attackId && ex1 > ax0 && ex0 < ax1 && e.y > p.y - 120 && ey0 < p.y + 10) {
       e.swordHit = p.attackId;
-      hitEnemy(g, e, tier, g.inventory.has('magic-sword') ? 2 : 1);
+      hitEnemy(g, e, tier, (g.inventory.has('magic-sword') ? 2 : 1) * attackMultiplier);
       if (g.story) return;
       if (!e.alive) alive--;
       continue;
     }
     // Harmless for half a second after spawning so a fresh enemy can't ambush.
-    if (p.invuln <= 0 && e.spawnT > 0.5 &&
+    if (!warded && p.invuln <= 0 && e.spawnT > 0.5 &&
         Math.abs(p.x - e.x) < tier.width / 2 + ENEMY_CONTACT_PADDING && ey0 + 6 < p.y && e.y > p.y - 88) {
       hurtPlayer(g, e.x, tier.contactDamage);
       if (p.dead) return;
     }
   }
   const targetEnemies = g.screen.enemies.fixedRoster
-    ? g.screen.enemies.lanes.filter(spawn => !g.unlockedRoutes.has(ENEMY_TIERS[spawn.tier]?.defeatUnlock)).length : Math.min(g.screen.enemies.max, g.score >= 150 ? 4 : 3);
+    ? g.screen.enemies.lanes.filter(spawn => enemySlotOpen(g, spawn)).length : Math.min(g.screen.enemies.max, g.score >= 150 ? 4 : 3);
   if (alive < targetEnemies && g.spawnTimer < 0) g.spawnTimer = rand(2.5, 4.5);
   if (g.spawnTimer >= 0) {
     g.spawnTimer -= dt;
@@ -1290,10 +1544,12 @@ export function update(g, dt, input) {
   if (g.doorHold && g.doorProgress === 1) {
     const { target } = g.doorHold;
     if (target === g.screen.flag || isStoryDoor(g, target) ||
-        target.requestedItem || target.shop || target.chief || target.port) {
+        target.requestedItem || target.quest || target.shop || target.chief || target.port) {
       if (nearbyHoldTarget(g) === target) {
+        const questStory = target.quest && npcQuestStory(g, target);
         if (target === g.screen.flag) saveCheckpoint(g, target);
-        else if (target.shop) g.interaction = { kind: 'shop', name: target.shop };
+        else if (questStory) openStory(g, questStory);
+        else if (target.shop) g.interaction = { ...target.shop, kind: 'shop' };
         else if (target.port) g.interaction = { kind: 'coastal' };
         else if (isStoryDoor(g, target)) openStory(g, target.story);
         else if (target.chief) {

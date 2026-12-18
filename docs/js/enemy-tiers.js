@@ -41,6 +41,24 @@ function patrolBot(id, width, height, hp, contactDamage, speed, score, color) {
 }
 
 export const ENEMY_TIERS = {
+  'sibyl-cave-bot': patrolBot('sibyl-cave-bot', 52, 68, 2, 1, [70, 96], 30, '#b3e1db'),
+  'mine-bot': patrolBot('mine-bot', 72, 90, 8, 2, [112, 144], 110, '#f0ba85'),
+  'alamanni-warrior-bot': patrolBot('alamanni-warrior-bot', 68, 85, 6, 2, [113, 143], 85, '#e5bb91'),
+  'forest-bot': patrolBot('forest-bot', 62, 79, 7, 2, [121, 151], 95, '#b8d9a5'),
+  'marsh-bot': patrolBot('marsh-bot', 66, 83, 8, 2, [125, 155], 105, '#b9d7c9'),
+  'hillfort-guard-bot': patrolBot('hillfort-guard-bot', 76, 95, 9, 2, [122, 154], 130, '#f6c79b'),
+  'king-gibuld': {
+    ...patrolBot('king-gibuld', 96, 121, 20, 2, [130, 158], 650, '#ffd982'),
+    chaseRange: 400, chaseMultiplier: 1.55, defeatUnlock: 'gibuld-defeated', bossName: 'King Gibuld',
+  },
+  'arena-champion': {
+    ...patrolBot('arena-champion', 90, 114, 14, 2, [110, 143], 400, '#ffe1a0'),
+    chaseRange: 340, chaseMultiplier: 1.5, defeatUnlock: 'arena-champion-defeated',
+  },
+  'gladiator-bot': patrolBot('gladiator-bot', 64, 81, 4, 1, [95, 125], 55, '#fbb6a1'),
+  'ship-rat-bot': patrolBot('ship-rat-bot', 46, 40, 2, 1, [113, 143], 28, '#afcada'),
+  'meseta-bot': patrolBot('meseta-bot', 65, 81, 4, 1, [100, 131], 55, '#ffce9e'),
+  'pyrenees-bot': patrolBot('pyrenees-bot', 66, 84, 6, 2, [109, 136], 80, '#a9eafa'),
   'caesarea-bot': patrolBot('caesarea-bot', 53, 68, 2, 1, [73, 94], 25, '#f9d693'),
   'judaean-hills-bot': patrolBot('judaean-hills-bot', 59, 73, 3, 1, [88, 112], 35, '#ffcf99'),
   'city-guard-bot': patrolBot('city-guard-bot', 64, 81, 4, 1, [98, 123], 50, '#fbb6a1'),
@@ -56,7 +74,7 @@ export const ENEMY_TIERS = {
   'north-coast-bot': patrolBot('north-coast-bot', 68, 82, 5, 2, [112, 139], 65, '#afd9e8'),
   'nemesis-northman': {
     ...patrolBot('nemesis-northman', 90, 114, 12, 2, [117, 143], 350, '#ffbe83'),
-    chaseRange: 340, chaseMultiplier: 1.5, defeatUnlock: 'nemesis-defeated',
+    chaseRange: 340, chaseMultiplier: 1.5, defeatUnlock: 'nemesis-defeated', bossName: 'The Northman',
   },
   slime: {
     id: 'slime', sprite: slimeSprite,

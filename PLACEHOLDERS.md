@@ -1,7 +1,8 @@
-# Judaea art placeholders
+# Art placeholders
 
-Chapter I has no remaining art placeholders. The generated `placeholderAssets`
-map in `docs/js/asset-manifest.js` is empty.
+## Judaea
+
+Chapter I has no remaining art placeholders.
 
 | Replaced backgrounds | Screens |
 | --- | --- |
@@ -22,3 +23,31 @@ Run `./scripts/optimize-assets --gen6` to rebuild the Chapter I WebPs under
 `docs/assets/` and update the manifest. Backgrounds come from
 `source-assets/gen6/<name>-raw.jpg` or `<name>-raw.png`, and sprites use
 `<name>-raw.png`.
+
+## Hispania
+
+Chapter II has no remaining art placeholders.
+
+Run `./scripts/optimize-assets --gen7` to rebuild the Chapter II WebPs.
+Background sources use `source-assets/gen7/<name>-raw.jpg` or `<name>-raw.png`.
+Sprites and the rudis use `source-assets/gen7/<name>-raw.png` with transparency.
+
+## Germania
+
+Chapter III has no remaining art placeholders. The villa and the ending use
+the existing wife rendering, the new child sprites, and the painted
+`villa-supper.webp` prop. The ending still runs in the game engine.
+
+Run `./scripts/optimize-assets --gen8` to rebuild the Chapter III WebPs.
+Background sources use `source-assets/gen8/<name>-raw.jpg` or `<name>-raw.png`.
+The seven character sprites and the supper prop use transparent
+`source-assets/gen8/<name>-raw.png` files.
+
+## Abilities and side quests
+
+Gen9 has no remaining art placeholders. The 13 backgrounds, five character
+sprites, and seven icons and items ship under their final WebP filenames.
+
+Run `./scripts/optimize-assets --gen9` to rebuild the WebPs. Background
+sources use `source-assets/gen9/<name>-raw.jpg` or `<name>-raw.png`. Sprites,
+icons, and items use transparent `source-assets/gen9/<name>-raw.png` files.

@@ -73,6 +73,7 @@ export function createMenu({ saves, actions }) {
         sound.textContent = `Sound ${muted ? 'Off' : 'On'}`;
       }, { quiet: true });
       const journal = !main && button('Journal', () => change('journal'));
+      const abilities = !main && button('Abilities', () => change('abilities'));
       if (!main) {
         const { score, coins } = actions.stats();
         const stats = document.createElement('dl');
@@ -82,7 +83,39 @@ export function createMenu({ saves, actions }) {
         content.append(stats);
       }
       content.append(group('menu-actions', ...buttons), group('menu-footer',
-        ...[journal, button('Controls', () => change('help'), { quiet: true }), sound].filter(Boolean)));
+        ...[journal, abilities, button('Controls', () => change('help'), { quiet: true }), sound].filter(Boolean)));
+    } else if (page === 'abilities') {
+      heading.textContent = 'Abilities';
+      const list = group('ability-list');
+      const abilities = actions.abilities();
+      const choices = [];
+      const syncChoices = () => {
+        const equipped = actions.abilities();
+        for (const { id, name, slot, control } of choices) {
+          const selected = equipped.some(ability => ability.id === id && ability.slot === slot);
+          control.setAttribute('aria-pressed', String(selected));
+          control.setAttribute('aria-label', `${selected ? 'Unequip' : 'Equip'} ${name} in slot ${slot + 1}`);
+        }
+      };
+      for (const { id, name, description, recharge, icon } of abilities) {
+        const image = document.createElement('img');
+        image.src = icon.src;
+        image.alt = '';
+        const buttons = ['Q', 'R'].map((key, slot) => {
+          const control = button(`Slot ${slot + 1} · ${key}`, () => {
+            const selected = actions.abilities().some(ability => ability.id === id && ability.slot === slot);
+            if (actions.slotAbility(selected ? null : id, slot)) syncChoices();
+          });
+          choices.push({ id, name, slot, control });
+          return control;
+        });
+        list.append(group('ability-row', image, group('ability-details', text('strong', name),
+          text('small', `${description} ${recharge}s recharge.`)), group('ability-choices', ...buttons)));
+      }
+      syncChoices();
+      content.append(abilities.length ? text('p', 'Choose a slot for each ability. Select it again to clear it. Moving an ability swaps the slots.') :
+        text('p', 'No abilities learned yet.'), list,
+        group('menu-footer', button('Back', () => change('home'), { quiet: true })));
     } else if (page === 'journal') {
       heading.textContent = 'Journal';
       const list = document.createElement('ol');
@@ -110,6 +143,7 @@ export function createMenu({ saves, actions }) {
       const parchment = text('p', story.text);
       parchment.className = 'story-text';
       content.append(parchment, group('menu-footer',
+        ...(story.beats ? [button('Replay cinematic', () => close(() => actions.replay(story)))] : []),
         button('Back to Journal', () => change('journal'), { primary: true })));
     } else if (page === 'saves') {
       heading.textContent = 'Saved Games';
@@ -145,6 +179,7 @@ export function createMenu({ saves, actions }) {
       content.append(
         text('p', 'On touch, drag the stick to move, pull it up to jump, and tap the playfield to slash.'),
         text('p', 'On keyboard, use A/D or ←/→ to move, W/↑/Space to jump, J/V to slash, I for inventory, and Escape for the menu.'),
+        text('p', 'Hold a slotted ability button, or hold Q for slot 1 and R for slot 2.'),
         text('p', 'At doors and flags, hold the target, its ring, or the right half of the playfield. On keyboard, hold E, S or ↓.'),
         group('menu-footer', button('Back', () => change('home'), { quiet: true })));
     }
@@ -159,7 +194,7 @@ export function createMenu({ saves, actions }) {
   }
 
   // Keep the overlay modal until its last closing frame.
-  async function close() {
+  async function close(afterClose = actions.resume) {
     if (busy) return;
     busy = true;
     await Promise.all([
@@ -167,7 +202,7 @@ export function createMenu({ saves, actions }) {
       animate(panel, [{ transform: 'none' }, { transform: 'translateY(10px) scale(.98)' }], 180),
     ]);
     root.hidden = true;
-    actions.resume();
+    afterClose();
     busy = false;
   }
 
@@ -187,11 +222,15 @@ export function createMenu({ saves, actions }) {
 
   async function change(next, beforeRender) {
     busy = true;
-    await animate(panel, [{ opacity: 1 }, { opacity: 0, transform: 'translateY(6px)' }], 110);
+    const abilityPage = page === 'abilities' || next === 'abilities';
+    const fade = (from, to) => panel.animate?.([{ opacity: from }, { opacity: to }],
+      { duration: 100, easing: 'ease-out' }).finished.catch(() => {});
+    const fadeOnly = abilityPage && reducedMotion.matches;
+    await (fadeOnly ? fade(1, 0) : animate(panel, [{ opacity: 1 }, { opacity: 0, transform: 'translateY(6px)' }], 110));
     page = next;
     beforeRender?.();
     render();
-    await enterPanel();
+    await (fadeOnly ? fade(0, 1) : enterPanel());
     busy = false;
   }
 

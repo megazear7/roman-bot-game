@@ -65,11 +65,24 @@ export default {
       "video": "./assets/rome-3.mp4",
       "overlap": 24
     },
+    "rome-3-ruined-gate": {
+      "poster": "./assets/rome-3-ruined-gate.webp",
+      "video": "./assets/rome-3-ruined-gate.mp4",
+      "overlap": 24
+    },
+    "rome-4": {
+      "image": "./assets/rome-4.webp",
+      "overlap": 24
+    },
     "fields-1": {
       "image": "./assets/fields-1.webp"
     },
     "fields-2": {
       "image": "./assets/fields-2.webp",
+      "overlap": 24
+    },
+    "fields-5": {
+      "image": "./assets/fields-5.webp",
       "overlap": 24
     },
     "fields-3": {
@@ -158,6 +171,9 @@ export default {
     },
     "dungeon3-6": {
       "image": "./assets/dungeon3-6.webp"
+    },
+    "armor-cave-1": {
+      "image": "./assets/armor-cave-1.webp"
     },
     "alps-heights-1": {
       "image": "./assets/alps-heights-1.webp"
@@ -569,6 +585,216 @@ export default {
     },
     "masada-2-3": {
       "image": "./assets/masada-2-3.webp"
+    },
+    "slave-ship-1": {
+      "image": "./assets/slave-ship-1.webp"
+    },
+    "slave-ship-2": {
+      "image": "./assets/slave-ship-2.webp"
+    },
+    "slave-ship-3": {
+      "image": "./assets/slave-ship-3.webp"
+    },
+    "emerita-arena-1": {
+      "image": "./assets/emerita-arena-1.webp"
+    },
+    "arena-cells-1-1": {
+      "image": "./assets/arena-cells-1-1.webp"
+    },
+    "arena-cells-1-2": {
+      "image": "./assets/arena-cells-1-2.webp"
+    },
+    "arena-cells-1-3": {
+      "image": "./assets/arena-cells-1-3.webp"
+    },
+    "arena-cells-2-1": {
+      "image": "./assets/arena-cells-2-1.webp"
+    },
+    "arena-cells-2-2": {
+      "image": "./assets/arena-cells-2-2.webp"
+    },
+    "arena-cells-2-3": {
+      "image": "./assets/arena-cells-2-3.webp"
+    },
+    "emerita-1": {
+      "image": "./assets/emerita-1.webp"
+    },
+    "emerita-2": {
+      "image": "./assets/emerita-2.webp"
+    },
+    "emerita-3": {
+      "image": "./assets/emerita-3.webp"
+    },
+    "emerita-4": {
+      "image": "./assets/emerita-4.webp"
+    },
+    "emerita-5": {
+      "image": "./assets/emerita-5.webp"
+    },
+    "iter-emerita-1": {
+      "image": "./assets/iter-emerita-1.webp"
+    },
+    "iter-emerita-2": {
+      "image": "./assets/iter-emerita-2.webp"
+    },
+    "iter-emerita-3": {
+      "image": "./assets/iter-emerita-3.webp"
+    },
+    "iter-emerita-4": {
+      "image": "./assets/iter-emerita-4.webp"
+    },
+    "iter-emerita-5": {
+      "image": "./assets/iter-emerita-5.webp"
+    },
+    "pyrenaei-1": {
+      "image": "./assets/pyrenaei-1.webp"
+    },
+    "pyrenaei-2": {
+      "image": "./assets/pyrenaei-2.webp"
+    },
+    "pyrenaei-3": {
+      "image": "./assets/pyrenaei-3.webp"
+    },
+    "pyrenaei-4": {
+      "image": "./assets/pyrenaei-4.webp"
+    },
+    "pyrenaei-5": {
+      "image": "./assets/pyrenaei-5.webp"
+    },
+    "treverorum-1": {
+      "image": "./assets/treverorum-1.webp"
+    },
+    "treverorum-2": {
+      "image": "./assets/treverorum-2.webp"
+    },
+    "treverorum-3": {
+      "image": "./assets/treverorum-3.webp"
+    },
+    "treverorum-4": {
+      "image": "./assets/treverorum-4.webp"
+    },
+    "treverorum-5": {
+      "image": "./assets/treverorum-5.webp"
+    },
+    "limes-rhine-1": {
+      "image": "./assets/limes-rhine-1.webp"
+    },
+    "limes-rhine-2": {
+      "image": "./assets/limes-rhine-2.webp"
+    },
+    "limes-rhine-3": {
+      "image": "./assets/limes-rhine-3.webp"
+    },
+    "silva-hercynia-1": {
+      "image": "./assets/silva-hercynia-1.webp"
+    },
+    "silva-hercynia-2": {
+      "image": "./assets/silva-hercynia-2.webp"
+    },
+    "silva-hercynia-3": {
+      "image": "./assets/silva-hercynia-3.webp"
+    },
+    "silva-hercynia-4": {
+      "image": "./assets/silva-hercynia-4.webp"
+    },
+    "silva-hercynia-5": {
+      "image": "./assets/silva-hercynia-5.webp"
+    },
+    "teutoburg-1": {
+      "image": "./assets/teutoburg-1.webp"
+    },
+    "teutoburg-2": {
+      "image": "./assets/teutoburg-2.webp"
+    },
+    "teutoburg-3": {
+      "image": "./assets/teutoburg-3.webp"
+    },
+    "teutoburg-4": {
+      "image": "./assets/teutoburg-4.webp"
+    },
+    "teutoburg-5": {
+      "image": "./assets/teutoburg-5.webp"
+    },
+    "hillfort-1": {
+      "image": "./assets/hillfort-1.webp"
+    },
+    "hillfort-2": {
+      "image": "./assets/hillfort-2.webp"
+    },
+    "hillfort-3": {
+      "image": "./assets/hillfort-3.webp"
+    },
+    "hillfort-4": {
+      "image": "./assets/hillfort-4.webp"
+    },
+    "hillfort-5": {
+      "image": "./assets/hillfort-5.webp"
+    },
+    "hillfort-pits-1-1": {
+      "image": "./assets/hillfort-pits-1-1.webp"
+    },
+    "hillfort-pits-1-2": {
+      "image": "./assets/hillfort-pits-1-2.webp"
+    },
+    "hillfort-pits-1-3": {
+      "image": "./assets/hillfort-pits-1-3.webp"
+    },
+    "hillfort-pits-2-1": {
+      "image": "./assets/hillfort-pits-2-1.webp"
+    },
+    "hillfort-pits-2-2": {
+      "image": "./assets/hillfort-pits-2-2.webp"
+    },
+    "hillfort-pits-2-3": {
+      "image": "./assets/hillfort-pits-2-3.webp"
+    },
+    "villa-1": {
+      "image": "./assets/villa-1.webp"
+    },
+    "villa-2": {
+      "image": "./assets/villa-2.webp"
+    },
+    "villa-3": {
+      "image": "./assets/villa-3.webp"
+    },
+    "sibyl-cave-1-1": {
+      "image": "./assets/sibyl-cave-1-1.webp"
+    },
+    "sibyl-cave-1-2": {
+      "image": "./assets/sibyl-cave-1-2.webp"
+    },
+    "sibyl-cave-1-3": {
+      "image": "./assets/sibyl-cave-1-3.webp"
+    },
+    "sibyl-cave-2-1": {
+      "image": "./assets/sibyl-cave-2-1.webp"
+    },
+    "sibyl-cave-2-2": {
+      "image": "./assets/sibyl-cave-2-2.webp"
+    },
+    "sibyl-cave-2-3": {
+      "image": "./assets/sibyl-cave-2-3.webp"
+    },
+    "mine-1-1": {
+      "image": "./assets/mine-1-1.webp"
+    },
+    "mine-1-2": {
+      "image": "./assets/mine-1-2.webp"
+    },
+    "mine-1-3": {
+      "image": "./assets/mine-1-3.webp"
+    },
+    "mine-2-1": {
+      "image": "./assets/mine-2-1.webp"
+    },
+    "mine-2-2": {
+      "image": "./assets/mine-2-2.webp"
+    },
+    "mine-2-3": {
+      "image": "./assets/mine-2-3.webp"
+    },
+    "fabrica-1": {
+      "image": "./assets/fabrica-1.webp"
     }
   },
   "doors": {
@@ -636,6 +862,21 @@ export default {
       "src": "./assets/vandal-slaver.webp",
       "w": 192,
       "h": 190
+    },
+    "sibyl-npc": {
+      "src": "./assets/sibyl-npc.webp",
+      "w": 177,
+      "h": 192
+    },
+    "smith-npc": {
+      "src": "./assets/smith-npc.webp",
+      "w": 192,
+      "h": 182
+    },
+    "signifer-npc": {
+      "src": "./assets/signifer-npc.webp",
+      "w": 176,
+      "h": 192
     }
   },
   "floatingHeart": {
@@ -1154,6 +1395,66 @@ export default {
       "src": "./assets/masada-bot.webp",
       "w": 181,
       "h": 192
+    },
+    "arena-champion": {
+      "src": "./assets/arena-champion.webp",
+      "w": 191,
+      "h": 192
+    },
+    "gladiator-bot": {
+      "src": "./assets/gladiator-bot.webp",
+      "w": 170,
+      "h": 192
+    },
+    "ship-rat-bot": {
+      "src": "./assets/ship-rat-bot.webp",
+      "w": 192,
+      "h": 177
+    },
+    "meseta-bot": {
+      "src": "./assets/meseta-bot.webp",
+      "w": 192,
+      "h": 191
+    },
+    "pyrenees-bot": {
+      "src": "./assets/pyrenees-bot.webp",
+      "w": 192,
+      "h": 191
+    },
+    "alamanni-warrior-bot": {
+      "src": "./assets/alamanni-warrior-bot.webp",
+      "w": 183,
+      "h": 192
+    },
+    "forest-bot": {
+      "src": "./assets/forest-bot.webp",
+      "w": 178,
+      "h": 192
+    },
+    "marsh-bot": {
+      "src": "./assets/marsh-bot.webp",
+      "w": 172,
+      "h": 192
+    },
+    "hillfort-guard-bot": {
+      "src": "./assets/hillfort-guard-bot.webp",
+      "w": 192,
+      "h": 190
+    },
+    "king-gibuld": {
+      "src": "./assets/king-gibuld.webp",
+      "w": 192,
+      "h": 163
+    },
+    "sibyl-cave-bot": {
+      "src": "./assets/sibyl-cave-bot.webp",
+      "w": 173,
+      "h": 192
+    },
+    "mine-bot": {
+      "src": "./assets/mine-bot.webp",
+      "w": 192,
+      "h": 178
     }
   },
   "equipment": {
@@ -1196,6 +1497,66 @@ export default {
       "src": "./assets/lorica-x-fretensis.webp",
       "w": 192,
       "h": 187
+    },
+    "rudis": {
+      "src": "./assets/rudis.webp",
+      "w": 178,
+      "h": 192
+    },
+    "kid-son": {
+      "src": "./assets/kid-son.webp",
+      "w": 134,
+      "h": 192
+    },
+    "kid-daughter": {
+      "src": "./assets/kid-daughter.webp",
+      "w": 147,
+      "h": 192
+    },
+    "ability-ward": {
+      "src": "./assets/ability-ward.webp",
+      "w": 192,
+      "h": 183
+    },
+    "ability-draught": {
+      "src": "./assets/ability-draught.webp",
+      "w": 134,
+      "h": 192
+    },
+    "ability-fleet-foot": {
+      "src": "./assets/ability-fleet-foot.webp",
+      "w": 172,
+      "h": 192
+    },
+    "ability-standard": {
+      "src": "./assets/ability-standard.webp",
+      "w": 169,
+      "h": 192
+    },
+    "gilded-lorica": {
+      "src": "./assets/gilded-lorica.webp",
+      "w": 185,
+      "h": 192
+    },
+    "iron-ore": {
+      "src": "./assets/iron-ore.webp",
+      "w": 192,
+      "h": 138
+    },
+    "legion-standard": {
+      "src": "./assets/legion-standard.webp",
+      "w": 93,
+      "h": 192
+    },
+    "villa-supper": {
+      "src": "./assets/villa-supper.webp",
+      "w": 192,
+      "h": 73
+    },
+    "ability-bow": {
+      "src": "./assets/ability-bow.webp",
+      "w": 169,
+      "h": 192
     }
   },
   "magicBlade": {

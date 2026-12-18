@@ -72,6 +72,13 @@ function assertAt(g, { level, screen, x, y }) {
 test('each final flag requires a full hold and saves its location once', () => {
   const g = createGame();
   startGame(g);
+  // Scripted checkpoints are covered with the Hispania story flow.
+  for (const level of Object.values(LEVELS)) {
+    const final = screenAt(level, level.screens.length - 1);
+    for (const story of final.stories ?? []) {
+      if (story.checkpoint) g.storiesSeen.add(story.id);
+    }
+  }
   const levelsWithFinalFlags = Object.values(LEVELS).filter(level => screenAt(level, level.screens.length - 1).flag);
   for (const [i, level] of levelsWithFinalFlags.entries()) {
     const checkpoint = walkToFlag(g, level);

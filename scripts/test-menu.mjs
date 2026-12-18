@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createGame, restoreProgress } from '../docs/js/game.js';
+import { captureProgress, createGame, reopenStory, restoreProgress, slotAbility } from '../docs/js/game.js';
+import { ABILITIES } from '../docs/js/items.js';
 import { createMenu } from '../docs/js/menu.js';
 import { render } from '../docs/js/render.js';
 import { journalEntries } from '../docs/js/story.js';
@@ -10,14 +11,15 @@ function menuFixture(t, game, reducedMotion = false) {
   class Element extends EventTarget {
     children = [];
     dataset = {};
+    attributes = new Map();
     text = '';
 
     set textContent(value) { this.text = String(value); }
     get textContent() { return this.text + this.children.map(child => child.textContent).join(''); }
     get childElementCount() { return this.children.length; }
-    setAttribute() {}
+    setAttribute(name, value) { this.attributes.set(name, value); }
     append(...children) { this.children.push(...children); }
-    replaceChildren() { this.children = []; }
+    replaceChildren(...children) { this.text = ''; this.children = children; }
     focus() { document.activeElement = this; }
     click() { this.dispatchEvent(new Event('click')); }
     animate() { return { finished: new Promise(resolve => animations.push(resolve)) }; }
@@ -39,6 +41,12 @@ function menuFixture(t, game, reducedMotion = false) {
     ready: () => true,
     stats: () => ({ score: game.score, coins: game.coinCount }),
     journal: () => journalEntries(game.storiesSeen),
+    abilities: () => [...game.ownedAbilities].map(id => ({ id, ...ABILITIES[id], slot: [game.slottedAbility, game.secondSlottedAbility].indexOf(id) })),
+    slotAbility: (id, slot) => slotAbility(game, id, slot),
+    replay(story) {
+      assert(root.hidden);
+      events.push(reopenStory(game, story)?.id);
+    },
     muted: () => false,
     pause: () => events.push('pause'),
     resume: () => events.push('resume'),
@@ -94,6 +102,39 @@ test('coins appear in the canvas HUD and the pause menu, with score only in the 
   assert.deepEqual(events, ['pause', 'resume']);
 });
 
+test('Abilities opens and closes with fades in reduced motion and equips, swaps, and clears owned slots', async t => {
+  const game = createGame({ legacy: false });
+  restoreProgress(game, { ownedAbilities: ['ward', 'draught'], slottedAbility: 'ward' });
+  const { menu, root, content, heading, escape, finish } = menuFixture(t, game, true);
+  root.hidden = true;
+  await menu.openPause();
+  content.children.at(-1).children.find(child => child.textContent === 'Abilities').click();
+  assert.equal(heading.textContent, 'Game Menu');
+  await finish(1);
+  assert.equal(heading.textContent, 'Abilities');
+  const rows = content.children[1].children;
+  assert.equal(rows.length, 2);
+  assert.match(rows[0].textContent, /Ward of the Sibyl/);
+  assert.match(rows[1].textContent, /Healing Draught/);
+  const [ward, draught] = rows.map(row => row.children[2].children);
+  assert.deepEqual(ward.map(choice => choice.attributes.get('aria-pressed')), ['true', 'false']);
+  draught[1].click();
+  assert.equal(game.secondSlottedAbility, null, 'opening is still modal');
+  await finish(1);
+  draught[1].click();
+  assert.equal(game.secondSlottedAbility, 'draught');
+  ward[1].click();
+  assert.equal(captureProgress(game).slottedAbility, 'draught');
+  assert.equal(captureProgress(game).secondSlottedAbility, 'ward');
+  assert.deepEqual(ward.map(choice => choice.attributes.get('aria-pressed')), ['false', 'true']);
+  ward[1].click();
+  assert.equal(captureProgress(game).secondSlottedAbility, null);
+  escape();
+  await finish(1);
+  assert.equal(heading.textContent, 'Game Menu');
+  await finish(1);
+});
+
 test('Journal and parchment use menu transitions and return focus to the selected clue', async t => {
   const game = createGame({ legacy: false });
   const saved = ['rome-intro', 'holy-grail-found', 'fields-northbound'];
@@ -140,4 +181,23 @@ test('empty Journal opens and returns without animations in reduced motion', asy
   await finish(0);
   assert.equal(heading.textContent, 'Game Menu');
   assert.deepEqual(animations, []);
+});
+
+test('Game Won in the Journal replays the ending from outside the villa without changing progress', async t => {
+  const game = createGame({ legacy: false });
+  restoreProgress(game, { storiesSeen: ['game-won'], unlockedRoutes: ['villa-arrived', 'game-won'] });
+  const before = captureProgress(game);
+  const { menu, root, content, heading, events, finish } = menuFixture(t, game, true);
+  root.hidden = true;
+  await menu.openPause();
+  content.children.at(-1).children.find(child => child.textContent === 'Journal').click();
+  await finish(0);
+  content.children.at(-1).children[0].children[0].click();
+  await finish(0);
+  assert.equal(heading.textContent, 'Game Won');
+  content.children.at(-1).children.find(child => child.textContent === 'Replay cinematic').click();
+  await finish(0);
+  assert.deepEqual(events, ['pause', 'game-won']);
+  assert.equal(game.story?.beats.length, 5);
+  assert.deepEqual(captureProgress(game), before);
 });

@@ -83,7 +83,7 @@ assert.deepEqual(JSON.parse(saved.get(KEY)).map(JSON.parse), [
   ['rome', 'screen-1', 'valley'], ['docks', 'docks-3', 'east-walkway'],
 ]);
 
-cross(g, travelEdge, 'right', 'screen-2');
+cross(g, travelDoor, 'rome-road', 'screen-2');
 cross(g, travelDoor, 'ostia-road', 'docks-3');
 assert.deepEqual(g.hearts, []);
 

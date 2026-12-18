@@ -145,7 +145,8 @@ assert.equal(g.edgeT, 0);
 g.isScreenReady = () => true;
 console.log('PASS fade waits for media and pending edge holds can be cancelled');
 
-cross(travelEdge, 'left', 'rome-3');
+assert(!travelEdge(g, 'left'));
+cross(travelDoor, 'rome-return', 'rome-3');
 cross(travelDoor, 'gate', 'fields-1');
 cross(travelEdge, 'right', 'fields-2');
 cross(travelEdge, 'right', 'fields-3');
@@ -161,13 +162,15 @@ assert(!travelEdge(g, 'left'));
 cross(travelEdge, 'right', 'screen-2');
 cross(travelDoor, 'ostia-road', 'docks-3');
 position(944, 411, -1);
-cross(travelEdge, 'right', 'screen-2');
+assert(!travelEdge(g, 'right'));
+cross(travelDoor, 'rome-road', 'screen-2');
 cross(travelDoor, 'ostia-road', 'docks-3');
 cross(travelEdge, 'left', 'docks-cranes');
 cross(travelEdge, 'left', 'docks-quay');
 cross(travelEdge, 'left', 'docks-2');
 cross(travelEdge, 'left', 'docks-1');
-cross(travelEdge, 'left', 'fields-2');
+assert(!travelEdge(g, 'left'));
+cross(travelDoor, 'countryside-road', 'fields-2');
 position(334, 448, -1);
 console.log('PASS surface door and edge routes and hard walls');
 
@@ -216,6 +219,20 @@ function enter(id, level, entry) {
   assert.deepEqual(totals(), saved);
 }
 
+function returnBy(id, level, entry) {
+  const visits = g.travelStack.length;
+  const door = standAt(id);
+  hold(.4);
+  assert(g.doorProgress > .3 && !g.fade);
+  advance(.3);
+  assert(!g.doorProgress && !g.fade);
+  hold(1.1);
+  assert.equal(g.fade?.door, door);
+  finishTravel();
+  assert.equal(g.travelStack.length, Math.max(0, visits - 1));
+  landed(level, entry);
+}
+
 // Walk from the current landing to the next screen or level without
 // repositioning. These routes have solid ground, so jump at each riser.
 function walkOut(dir, screen) {
@@ -245,7 +262,10 @@ function checkSpawns() {
 // opposite edge so the traversal also covers the dead ends and shortcuts.
 g.collectedItems.add('pyramid-armor');
 g.collectedItems.add('lorica-x-fretensis');
-for (const route of ['village-open', 'wife-freed', 'family-voyage-arrived', 'praetorium-entered', 'judaea-complete']) {
+for (const route of [
+  'village-open', 'wife-freed', 'family-voyage-arrived', 'praetorium-entered', 'judaea-complete',
+  'hispania-complete', 'villa-arrived',
+]) {
   g.unlockedRoutes.add(route);
 }
 for (const level of Object.values(LEVELS)) {
@@ -285,17 +305,19 @@ for (const level of Object.values(LEVELS)) {
 
 assert(goToLevel(g, 'rome', 'stairs-down'));
 enter('stairs-down', 'dungeon', 'west');
-walkOut(-1, 'rome-4');
-landed('rome', 'stairs-down');
+assert(!travelEdge(g, 'left'));
+returnBy('rome-return', 'rome', 'stairs-down');
 assert(!nearbyDoor(g));
 checkSpawns();
 console.log('PASS held stairs door and westbound return beside the stairs');
 
-for (const [upper, lower] of [['dungeon', 'dungeon2'], ['dungeon2', 'dungeon3']]) {
+for (const [upper, lower, upDoor] of [
+  ['dungeon', 'dungeon2', 'dungeon-return'], ['dungeon2', 'dungeon3', 'catacombs-return'],
+]) {
   assert(goToLevel(g, upper, 'stairs-down'));
   enter('stairs-down', lower, 'west');
-  walkOut(-1, `${upper}-6`);
-  landed(upper, 'stairs-down');
+  assert(!travelEdge(g, 'left'));
+  returnBy(upDoor, upper, 'stairs-down');
   assert(!nearbyDoor(g));
 }
 console.log('PASS both deeper stair holds and westbound returns beside the stairs');
@@ -328,18 +350,18 @@ assert.equal(g.screen.id, 'gaul-pass-6');
 assert(!nearbyDoor(g));
 console.log('PASS trail sign holds and round trip between Gaul screen 6 and Rhine screen 1');
 
-for (const [upper, door, lower] of [
-  ['pyramids', 'entrance', 'pyramid-d1'],
-  ['pyramid-d1', 'stairs-down', 'pyramid-d2'],
-  ['pyramid-d2', 'stairs-down', 'pyramid-d3'],
+for (const [upper, door, lower, back] of [
+  ['pyramids', 'entrance', 'pyramid-d1', 'surface-return'],
+  ['pyramid-d1', 'stairs-down', 'pyramid-d2', 'upper-return'],
+  ['pyramid-d2', 'stairs-down', 'pyramid-d3', 'middle-return'],
 ]) {
   assert(goToLevel(g, upper, door));
   enter(door, lower, 'west');
-  walkOut(-1, `${upper}-6`);
-  landed(upper, door);
+  assert(!travelEdge(g, 'left'));
+  returnBy(back, upper, door);
   assert(!nearbyDoor(g));
 }
-console.log('PASS pyramid entrance and both stair holds with westbound returns');
+console.log('PASS pyramid entrance and both stair holds with painted held returns');
 
 goToLevel(g, 'rome', 'gate');
 enter('gate', 'fields', 'west');
@@ -353,44 +375,63 @@ walkOut(-1, 'docks-cranes');
 walkOut(-1, 'docks-quay');
 walkOut(-1, 'docks-2');
 walkOut(-1, 'docks-1');
-walkOut(-1, 'fields-2');
+enter('countryside-road', 'fields', 'ostia-path');
 landed('fields', 'ostia-path');
 const ostiaArrival = captureProgress(g);
+assert.equal(ostiaArrival.returnEdge, 'right');
+const ostiaApproach = ostiaArrival.travelStack.at(-1).entry;
+assert.equal(ostiaApproach.x, 122);
 walkOut(1, 'docks-1');
-position(70, 411, 1);
+position(ostiaApproach.x, ostiaApproach.y, 1);
 assert.equal(g.travelStack.length, ostiaArrival.travelStack.length - 1);
 restoreProgress(g, ostiaArrival);
 walkOut(1, 'docks-1');
-walkOut(-1, 'fields-2');
+position(ostiaApproach.x, ostiaApproach.y, 1);
+const legacyArrival = structuredClone(ostiaArrival);
+Object.assign(legacyArrival.travelStack.at(-1).entry, { x: 70, y: 411, facing: 'right' });
+restoreProgress(g, legacyArrival);
+walkOut(1, 'docks-1');
+position(70, 411, 1);
+enter('countryside-road', 'fields', 'ostia-path');
 walkOut(-1, 'fields-1');
 walkOut(1, 'fields-2');
 walkOut(1, 'fields-3');
 walkOut(-1, 'fields-2');
-console.log('PASS Ostia west-edge round trip, saved return and both countryside neighbors');
+console.log('PASS Ostia held return, old and new saved approaches and both countryside neighbors');
 walkOut(-1, 'fields-1');
-walkOut(-1, 'rome-3');
+assert(!travelEdge(g, 'left'));
+cross(travelDoor, 'rome-return', 'rome-3');
 landed('rome', 'gate');
 goToLevel(g, 'docks', 'east');
-walkOut(1, 'screen-2');
+enter('rome-road', 'rome', 'ostia-road');
 landed('rome', 'ostia-road');
 goToLevel(g, 'fields', 'ostia-path');
 walkOut(1, 'fields-3');
 walkOut(1, 'fields-4');
 walkOut(1, 'fields-5');
 enter('stairs-up', 'alps', 'west');
-walkOut(-1, 'fields-5');
-landed('fields', 'stairs-up');
+assert(!travelEdge(g, 'left'));
+returnBy('fields-return', 'fields', 'stairs-up');
 assert(!nearbyDoor(g));
 checkSpawns();
 console.log('PASS held doors, full surface loop and Alpine round trip');
 
 assert(goToLevel(g, 'alps', 'stairs-up'));
 enter('stairs-up', 'alps-heights', 'west');
-walkOut(-1, 'alps-cave-6');
-landed('alps', 'stairs-up');
+assert(!travelEdge(g, 'left'));
+returnBy('caves-return', 'alps', 'stairs-up');
 assert(!nearbyDoor(g));
 checkSpawns();
 console.log('PASS held cave 6 exit to Alpine Heights and westbound return beside the stairs');
+
+assert(goToLevel(g, 'alps-heights', 'armor-cave'));
+standAt('armor-cave');
+tick();
+enter('armor-cave', 'armor-cave', 'stairs');
+returnBy('stairs-up', 'alps-heights', 'armor-cave');
+assert(goToLevel(g, 'armor-cave', 'stairs'));
+returnBy('stairs-up', 'alps-heights', 'armor-cave');
+console.log('PASS held Armor Cave return with and without prior travel history');
 
 assert(goToLevel(g, 'fields', 'stairs-up'));
 // Future-route signs still show their label without starting a hold.
@@ -498,13 +539,13 @@ advance(1, -1);
 assert(!g.fade && !g.edgeT);
 advance(.3, 1);
 assert(p.x > 50);
-walkOut(-1, 'rome-3');
+assert(!travelEdge(g, 'left'));
+g.travelStack.length = 0;
+cross(travelDoor, 'rome-return', 'rome-3');
 landed('rome', 'gate');
 
-// Enter for real and temporarily remove the static link to test the
-// recorded approach side, including an input held through the fade.
-const staticLink = LEVELS.fields.edges.left;
-LEVELS.fields.edges.left = null;
+// Enter for real to test the recorded approach side, including input
+// held through the fade.
 standAt('gate');
 p.x += 20;
 const key = (type, code) => win.dispatchEvent(Object.assign(new Event(type), { code }));
@@ -518,11 +559,14 @@ poll(2);
 key('keyup', 'ArrowLeft');
 key('keyup', 'KeyE');
 landed('fields', 'west');
-walkOut(-1, 'rome-3');
+assert(!travelEdge(g, 'left'));
+standAt('rome-return');
+hold(1.1);
+assert(g.fade?.door.id === 'rome-return');
+finishTravel();
 position(origin.entry.x, origin.entry.y, 1);
 assert(!nearbyDoor(g) && g.travelStack.at(-1) !== origin);
-LEVELS.fields.edges.left = staticLink;
-console.log('PASS edge rearming, keyboard input lock and history return beside the gate');
+console.log('PASS gate hold, keyboard input lock and history return beside the gate');
 
 // Temporarily allow returns to exercise the optional history policy.
 LEVELS.rome.edges.left = null;
@@ -604,7 +648,7 @@ assert(g.coins[0].alive);
 touchCoin(g.coins[0]);
 assert.deepEqual([g.score, g.coinCount], [50, 2]);
 cross(travelDoor, 'ostia-road', 'docks-3');
-cross(travelEdge, 'right', 'screen-2');
+cross(travelDoor, 'rome-road', 'screen-2');
 checkCollectedCoin(0);
 cross(travelEdge, 'left', 'screen-1');
 checkCollectedCoin(0);

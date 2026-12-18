@@ -47,7 +47,8 @@ test('Egypt has 36 rooms with registered relative art and increasing dungeon dar
     for (const i of level.screens.keys()) {
       const { background, doors, id: roomId } = screenAt(level, i);
       assert.equal(background.image, `./assets/${roomId}.webp`);
-      for (const src of [background.image, ...doors.map(door => M.doors[door.kind].src), M.scarabBot.src]) {
+      const props = doors.filter(door => !door.embedded).map(door => M.doors[door.kind].src);
+      for (const src of [background.image, ...props, M.scarabBot.src]) {
         assert.match(src, /^\.\/assets\/[^/]+\.webp$/);
         accessSync(new URL(`../docs/${src.slice(2)}`, import.meta.url));
       }
@@ -67,14 +68,23 @@ test('Egypt has 36 rooms with registered relative art and increasing dungeon dar
   assert.deepEqual(screenAt(burial, 5).doors, []);
 });
 
-test('the Alexandria gate and the Giza approach connect in both directions', () => {
-  for (const [west, east] of [['alexandria', 'desert'], ['desert', 'pyramids']]) {
-    assert.deepEqual(LEVELS[west].edges.right, { level: east, entry: 'west' });
-    assert.equal(LEVELS[east].entries.west.screen, 0);
-    assert.deepEqual(LEVELS[east].edges.left, { level: west, entry: 'east' });
-    assert.equal(LEVELS[west].entries.east.screen, 5);
-    assert.equal(LEVELS[west].entries.east.y, LEVELS[east].entries.west.y);
-  }
+test('Alexandria and Giza have paired painted approaches and preserved arrivals', () => {
+  const { alexandria, desert, pyramids } = LEVELS;
+  const gate = screenAt(alexandria, alexandria.entries.east.screen).doors.find(door => door.id === 'desert-gate');
+  const back = screenAt(desert, desert.entries.west.screen).doors.find(door => door.id === 'alexandria-return');
+  assert(gate.embedded && back.embedded && back.returnToOrigin);
+  assert.deepEqual(gate.target, { level: 'desert', entry: 'west' });
+  assert.deepEqual(back.target, { level: 'alexandria', entry: 'east' });
+  assert.equal(alexandria.edges.right, 'wall');
+  assert.equal(desert.edges.left, 'wall');
+  const giza = screenAt(desert, desert.entries.east.screen).doors.find(door => door.id === 'giza-road');
+  const desertReturn = screenAt(pyramids, pyramids.entries.west.screen).doors.find(door => door.id === 'desert-return');
+  assert(giza.embedded && desertReturn.embedded && desertReturn.returnToOrigin);
+  assert.deepEqual(giza.target, { level: 'pyramids', entry: 'west' });
+  assert.deepEqual(desertReturn.target, { level: 'desert', entry: 'east' });
+  assert.equal(desert.edges.right, 'wall');
+  assert.equal(pyramids.edges.left, 'wall');
+  assert.equal(desert.entries.east.y, pyramids.entries.west.y);
 });
 
 test('Carthage has five registered screens and paired ships on the two quays', () => {

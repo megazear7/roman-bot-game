@@ -3,11 +3,8 @@ import { DEFAULT_ENEMY_TIER, ENEMY_TIERS, enemyDamageState } from './enemy-tiers
 import { RUN_SPEED } from './world.js';
 import { ITEMS } from './items.js';
 import { INTRO_FADE, INTRO_GEAR_X, INTRO_IMPACT_X, introAllowsMovement, introSceneVisible } from './intro.js';
-import {
-  W, H, PLAYER_H, MAX_LIVES, floatingHeartY, ATTACK, WOUNDED_DURATION, EDGE_HOLD,
-  FLAG_HEIGHT, nearbyDoor, nearbyHoldTarget, doorPromptLabel, ringY, easeSlide,
-  heartIsShielded, playerIsStill, COIN_LOSS_DURATION, VOYAGE_DURATION, CAPTURE_DURATION,
-} from './game.js';
+import { CHILD_SPRITES } from './screens.js';
+import { abilityEffectRemaining, W, H, PLAYER_H, MAX_LIVES, floatingHeartY, ATTACK, WOUNDED_DURATION, EDGE_HOLD, FLAG_HEIGHT, nearbyDoor, nearbyHoldTarget, doorPromptLabel, ringY, easeSlide, heartIsShielded, playerIsStill, COIN_LOSS_DURATION, VOYAGE_DURATION, CAPTURE_DURATION } from './game.js';
 
 const COIN_SIZE = 50; // world px
 const HEART_SIZE = 88; // includes room for the pickup animation around the heart
@@ -48,6 +45,7 @@ export function render(ctx, g, img, view, input) {
     drawVoyage(ctx, g, img);
   } else if (!prologue) {
     drawPlayer(ctx, g, img);
+    if (g.arrow && !g.slide) drawArrow(ctx, g.arrow);
     if (g.capture) drawCapture(ctx, g, img);
     drawParticles(ctx, g);
   }
@@ -83,6 +81,35 @@ export function render(ctx, g, img, view, input) {
     outlinedText(ctx, 'Loading…', view.vw / 2, view.vh / 2 + 44, '#fff');
     ctx.restore();
   }
+}
+
+function drawArrow(ctx, { x, y, dir }) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(dir, 1);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-30, 0);
+  ctx.lineTo(-4, 0);
+  ctx.strokeStyle = '#4e2c20';
+  ctx.lineWidth = 6;
+  ctx.stroke();
+  ctx.strokeStyle = '#ffd087';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.fillStyle = '#fff4cc';
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(-10, -5);
+  ctx.lineTo(-10, 5);
+  ctx.closePath();
+  ctx.moveTo(-23, 0);
+  ctx.lineTo(-34, -4);
+  ctx.lineTo(-31, 0);
+  ctx.lineTo(-34, 4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
 }
 
 function drawCapture(ctx, g, img) {
@@ -121,6 +148,7 @@ function drawScreen(ctx, g, img, { screen, coins, hearts, enemies }, offset) {
   const doors = screen.port && g.unlockedRoutes.has('coastal-travel')
     ? [...screen.doors, screen.port] : screen.doors;
   for (const door of doors) {
+    if (door.embedded) continue;
     const { kind, x } = door;
     const { y, w, h } = door.painting ?? door;
     if (!img[kind]) continue; // a debug teleport can precede decoding
@@ -142,6 +170,14 @@ function drawScreen(ctx, g, img, { screen, coins, hearts, enemies }, offset) {
   if (screen.port?.port === 'docks' && g.story?.id === 'ostia-family-voyage') {
     drawWife(ctx, img.idle, 710, 338);
   }
+  if (screen.children && g.unlockedRoutes.has('gibuld-defeated')) {
+    const { x, y } = screen.children;
+    drawChild(ctx, img, 0, x - 26, y);
+    drawChild(ctx, img, 1, x + 26, y);
+  }
+  if (screen.meal && g.unlockedRoutes.has('villa-arrived')) {
+    drawFamilyMeal(ctx, img, screen.meal.x, screen.meal.y);
+  }
   if (img['roman-soldier']) {
     for (const soldier of screen.soldiers ?? []) drawSoldier(ctx, g, img['roman-soldier'], soldier);
   }
@@ -157,6 +193,119 @@ function drawScreen(ctx, g, img, { screen, coins, hearts, enemies }, offset) {
 
 function drawWife(ctx, sheet, x, y) {
   drawBareBot(ctx, sheet, x, y, FAMILY[0].size, FAMILY[0].hair, 0, 0, 0);
+}
+
+function drawChild(ctx, img, index, x, y) {
+  const key = CHILD_SPRITES[index];
+  if (!img[key]) return;
+  const art = M.equipment[key];
+  const height = index === 0 ? 49 : 42;
+  const width = height * art.w / art.h;
+  ctx.save();
+  ctx.translate(x, y);
+  if (index === 1) ctx.scale(-1, 1);
+  ctx.drawImage(img[key], -width / 2, -height, width, height);
+  ctx.restore();
+}
+
+function drawFamilyMeal(ctx, img, x, y, includeHero = false) {
+  drawWife(ctx, img.idle, x - 37, y - 10);
+  if (includeHero) drawBareBot(ctx, img.idle, x + 37, y - 10, .75, null, -1, 0, 0);
+  drawChild(ctx, img, 0, x - 85, y);
+  drawChild(ctx, img, 1, x + 85, y);
+  if (img['villa-supper']) {
+    const { w, h } = M.equipment['villa-supper'];
+    const width = 136;
+    const height = width * h / w;
+    ctx.drawImage(img['villa-supper'], x - width / 2, y - height, width, height);
+    return;
+  }
+  // Keep the scene readable if the supper sprite has not loaded.
+  ctx.fillStyle = '#4f2b1b';
+  ctx.fillRect(x - 59, y - 25, 11, 25);
+  ctx.fillRect(x + 48, y - 25, 11, 25);
+  ctx.fillStyle = '#80502d';
+  ellipse(ctx, x, y - 30, 68, 14);
+  ctx.fillStyle = '#e4d3ab';
+  for (const dx of [-43, 43]) ellipse(ctx, x + dx, y - 30, 10, 4);
+  ctx.fillStyle = '#deab60';
+  ellipse(ctx, x, y - 33, 17, 7);
+}
+
+export function drawStoryIllustration(ctx, img, illustration, elapsed, reducedMotion) {
+  const { width, height } = ctx.canvas;
+  ctx.clearRect(0, 0, width, height);
+  const x = width / 2, y = height - 15;
+  const progress = reducedMotion ? 1 : easeSlide(Math.min(1, elapsed / 1.5));
+  const step = reducedMotion ? 0 : Math.abs(Math.sin(elapsed * 18)) * (1 - progress) * 5;
+
+  if (illustration === 'pits') {
+    ctx.fillStyle = '#695044';
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = '#8f6b51';
+    ctx.fillRect(0, y, width, height - y);
+    ctx.fillStyle = '#281e1b';
+    ctx.beginPath();
+    ctx.roundRect(x + 68, 9, 98, y - 9, [45, 45, 0, 0]);
+    ctx.fill();
+    ctx.fillStyle = '#493830';
+    for (const dx of [133, 144, 155]) ctx.fillRect(x + dx, 29, 3, y - 29);
+    drawBareBot(ctx, img.idle, x - 54, y, .8, null, 1, 0, 0);
+    drawChild(ctx, img, 0, mix(x + 112, x - 6, progress), y - step);
+    drawChild(ctx, img, 1, mix(x + 153, x + 40, progress), y - step);
+    return;
+  }
+  if (illustration === 'alps') {
+    ctx.fillStyle = '#afc8cb';
+    ctx.fillRect(0, 0, width, height);
+    for (const [peak, top, color] of [[x - 115, 26, '#728c95'], [x + 4, 8, '#597581'], [x + 120, 22, '#6b8592']]) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(peak - 92, y);
+      ctx.lineTo(peak, top);
+      ctx.lineTo(peak + 106, y);
+      ctx.fill();
+      ctx.fillStyle = '#f4eee4';
+      ctx.beginPath();
+      ctx.moveTo(peak - 24, top + 20);
+      ctx.lineTo(peak, top);
+      ctx.lineTo(peak + 32, top + 23);
+      ctx.lineTo(peak + 7, top + 17);
+      ctx.lineTo(peak - 2, top + 23);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#a99476';
+    ctx.fillRect(0, y - 3, width, height - y + 3);
+    const groupX = mix(x - 42, x + 40, progress);
+    drawBareBot(ctx, img.idle, groupX + 52, y - step, .76, null, 1, 0, 0);
+    drawChild(ctx, img, 0, groupX - 4, y - step);
+    drawChild(ctx, img, 1, groupX - 50, y - step);
+    return;
+  }
+  if (illustration === 'homecoming') {
+    ctx.fillStyle = '#b98b60';
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = '#dfbd90';
+    ctx.fillRect(0, 4, width, 10);
+    ctx.fillRect(0, y, width, height - y);
+    for (const dx of [-169, 151]) {
+      ctx.fillRect(x + dx, 14, 17, y - 14);
+      ctx.fillRect(x + dx - 4, 13, 25, 6);
+    }
+  }
+  if (illustration === 'meal') {
+    const light = ctx.createRadialGradient(x, y - 38, 5, x, y - 38, width / 2);
+    light.addColorStop(0, '#c68a4c');
+    light.addColorStop(1, '#3f2825');
+    ctx.fillStyle = light;
+    ctx.fillRect(0, 0, width, height);
+    drawFamilyMeal(ctx, img, x, y, true);
+    return;
+  }
+  drawBareBot(ctx, img.idle, x - 95, y, .8, null, 1, 0, 0);
+  drawWife(ctx, img.idle, x + 45, y);
+  drawChild(ctx, img, 0, mix(x - 141, x - 20, progress), y - step);
+  drawChild(ctx, img, 1, mix(x + 145, x + 99, progress), y - step);
 }
 
 function drawOpenVillageGate(ctx, { y }) {
@@ -398,11 +547,11 @@ function drawEnemy(ctx, e, time, img, reducedMotion) {
     const width = sprite.bodyH && sprite.kind === 'image' ? sprite.w * bodyHeight / sprite.bodyH : tier.width;
     drawDamageCracks(ctx, damage.hitsTaken, tier.hp, e.dir * width * grow, bodyHeight * grow);
   }
-  if (tier.id === 'nemesis-northman') {
+  if (tier.bossName) {
     const y = -bodyHeight - 15;
     ctx.textAlign = 'center';
     ctx.font = 'bold 16px Georgia, serif';
-    outlinedText(ctx, 'The Northman', 0, y - 5, '#ffdeb1');
+    outlinedText(ctx, tier.bossName, 0, y - 5, '#ffdeb1');
     ctx.fillStyle = '#261915';
     ctx.fillRect(-49, y, 98, 8);
     ctx.fillStyle = '#dc6b49';
@@ -762,7 +911,9 @@ function drawHearts(ctx, g, sheet, hearts) {
 function drawPlayer(ctx, g, img) {
   const p = g.player;
   if (p.dead) return;
-  if (p.damageBlink && !g.intro && !g.slide && !g.fade && p.invuln > 0 && Math.floor(p.invuln * 12) % 2 === 1) return;
+  const warded = abilityEffectRemaining(g, 'ward') > 0;
+  if (!warded && p.damageBlink && !g.intro && !g.slide && !g.fade &&
+      p.invuln > 0 && Math.floor(p.invuln * 12) % 2 === 1) return;
   const attacking = p.attackT < ATTACK.dur;
   const { last, frame } = g.playerIdle;
   const clip = M.idleAnimations[last];
@@ -788,6 +939,19 @@ function drawPlayer(ctx, g, img) {
   ctx.translate(entering ? p.x + (g.fade.door.x - p.x) * q : p.x, p.y - 12 * q);
   ctx.scale(p.dir * size, size);
   ctx.rotate(Math.min(1, Math.abs(p.vx) / RUN_SPEED) * 0.07);
+  if (warded) {
+    const glow = ctx.createRadialGradient(0, -53, 20, 0, -53, 74);
+    glow.addColorStop(0, '#ffeaaac4');
+    glow.addColorStop(.7, '#f7c75884');
+    glow.addColorStop(1, '#f7c75800');
+    ctx.fillStyle = glow;
+    ctx.fillRect(-74, -127, 148, 148);
+    ctx.strokeStyle = '#fff2b8';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, -52, 43, 59, 0, 0, TAU);
+    ctx.stroke();
+  }
   if (g.introDone || g.intro?.phase === 'arrival') drawShield(ctx, -47, -32);
   ctx.drawImage(sheet, fr.x, fr.y, m.w, m.h, -m.anchorX * k, -m.anchorY * k, m.w * k, m.h * k);
   ctx.restore();

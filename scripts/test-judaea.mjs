@@ -128,20 +128,30 @@ test('all eight Judaea levels have two-way links along the road and back up each
       assert.equal(g.screenIndex, i);
     }
   }
-  for (const [left, right] of [
-    ['caesarea', 'judaean-hills'], ['judaean-hills', 'hierosolyma'], ['hierosolyma', 'wilderness'],
+  for (const [left, right, out, back] of [
+    ['caesarea', 'judaean-hills', 'hills-road', 'caesarea-return'],
+    ['judaean-hills', 'hierosolyma', 'city-road', 'hills-return'],
+    ['hierosolyma', 'wilderness', 'wilderness-road', 'city-return'],
   ]) {
-    assert(goToLevel(g, left, 'east'));
-    assert(travelEdge(g, 'right'));
+    const index = LEVELS[left].entries.east.screen;
+    const door = screenAt(LEVELS[left], index).doors.find(item => item.id === out);
+    visit(g, left, index, door);
+    assert(!travelEdge(g, 'right'));
+    hold(g, door);
     settle(g);
     assert.equal(g.level.id, right);
-    assert(travelEdge(g, 'left'));
+    assert(!travelEdge(g, 'left'));
+    const returnDoor = g.screen.doors.find(item => item.id === back);
+    Object.assign(g.player, { x: returnDoor.x, y: returnDoor.y, vx: 0, vy: 0, onGround: true });
+    tick(g);
+    hold(g, returnDoor);
     settle(g);
     assert.equal(g.level.id, left);
   }
-  for (const [upper, doorId, lower] of [
-    ['wilderness', 'masada-entrance', 'masada-1'], ['masada-1', 'masada-stairs', 'masada-2'],
-    ['praetorium-prison-1', 'cistern-stairs', 'praetorium-prison-2'],
+  for (const [upper, doorId, lower, back] of [
+    ['wilderness', 'masada-entrance', 'masada-1', 'wilderness-return'],
+    ['masada-1', 'masada-stairs', 'masada-2', 'upper-return'],
+    ['praetorium-prison-1', 'cistern-stairs', 'praetorium-prison-2', 'cells-return'],
   ]) {
     const i = LEVELS[upper].screens.length - 1;
     const door = screenAt(LEVELS[upper], i).doors.find(item => item.id === doorId);
@@ -149,7 +159,12 @@ test('all eight Judaea levels have two-way links along the road and back up each
     hold(g, door);
     settle(g);
     assert.equal(g.level.id, lower);
-    assert(travelEdge(g, 'left'));
+    assert(!travelEdge(g, 'left'));
+    const returnDoor = g.screen.doors.find(item => item.id === back);
+    assert(door.embedded && returnDoor.embedded);
+    Object.assign(g.player, { x: returnDoor.x, y: returnDoor.y, vx: 0, vy: 0, onGround: true });
+    tick(g);
+    hold(g, returnDoor);
     settle(g);
     assert.equal(g.level.id, upper);
     assert.equal(g.screenIndex, i);
@@ -200,7 +215,7 @@ test('Zenon’s confession leads to a scripted transfer saved with the cell chec
   assert.deepEqual(journalEntries(g.storiesSeen).map(({ id }) => id), ['zenon-confession', 'praetorium-betrayal']);
 });
 
-test('the cistern escape and Vandal capture return the saved hero to the docks and leave the full Journal readable', () => {
+test('the cistern escape and Vandal capture save the hero in the slave ship hold and keep the Journal readable', () => {
   const g = fresh({
     inventory: ['armor', 'magic-sword'],
     unlockedRoutes: ['caesarea-passage', 'coastal-travel', 'praetorium-entered'],
@@ -223,27 +238,27 @@ test('the cistern escape and Vandal capture return the saved hero to the docks a
   tick(g);
   assert(g.fade && !g.fade.entered);
   for (let i = 0; i < 120; i++) tick(g);
-  assert(!g.fade.entered, 'the fade waits for the docks to load');
-  assert.equal(saved().location.screen, 'caesarea-1');
-  assert.equal(saved().checkpoint.screen, 'caesarea-1');
+  assert(!g.fade.entered, 'the fade waits for the slave ship to load');
+  assert.equal(saved().location.screen, 'slave-ship-1');
+  assert.equal(saved().checkpoint.screen, 'slave-ship-1');
   assert(saved().unlockedRoutes.includes('judaea-complete'));
   assert(!other().unlockedRoutes.includes('judaea-complete'));
   restoreProgress(g, saved());
   g.isScreenReady = () => true;
   tick(g);
-  readStory(g, 'judaea-story-continues');
+  readStory(g, 'slave-ship');
   assert.deepEqual(journalEntries(g.storiesSeen).map(({ title }) => title), [
     'The Deserter’s Testimony', 'Herod’s Harbour', 'Zenon’s Confession', 'Betrayed at Hierosolyma',
-    'Through the Cisterns', 'Taken in chains to Hispania', 'The Story Continues',
+    'Through the Cisterns', 'Taken in chains to Hispania', 'Below Deck',
   ]);
   assert.deepEqual([...g.inventory], ['armor', 'magic-sword']);
   restoreProgress(g, saved());
   tick(g);
   assert(!g.story && !g.capture);
-  assert.equal(reopenStory(g)?.id, 'judaea-story-continues');
+  assert.equal(reopenStory(g)?.id, 'slave-ship');
   dismissStory(g);
   startGame(g);
-  assert.equal(g.screen.id, 'caesarea-1', 'checkpoint restart also returns to the docks');
+  assert.equal(g.screen.id, 'slave-ship-1', 'checkpoint restart also returns to the hold');
 
   assert(goToLevel(g, 'hierosolyma', 'praetorium-gate'));
   tick(g);
@@ -256,11 +271,41 @@ test('the cistern escape and Vandal capture return the saved hero to the docks a
   visit(g, 'praetorium-prison-2', 2, outlet);
   hold(g, outlet);
   settle(g);
-  assert.equal(g.level.id, 'caesarea');
+  assert.equal(g.level.id, 'slave-ship');
   assert(!g.story && !g.capture);
 });
 
 const lorica = 'lorica-x-fretensis';
+
+test('a released Chapter I save can board the ship through the cisterns without replaying its capture', () => {
+  const docks = { level: 'caesarea', screen: 'caesarea-1', x: 251, y: 432 };
+  const g = fresh({
+    location: { ...docks, facing: 'right' },
+    checkpoint: docks,
+    unlockedRoutes: ['caesarea-passage', 'praetorium-entered', 'judaea-complete'],
+    storiesSeen: ['caesarea-arrival', 'zenon-confession', 'praetorium-betrayal',
+      'cistern-escape', 'vandal-capture', 'judaea-story-continues'],
+  });
+  tick(g);
+  assert.equal(g.screen.id, docks.screen);
+  assert.equal(reopenStory(g)?.id, 'judaea-story-continues');
+  dismissStory(g);
+
+  assert(goToLevel(g, 'hierosolyma', 'praetorium-gate'));
+  assert(travelDoor(g, 'praetorium-gate'));
+  settle(g);
+  assert.equal(g.level.id, 'praetorium-prison-1');
+  const outlet = screenAt(LEVELS['praetorium-prison-2'], 2).doors.find(door => door.id === 'cistern-exit');
+  visit(g, 'praetorium-prison-2', 2, outlet);
+  hold(g, outlet);
+  settle(g);
+  assert.equal(g.screen.id, 'slave-ship-1');
+  assert.equal(g.capture, null);
+  tick(g);
+  readStory(g, 'slave-ship');
+  assert.equal(g.checkpoint.screen, 'slave-ship-1');
+});
+
 const allArmors = ['armor', 'pyramid-armor', lorica];
 const shieldedHearts = g => [0, 1, 2].filter(i => heartIsShielded(g, i));
 
@@ -369,7 +414,7 @@ const asset = name => readFileSync(new URL(`../docs/assets/${name}.webp`, import
 test('all 32 Judaea backgrounds and ten transparent sprites ship under their final names', () => {
   const rooms = Object.keys(regions).flatMap(level => LEVELS[level].screens);
   assert.equal(rooms.length, 32);
-  assert.deepEqual(M.placeholderAssets, {});
+  for (const name of rooms) assert(!Object.hasOwn(M.placeholderAssets, name), name);
   for (const name of rooms) {
     const bytes = asset(name);
     assert.equal(M.backgrounds[name].image, `./assets/${name}.webp`);
@@ -382,6 +427,7 @@ test('all 32 Judaea backgrounds and ten transparent sprites ship under their fin
     'vandal-slaver': 'doors', 'lorica-x-fretensis': 'equipment', 'masada-bot': 'bots',
   };
   for (const [name, group] of Object.entries(realSprites)) {
+    assert(!Object.hasOwn(M.placeholderAssets, name), name);
     const bytes = asset(name);
     const { src, w, h } = M[group][name];
     assert.equal(src, `./assets/${name}.webp`);

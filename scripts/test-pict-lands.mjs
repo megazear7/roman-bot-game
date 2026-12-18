@@ -63,9 +63,20 @@ test('all 32 northern rooms have optimized backgrounds, land links, checkpoints 
   for (const [index, id] of route.entries()) {
     const level = LEVELS[id];
     assert.equal(level.screens.length, 5);
-    const back = index ? { level: route[index - 1], entry: 'east' } : { level: 'hadrians-wall', entry: 'north-road' };
-    assert.deepEqual(level.edges.left, back);
-    if (route[index + 1]) assert.deepEqual(level.edges.right, { level: route[index + 1], entry: 'west' });
+    assert.equal(level.edges.left, 'wall');
+    assert.equal(level.edges.right, 'wall');
+    if (!index) {
+      const gate = screenAt(level, 0).doors.find(door => door.id === 'wall-return');
+      assert(gate?.embedded);
+      assert.deepEqual(gate.target, { level: 'hadrians-wall', entry: 'north-road' });
+    }
+    if (route[index + 1]) {
+      const forward = screenAt(level, 4).doors.find(door => door.target?.level === route[index + 1]);
+      const back = screenAt(LEVELS[route[index + 1]], 0).doors.find(door => door.target?.level === id);
+      assert(forward?.embedded && back?.embedded);
+      assert.equal(forward.target.entry, back.id);
+      assert.equal(back.target.entry, forward.id);
+    }
     for (const i of level.screens.keys()) {
       const room = screenAt(level, i);
       const enemyFree = id === 'north-coast' && i === 4;
@@ -90,11 +101,53 @@ test('all 32 northern rooms have optimized backgrounds, land links, checkpoints 
   for (const id of ['magic-sword', 'pyramid-armor', 'pict-villager', 'coastal-ship']) webp(M.equipment[id].src);
   webp(M.doors['pict-chief'].src);
   for (const src of [M.magicBlade.idle, M.magicBlade.attack, ...M.magicBlade.idleAnimations]) webp(src);
-  assert.equal(LEVELS['pict-village'].edges.left.level, 'north-coast');
+  assert.equal(LEVELS['pict-village'].edges.left, 'wall');
   assert(LEVELS['pict-village'].screens.every((_, i) => !screenAt(LEVELS['pict-village'], i).enemies.max));
 });
 
-test('the Burial Mounds descend in three holds with westbound returns, and the sword pickup persists', () => {
+test('all three upland passes use held travel and return to their original approach', () => {
+  const g = fresh();
+  for (const [from, to, exitId, returnId] of [
+    ['pict-lands', 'highlands', 'highlands-pass', 'pict-return'],
+    ['highlands', 'mountains', 'mountains-pass', 'highlands-return'],
+    ['mountains', 'north-coast', 'coast-pass', 'mountains-return'],
+  ]) {
+    const room = visit(g, from, 4);
+    const exit = room.doors.find(door => door.id === exitId);
+    assert.equal(travelEdge(g, 'right'), false);
+    hold(g, exit);
+    settle(g);
+    assert.equal(g.level.id, to);
+    assert.equal(travelEdge(g, 'left'), false);
+    const back = g.screen.doors.find(door => door.id === returnId);
+    hold(g, back);
+    settle(g);
+    assert.equal(g.level.id, from);
+    assert.equal(g.screen.id, room.id);
+    assert.equal(g.travelStack.length, 0);
+  }
+});
+
+test('the village approach uses a paired hold while the jetty keeps its story lock', () => {
+  const g = fresh();
+  const approach = visit(g, 'north-coast', 3);
+  peaceful(g);
+  assert.equal(travelEdge(g, 'right'), false);
+  hold(g, approach.doors.find(door => door.id === 'village-road'));
+  settle(g);
+  tick(g);
+  assert.equal(g.screen.id, 'pict-village-1');
+  assert.equal(g.story.id, 'chief-nemesis');
+  dismissStory(g);
+  assert.equal(travelEdge(g, 'left'), false);
+  hold(g, g.screen.doors.find(door => door.id === 'coast-return'));
+  settle(g);
+  assert.equal(g.screen.id, approach.id);
+  assert.equal(g.travelStack.length, 0);
+  assert.equal(travelEdge(g, 'right'), false);
+});
+
+test('the Burial Mounds descend in three holds, preserve their returns and save the sword', () => {
   const g = fresh();
   let room = visit(g, 'pict-lands', 3);
   for (const [id, doorId] of [
@@ -128,8 +181,11 @@ test('the Burial Mounds descend in three holds with westbound returns, and the s
     [3, 'burial-mounds-2-3', 'stairs-down'], [2, 'burial-mounds-1-3', 'stairs-down'],
     [1, 'pict-lands-4', 'mounds-entrance'],
   ]) {
-    visit(g, `burial-mounds-${depth}`, 0);
-    assert(travelEdge(g, 'left'));
+    const firstRoom = visit(g, `burial-mounds-${depth}`, 0);
+    assert.equal(travelEdge(g, 'left'), false);
+    const gate = firstRoom.doors.find(door => door.id === (depth === 1 ? 'heath-return' : 'stairs-up'));
+    assert(gate?.embedded);
+    hold(g, gate);
     settle(g);
     assert.equal(g.screen.id, destination);
     assert.notEqual(g.player.x, g.screen.doors.find(door => door.id === doorId).x);
@@ -146,11 +202,13 @@ test('only sword strikes deal two damage with the Barrow Blade', () => {
   visit(g, 'pict-lands', 1);
   const tier = ENEMY_TIERS['pict-lands-bot'];
   const [lane] = g.screen.solids;
-  const e = { tier: tier.id, alive: true, lane, x: 500, y: lane.top, min: 500, max: 500,
+  const targetX = lane.x1 - 105;
+  const attackX = targetX - 89;
+  const e = { tier: tier.id, alive: true, lane, x: targetX, y: lane.top, min: targetX, max: targetX,
     speed: 0, dir: -1, phase: 0, spawnT: 1, hp: tier.hp };
   g.enemies = [e];
   g.spawnTimer = Infinity;
-  Object.assign(g.player, { x: 411, y: lane.top, dir: 1, attackT: ATTACK.hitFrom, attackId: 1 });
+  Object.assign(g.player, { x: attackX, y: lane.top, dir: 1, attackT: ATTACK.hitFrom, attackId: 1 });
   run(g, .06);
   assert.equal(e.hp, 2);
   giveItem(g, 'magic-sword');
@@ -159,7 +217,7 @@ test('only sword strikes deal two damage with the Barrow Blade', () => {
   assert.equal(e.hp, 1, 'a stomp still deals one damage');
 
   e.hp = tier.hp;
-  Object.assign(g.player, { x: 411, y: lane.top, vy: 0, dir: 1, attackT: ATTACK.hitFrom, attackId: 2 });
+  Object.assign(g.player, { x: attackX, y: lane.top, vy: 0, dir: 1, attackT: ATTACK.hitFrom, attackId: 2 });
   run(g, .06);
   assert.equal(e.hp, 1, 'a sword swing deals two damage once');
 });
@@ -191,7 +249,8 @@ test('the village gate, Egypt boss and family rescue persist in Journal order pe
   run(g, 2, { moveX: 1, jumpHeld: true });
   assert(g.player.x + g.player.w / 2 <= g.screen.gate.x);
   assert(!travelEdge(g, 'right'));
-  assert(travelEdge(g, 'left'));
+  assert(!travelEdge(g, 'left'));
+  hold(g, g.screen.doors.find(door => door.id === 'coast-return'));
   settle(g);
   assert.equal(g.screen.id, 'north-coast-4');
 
@@ -242,7 +301,8 @@ test('the village gate, Egypt boss and family rescue persist in Journal order pe
   assert.equal(g.story.id, 'chief-opens-village');
   assert.equal(g.interaction, null);
   dismissStory(g);
-  assert(travelEdge(g, 'left'));
+  assert(!travelEdge(g, 'left'));
+  hold(g, g.screen.doors.find(door => door.id === 'coast-return'));
   settle(g);
   const balance = g.coinCount;
   assert(travelEdge(g, 'right'));

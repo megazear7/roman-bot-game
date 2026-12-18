@@ -210,16 +210,157 @@ test('the Story button reopens the current clue without writing to the save', as
   assert(elements['story-skip'].hidden);
 });
 
-test('Story, Inventory and Menu share a wrapping row of distinct buttons', () => {
+test('Story, Inventory, Menu and both ability slots share a wrapping row', () => {
   const html = readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../docs/style.css', import.meta.url), 'utf8');
   const controls = html.match(/<div id="game-controls">([\s\S]*?)<\/div>/)?.[1];
   assert.deepEqual([...controls.matchAll(/<button id="([^"]+)"/g)].map(match => match[1]),
-    ['story-reopen', 'inventory-toggle', 'menu-toggle']);
+    ['story-reopen', 'inventory-toggle', 'menu-toggle', 'ability-slot', 'ability-slot-2']);
   const layout = css.match(/#game-controls\s*\{([^}]+)\}/)?.[1];
   assert.match(layout, /display:\s*flex\b/);
   assert.match(layout, /flex-wrap:\s*wrap\b/);
   assert.match(layout, /gap:\s*\.5rem/);
+});
+
+test('the Story button browses seen Judaea parchments without changing the save', t => {
+  const { elements } = storyElements(t, []);
+  const game = gameWithProgress({
+    location: { level: 'caesarea', screen: 'caesarea-1', x: 251, y: 432, facing: 'right' },
+    storiesSeen: ['rhine-deserter', 'caesarea-arrival', 'judaea-story-continues'],
+    unlockedRoutes: ['caesarea-passage', 'judaea-complete'],
+  });
+  game.onProgress = () => assert.fail('browsing wrote progress');
+  const dialog = createStoryDialog({
+    ready: () => true,
+    reducedMotion: { matches: true },
+    pause() {},
+    resume() {},
+    dismiss: () => dismissStory(game),
+    reopen: () => reopenStory(game),
+    reread: chapter => journalEntries(game.storiesSeen).filter(story => story.chapter === chapter).reverse(),
+  });
+  const browse = elements['story-browse'];
+  const heading = elements['story-heading'];
+  const click = element => element.dispatchEvent(new Event('click'));
+  dialog.syncReopen(true);
+  click(elements['story-reopen']);
+  assert(!browse.hidden && elements['story-skip'].hidden);
+  assert.equal(heading.textContent, 'The Story Continues');
+  click(browse);
+  assert.equal(heading.textContent, 'Herod’s Harbour');
+  click(browse);
+  assert.equal(heading.textContent, 'The Deserter’s Testimony');
+  click(browse);
+  assert.equal(heading.textContent, 'The Story Continues');
+});
+
+test('the reunion Skip scene button dismisses the animated parchment and sends the player to the villa', async t => {
+  const { elements } = storyElements(t, []);
+  const screen = screenAt(LEVELS['hillfort-pits-2'], 2);
+  const game = gameWithProgress({
+    location: { level: 'hillfort-pits-2', screen: screen.id, ...screen.respawn.left },
+    storiesSeen: ['gibuld-defeated', 'children-rescued'],
+    unlockedRoutes: ['hispania-complete', 'gibuld-defeated', 'children-rescued'],
+  });
+  const illustrations = [];
+  let resolveClose;
+  const closed = new Promise(resolve => { resolveClose = resolve; });
+  const dialog = createStoryDialog({
+    ready: () => true,
+    reducedMotion: { matches: true },
+    pause() {},
+    resume: resolveClose,
+    dismiss(skipped) {
+      assert(skipped);
+      assert(dismissStory(game));
+    },
+    illustrate: kind => illustrations.push(kind),
+  });
+  update(game, STEP, idle());
+  assert(game.story.skippable);
+  dialog.show(game.story, 'Skip scene');
+  assert.deepEqual(illustrations, ['reunion']);
+  assert.equal(elements['story-skip'].textContent, 'Skip scene');
+  elements['story-skip'].dispatchEvent(new Event('click'));
+  await closed;
+  assert(!dialog.isOpen());
+  update(game, STEP, idle());
+  assert.equal(captureProgress(game).location.screen, 'villa-1');
+  assert(game.unlockedRoutes.has('villa-arrived'));
+});
+
+test('the ending advances through five cards, restores villa free play, and can be replayed and skipped', async t => {
+  const animations = [];
+  const { elements, window } = storyElements(t, animations);
+  const screen = screenAt(LEVELS.villa, 2);
+  const game = gameWithProgress({
+    location: { level: 'villa', screen: screen.id, ...screen.meal, facing: 'right' },
+    unlockedRoutes: ['villa-arrived'],
+  });
+  const illustrations = [];
+  const dismissals = [];
+  let writes = 0;
+  game.onProgress = () => writes++;
+  const dialog = createStoryDialog({
+    ready: () => true,
+    reducedMotion: { matches: true },
+    pause() {},
+    resume() {},
+    dismiss(skip) { dismissals.push(skip); assert(dismissStory(game)); },
+    reopen: () => reopenStory(game),
+    reread: chapter => journalEntries(game.storiesSeen).filter(story => story.chapter === chapter).reverse(),
+    illustrate: kind => illustrations.push(kind),
+  });
+  const click = id => elements[id].dispatchEvent(new Event('click'));
+  const key = (key, code = key) => window.dispatchEvent(Object.assign(
+    new Event('keydown', { cancelable: true }), { key, code },
+  ));
+  update(game, STEP, idle());
+  assert.equal(game.story?.id, 'game-won');
+  const won = captureProgress(game);
+  dialog.show(game.story, 'Skip scene');
+  const cards = [
+    ['Game Won', 'With Gibuld’s key you open the cell. Your son and daughter rush into your arms.', 'pits'],
+    ['Over the Alps', 'You lead the children over the Alpine passes and down the old road into Italy.', 'alps'],
+    ['Home at the Villa', 'Their mother is waiting at the villa. The children run to her across the courtyard.', 'homecoming'],
+    ['At Supper', 'By lamplight you break bread together. The children tell their mother how far they have come.', 'meal'],
+    ['Finis', 'Your family is safe. The road from the villa is yours to travel.', undefined],
+  ];
+  for (const [i, [title, caption, illustration]] of cards.entries()) {
+    assert(dialog.isOpen());
+    assert.equal(elements['story-heading'].textContent, title);
+    assert.equal(elements['story-text'].textContent, caption);
+    assert.equal(illustrations.at(-1), illustration);
+    assert(!elements['story-skip'].hidden);
+    assert.equal(elements['story-next'].textContent, i === 4 ? 'Keep playing' : 'Continue');
+    update(game, STEP, { moveX: 1 });
+    assert.deepEqual(captureProgress(game), won);
+    if (i === 0) key('Enter');
+    else if (i === 1) key(' ', 'Space');
+    else click('story-next');
+  }
+  await new Promise(setImmediate);
+  assert(!dialog.isOpen());
+  assert.deepEqual(dismissals, [false]);
+  assert.equal(game.screen.id, 'villa-3');
+  update(game, STEP, { moveX: 1 });
+  assert(game.player.x > won.location.x);
+  assert.equal(game.story, null);
+
+  const beforeReplay = captureProgress(game);
+  dialog.syncReopen(true);
+  click('story-reopen');
+  assert.equal(elements['story-heading'].textContent, 'Game Won');
+  click('story-next');
+  assert.equal(elements['story-heading'].textContent, 'Over the Alps');
+  click('story-skip');
+  await new Promise(setImmediate);
+  assert(!dialog.isOpen());
+  assert.equal(game.story, null);
+  assert.deepEqual(dismissals, [false, true]);
+  assert.deepEqual(captureProgress(game), beforeReplay);
+  assert.equal(writes, 1);
+  assert.deepEqual(animations, []);
 });
 
 test('the Story button browses seen Judaea parchments without changing the save', t => {
