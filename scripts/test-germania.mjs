@@ -158,9 +158,15 @@ test('the crossing, forest, marsh, hillfort and both pit depths have routes back
   edge(g, 'right', 'hillfort-pits-2-2');
   edge(g, 'right', 'hillfort-pits-2-3');
 
+  for (const room of ['hillfort-pits-2-2', 'hillfort-pits-2-1']) edge(g, 'left', room);
+  assert(!travelEdge(g, 'left'));
+  holdDoor(g, 'upper-return', 'hillfort-pits-1-3');
+  for (const room of ['hillfort-pits-1-2', 'hillfort-pits-1-1']) edge(g, 'left', room);
+  assert(!travelEdge(g, 'left'));
+  holdDoor(g, 'hillfort-return', 'hillfort-5');
   for (const screen of [
-    'hillfort-pits-2-2', 'hillfort-pits-2-1', 'hillfort-pits-1-3', 'hillfort-pits-1-2',
-    'hillfort-pits-1-1', ...['hillfort', 'teutoburg', 'silva-hercynia', 'limes-rhine', 'rhine', 'treverorum']
+    ...LEVELS.hillfort.screens.slice(0, -1).reverse(),
+    ...['teutoburg', 'silva-hercynia', 'limes-rhine', 'rhine', 'treverorum']
       .flatMap(level => LEVELS[level].screens.slice().reverse()), 'pyrenaei-5',
   ]) edge(g, 'left', screen);
   assert.deepEqual(seen(g), beats.slice(0, 6));

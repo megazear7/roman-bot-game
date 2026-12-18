@@ -2,7 +2,7 @@
 
 Hispania, Germania, the ending, and the ability quests are playable and have final art. The remaining work here is to improve repetitive routes and integrate travel entrances into their scenes. The flatter combat arena, story village, and family villa serve deliberate gameplay purposes. Keep open space where fights, conversations, and the ending need it.
 
-The baseline had 247 screen placements, with 104 on a single uninterrupted full-width floor. The current map has 12 separate architectural travel sprites. Eleven route signs and six boarding props also have destinations. There are 37 directed cross-level edge links to review.
+The baseline had 247 screen placements, with 104 on a single uninterrupted full-width floor. All architectural travel sprites have been replaced by painted scenery. Seven route signs and six boarding props have destinations. Thirty-one directed cross-level edges remain before the surface approach pass.
 
 | Order | Screens and batch boundary | Work to verify |
 | --- | --- | --- |
@@ -14,7 +14,8 @@ The baseline had 247 screen placements, with 104 on a single uninterrupted full-
 | 6 | Ruined Rome gate and Judaea art repairs | Complete. The animated Rome 3 scene has a ruined gate at (746, 444), with a held return at (188, 333) in Fields 1 and the original Fields arrival at (80, 333). Lower Praetorium 1–2 now show vaulted water reservoirs. Hierosolyma 5 removes the repeated gate, and Wilderness 5 carries the adjoining cliff toward the valley. The cistern outlet and capture sequence remain in lower Praetorium 3. |
 | 7 | Rome, the dungeons and Alpine stairs | Complete. Six paired stair routes connect Rome 4 ↔ Dungeon 1, Dungeon 6 ↔ Deep Catacombs 1, Deep Catacombs 6 ↔ Abyss Crypts 1, Fields 5 ↔ Alpine Caves 1, Alpine Caves 6 ↔ Alpine Heights 1, and Alpine Heights 1 ↔ Armor Cave 1. Both ends of each pair are painted and use holds. Both ordinary Rome 3 slides and the Alpine Heights checkpoint remain. |
 | 8 | Ports, the pyramids and Judaea entrances | The three pyramid stair pairs, both Praetorium pairs, and both Masada pairs use painted entrances and held travel. Reused the existing painted Great Pyramid doorway and the Praetorium arcade entrance. The moonlit cistern outlet keeps its capture and boarding conditions. Boarding ships and signs at Rome/Ostia and Gaul/Rhine still identify their destinations. Review the remaining surface edge approaches separately. |
-| 9 | Hispania, Germania and the ability branches | Cover the slave-ship hatch, arena cells and drain, Meseta/Pyrenees road, Rhine crossing approaches, hillfort pits, and the Cumae, Fabrica and mine entrances and stairs. Review the relatively flat forest stretches alongside their approaches. Keep the arena fights, the family supper and existing quest gates. |
+| 9 | Hispania, Germania and the ability branches | Complete for architectural doors. Eleven held pairs cover the slave ship, arena cells, drain, hillfort pits, Cumae, Fabrica and the mine. The arena victory gate, quest actors and rewards, and family supper remain. |
+| 10 | Surface gates and open-road approaches | Prioritize the Pyrenees watch post, Rhine palisade and forest crossing, and Teutoburg–Hillfort entrance. Review named open roads and voyage connections under the exceptions below. |
 
 ## Exceptions and remaining surface approaches
 

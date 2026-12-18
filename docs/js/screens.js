@@ -1637,8 +1637,8 @@ const hispaniaTiers = {
   meseta: 'meseta-bot', mountain: 'pyrenees-bot',
 };
 
-const SHIP_HATCH = routeDoor('ship-hatch', 'stairs-up', 907, 448, 104,
-  'Go ashore with the slavers', 'emerita-arena', 'west');
+const SHIP_HATCH = { ...routeDoor('ship-hatch', 'stairs-up', 907, 448, 104,
+  'Go ashore with the slavers', 'emerita-arena', 'west'), embedded: true };
 const SLAVE_SHIP = paintedRooms('slave-ship', 'Hold of the Slave Ship', [DUNGEON_4, DUNGEON_5, DUNGEON_6], [
   [['rat', 0, 505, 730]],
   [['rat', 0, 169, 380], ['rat', 0, 626, 873]],
@@ -1652,6 +1652,7 @@ SLAVE_SHIP[2].flag.x = 773;
 
 const ARENA_CHAMPION_DEFEATED = 'arena-champion-defeated';
 const ARENA_CELLS_DOOR = {
+  embedded: true,
   ...routeDoor('arena-stairs', 'stairs-down', 939, 475, 98,
     'Descend to the arena cells', 'arena-cells-1', 'west'),
   requires: ARENA_CHAMPION_DEFEATED,
@@ -1664,7 +1665,10 @@ const EMERITA_ARENA = terrainRooms('emerita-arena', [
     ['champion', 0, 146, 852],
   ], [[270, 430], [513, 427], [756, 430]]],
 ], {
-  tiers: hispaniaTiers, doors: { 0: [ARENA_CELLS_DOOR] },
+  tiers: hispaniaTiers, doors: { 0: [
+    ARENA_CELLS_DOOR,
+    stairReturn('ship-return', 52, 475, 'Return to the slave ship', 'slave-ship', 'ship-hatch', 32),
+  ] },
   hearts: { 0: [{ id: 'emerita-arena-heart', x: 508, y: 320 }] }, flag: [107, 475],
 });
 const [arena] = EMERITA_ARENA;
@@ -1687,20 +1691,26 @@ arena.stories = [
     { requires: ARENA_CHAMPION_DEFEATED }),
 ];
 
-const ARENA_CELL_STAIRS = routeDoor('cell-stairs', 'stairs-down', 835, 462, 100,
-  'Descend to the lower cells', 'arena-cells-2', 'west');
-const ARENA_DRAIN = routeDoor('arena-drain', 'stairs-up', 828, 460, 104,
-  'Climb out to Augusta Emerita', 'emerita', 'west');
+const ARENA_CELL_STAIRS = { ...routeDoor('cell-stairs', 'stairs-down', 835, 462, 100,
+  'Descend to the lower cells', 'arena-cells-2', 'west'), embedded: true };
+const ARENA_DRAIN = { ...routeDoor('arena-drain', 'stairs-up', 828, 460, 104,
+  'Climb out to Augusta Emerita', 'emerita', 'west'), embedded: true };
 const ARENA_CELLS_UPPER = paintedRooms('arena-cells-1', 'Arena Cells · Upper Chambers', originalUpperMounds, [
-  [['gladiator', 0, 199, 423], ['gladiator', 0, 546, 835]],
+  [['gladiator', 0, 255, 423], ['gladiator', 0, 546, 835]],
   [['gladiator', 0, 169, 368], ['gladiator', 0, 414, 635], ['gladiator', 0, 704, 923]],
   [['gladiator', 0, 176, 404], ['gladiator', 0, 446, 703]],
-], [1, 535, 305], { tiers: hispaniaTiers, darkness: .24, doors: { 2: [ARENA_CELL_STAIRS] } });
+], [1, 535, 305], { tiers: hispaniaTiers, darkness: .24, doors: {
+  0: [stairReturn('arena-return', 205, 462, 'Return to the arena', 'emerita-arena', 'arena-stairs')],
+  2: [ARENA_CELL_STAIRS],
+} });
 const ARENA_CELLS_LOWER = paintedRooms('arena-cells-2', 'Arena Cells · Lower Passage', originalDeepMounds, [
-  [['rat', 0, 170, 347], ['gladiator', 0, 416, 618], ['rat', 0, 692, 881]],
+  [['rat', 0, 250, 375], ['gladiator', 0, 416, 618], ['rat', 0, 692, 881]],
   [['rat', 0, 173, 419], ['gladiator', 2, 693, 842], ['rat', 2, 857, 991]],
   [['gladiator', 0, 192, 423], ['gladiator', 0, 481, 711]],
-], [1, 539, 270], { tiers: hispaniaTiers, darkness: .36, doors: { 2: [ARENA_DRAIN] } });
+], [1, 539, 270], { tiers: hispaniaTiers, darkness: .36, doors: {
+  0: [stairReturn('cells-return', 205, 460, 'Climb to the upper cells', 'arena-cells-1', 'cell-stairs')],
+  2: [ARENA_DRAIN],
+} });
 
 const EMERITA = paintedRooms('emerita', 'Augusta Emerita', ALEXANDRIA.slice(1), [
   [],
@@ -1708,7 +1718,9 @@ const EMERITA = paintedRooms('emerita', 'Augusta Emerita', ALEXANDRIA.slice(1), 
   [['gladiator', 0, 170, 353], ['gladiator', 0, 398, 556]],
   [['gladiator', 1, 215, 421], ['gladiator', 1, 439, 599], ['gladiator', 2, 721, 909]],
   [['gladiator', 1, 314, 493], ['gladiator', 1, 531, 720], ['gladiator', 1, 757, 914]],
-], [2, 782, 250], { tiers: hispaniaTiers });
+], [2, 782, 250], { tiers: hispaniaTiers, doors: {
+  0: [stairReturn('drain-return', 205, 477, 'Return to the arena drain', 'arena-cells-2', 'arena-drain')],
+} });
 EMERITA[0].flag = { x: 90, y: 477 };
 EMERITA[0].stories = [
   hispaniaStory('emerita-cells-escape', 'Out of the Arena Cells',
@@ -1811,8 +1823,8 @@ const TEUTOBURG = paintedRooms('teutoburg', 'Saltus Teutoburgiensis', [...RHINE.
 TEUTOBURG[0].stories = [germaniaStory('teutoburg-marshes', 'The Teutoburg Marshes',
   'The wagon tracks vanish under the reeds. A narrow causeway leads through the marshes to Gibuld’s palisade. Smoke rises from the hill beyond it.')];
 
-const HILLFORT_ENTRANCE = routeDoor('pits-entrance', 'stairs-down', 939, 440, 100,
-  'Descend into the hillfort pits', 'hillfort-pits-1', 'west');
+const HILLFORT_ENTRANCE = { ...routeDoor('pits-entrance', 'stairs-down', 939, 440, 100,
+  'Descend into the hillfort pits', 'hillfort-pits-1', 'west'), embedded: true };
 const HILLFORT = paintedRooms('hillfort', 'Gibuld’s Hillfort', hillfortModels, [
   [['guard', 0, 162, 309], ['guard', 1, 358, 631], ['warrior', 2, 702, 882]],
   [['guard', 0, 149, 311], ['guard', 1, 357, 493], ['guard', 1, 511, 647], ['warrior', 2, 704, 885]],
@@ -1824,13 +1836,16 @@ HILLFORT[0].stories = [germaniaStory('gibuld-hillfort', 'Gibuld’s Hillfort',
   'Alamannic guards patrol the ramparts. From below the last watchtower you hear a child call. The stairs there lead down into the hillfort pits.')];
 HILLFORT[4].flag.x = 845;
 
-const PITS_STAIRS = routeDoor('pits-stairs', 'stairs-down', 915, 461, 98,
-  'Descend to the lower pits', 'hillfort-pits-2', 'west');
+const PITS_STAIRS = { ...routeDoor('pits-stairs', 'stairs-down', 915, 461, 98,
+  'Descend to the lower pits', 'hillfort-pits-2', 'west'), embedded: true };
 const HILLFORT_PITS_UPPER = paintedRooms('hillfort-pits-1', 'Hillfort Pits · Upper Galleries', originalLowerMounds, [
-  [['guard', 0, 177, 357], ['guard', 0, 405, 577], ['guard', 0, 617, 791], ['guard', 0, 824, 977]],
+  [['guard', 0, 266, 384], ['guard', 0, 405, 577], ['guard', 0, 617, 791], ['guard', 0, 824, 977]],
   [['guard', 0, 152, 335], ['guard', 0, 376, 550], ['guard', 0, 590, 767], ['guard', 0, 800, 963]],
   [['guard', 0, 156, 316], ['guard', 0, 355, 491], ['guard', 0, 518, 650], ['guard', 0, 680, 815]],
-], [1, 504, 259], { tiers: germaniaTiers, darkness: .28, speedScale: 1.17, doors: { 2: [PITS_STAIRS] } });
+], [1, 504, 259], { tiers: germaniaTiers, darkness: .28, speedScale: 1.17, doors: {
+  0: [stairReturn('hillfort-return', 220, 461, 'Return to Gibuld’s Hillfort', 'hillfort', 'pits-entrance')],
+  2: [PITS_STAIRS],
+} });
 HILLFORT_PITS_UPPER[0].flag = { x: 90, y: 461 };
 HILLFORT_PITS_UPPER[0].stories = [germaniaStory('hillfort-pits', 'Into the Hillfort Pits',
   'Iron rings and old chains mark the walls. The children are held below these galleries. Gibuld has gone down to the deepest chamber himself.',
@@ -1838,10 +1853,12 @@ HILLFORT_PITS_UPPER[0].stories = [germaniaStory('hillfort-pits', 'Into the Hillf
 HILLFORT_PITS_UPPER[2].flag.x = 816;
 
 const HILLFORT_PITS_LOWER = paintedRooms('hillfort-pits-2', 'Hillfort Pits · Lower Chambers', originalDeepMounds, [
-  [['guard', 0, 163, 323], ['guard', 0, 346, 486], ['guard', 0, 512, 655], ['guard', 0, 681, 824], ['guard', 0, 844, 982]],
+  [['guard', 0, 265, 343], ['guard', 0, 346, 486], ['guard', 0, 512, 655], ['guard', 0, 681, 824], ['guard', 0, 844, 982]],
   [['guard', 0, 159, 298], ['guard', 0, 316, 447], ['guard', 2, 692, 846], ['guard', 2, 858, 993]],
   [['king', 0, 235, 825]],
-], [2, 547, 256], { tiers: germaniaTiers, darkness: .4, speedScale: 1.22 });
+], [2, 547, 256], { tiers: germaniaTiers, darkness: .4, speedScale: 1.22, doors: {
+  0: [stairReturn('upper-return', 205, 460, 'Climb to the upper pits', 'hillfort-pits-1', 'pits-stairs', 50)],
+} });
 const GIBULD_CHAMBER = HILLFORT_PITS_LOWER[2];
 GIBULD_CHAMBER.stories = [
   germaniaStory('gibuld-defeated', 'King Gibuld Falls',
@@ -1891,13 +1908,13 @@ function questNpc(id, x, y, w, label, details) {
 }
 
 function returnDoor(kind, x, y, w, label, level, entry) {
-  return { ...routeDoor('return', kind, x, y, w, label, level, entry), returnToOrigin: true };
+  return { ...routeDoor('return', kind, x, y, w, label, level, entry), embedded: true, returnToOrigin: true };
 }
 
-const CUMAE_ROAD = roadSign('cumae-road', 600, 448, 'Follow the road to Cumae', { level: 'sibyl-cave-1', entry: 'west' });
+const CUMAE_ROAD = { ...roadSign('cumae-road', 600, 448, 'Follow the road to Cumae', { level: 'sibyl-cave-1', entry: 'west' }), embedded: true };
 FIELDS_2.doors.push(CUMAE_ROAD);
-const SIBYL_DESCENT = routeDoor('sibyl-descent', 'stairs-down', 808, 462, 88,
-  'Descend to the Sibyl’s chamber', 'sibyl-cave-2', 'west');
+const SIBYL_DESCENT = { ...routeDoor('sibyl-descent', 'stairs-down', 808, 462, 88,
+  'Descend to the Sibyl’s chamber', 'sibyl-cave-2', 'west'), embedded: true };
 const SIBYL = questNpc('sibyl-npc', 811, 461, 80, 'Speak with the Sibyl',
   { story: ABILITIES.ward.story });
 const caveTiers = { cave: 'sibyl-cave-bot' };
@@ -1919,7 +1936,7 @@ const SIBYL_LOWER = paintedRooms('sibyl-cave-2', 'Cave of the Sibyl · Lower Gal
 } });
 SIBYL_LOWER[2].stories = [SIBYL.story];
 
-const FABRICA_GATE = roadSign('fabrica-gate', 671, 477, 'Enter the imperial Fabrica', { level: 'fabrica', entry: 'west' });
+const FABRICA_GATE = { ...roadSign('fabrica-gate', 671, 477, 'Enter the imperial Fabrica', { level: 'fabrica', entry: 'west' }), embedded: true };
 TREVERORUM[0].doors.push(FABRICA_GATE);
 const SMITH_REQUEST = {
   id: 'fabrica-iron-request', title: 'Iron for the Fabrica', onTalk: true,
@@ -1941,10 +1958,10 @@ const FABRICA = screen('fabrica-1', ALEXANDRIA[1].solids, [], { max: 0, lanes: [
 FABRICA.stories = [SMITH_REQUEST, SMITH_REWARD];
 FABRICA.flag = { x: 927, y: 477 };
 
-const MINE_ROAD = roadSign('mine-road', 598, 452, 'Enter the Hercynian iron mine', { level: 'mine-1', entry: 'west' });
+const MINE_ROAD = { ...roadSign('mine-road', 598, 452, 'Enter the Hercynian iron mine', { level: 'mine-1', entry: 'west' }), embedded: true };
 SILVA_HERCYNIA[1].doors.push(MINE_ROAD);
-const MINE_DESCENT = routeDoor('mine-descent', 'stairs-down', 815, 461, 92,
-  'Descend to the iron seam', 'mine-2', 'west');
+const MINE_DESCENT = { ...routeDoor('mine-descent', 'stairs-down', 815, 461, 92,
+  'Descend to the iron seam', 'mine-2', 'west'), embedded: true };
 const mineTiers = { miner: 'mine-bot' };
 const MINE_UPPER = paintedRooms('mine-1', 'Hercynian Mine · Upper Workings', originalLowerMounds, [
   [['miner', 0, 319, 491], ['miner', 0, 523, 717], ['miner', 0, 763, 948]],
@@ -2161,13 +2178,13 @@ export const LEVELS = {
     'wall', 'wall'),
   'slave-ship': terrainLevel(SLAVE_SHIP, 'Hold of the Slave Ship', 'wall', 'wall', { exitDoor: SHIP_HATCH }),
   'emerita-arena': terrainLevel(EMERITA_ARENA, 'Amphitheatre of Augusta Emerita',
-    { level: 'slave-ship', entry: 'ship-hatch' }, 'wall', { exitDoor: ARENA_CELLS_DOOR }),
+    'wall', 'wall', { exitDoor: ARENA_CELLS_DOOR }),
   'arena-cells-1': terrainLevel(ARENA_CELLS_UPPER, 'Arena Cells · Upper Chambers',
-    { level: 'emerita-arena', entry: 'arena-stairs' }, 'wall', { exitDoor: ARENA_CELL_STAIRS }),
+    'wall', 'wall', { exitDoor: ARENA_CELL_STAIRS }),
   'arena-cells-2': terrainLevel(ARENA_CELLS_LOWER, 'Arena Cells · Lower Passage',
-    { level: 'arena-cells-1', entry: 'cell-stairs' }, 'wall', { exitDoor: ARENA_DRAIN }),
+    'wall', 'wall', { exitDoor: ARENA_DRAIN }),
   emerita: terrainLevel(EMERITA, 'Augusta Emerita',
-    { level: 'arena-cells-2', entry: 'arena-drain' }, { level: 'iter-emerita', entry: 'west' }),
+    'wall', { level: 'iter-emerita', entry: 'west' }),
   'iter-emerita': terrainLevel(ITER_EMERITA, 'Iter ab Emerita Asturicam',
     { level: 'emerita', entry: 'east' }, { level: 'pyrenaei', entry: 'west' }),
   pyrenaei: terrainLevel(PYRENAEI, 'Pyrenaei Montes',
@@ -2183,9 +2200,9 @@ export const LEVELS = {
   hillfort: terrainLevel(HILLFORT, 'Gibuld’s Hillfort', { level: 'teutoburg', entry: 'east' }, 'wall',
     { exitDoor: HILLFORT_ENTRANCE }),
   'hillfort-pits-1': terrainLevel(HILLFORT_PITS_UPPER, 'Hillfort Pits · Upper Galleries',
-    { level: 'hillfort', entry: 'pits-entrance' }, 'wall', { exitDoor: PITS_STAIRS }),
+    'wall', 'wall', { exitDoor: PITS_STAIRS }),
   'hillfort-pits-2': terrainLevel(HILLFORT_PITS_LOWER, 'Hillfort Pits · Lower Chambers',
-    { level: 'hillfort-pits-1', entry: 'pits-stairs' }, 'wall'),
+    'wall', 'wall'),
   villa: terrainLevel(VILLA, 'The Family Villa', { level: 'fields', entry: 'villa-road' }, 'wall'),
   'sibyl-cave-1': terrainLevel(SIBYL_UPPER, 'Cave of the Sibyl · Upper Galleries', 'wall', 'wall',
     { exitDoor: SIBYL_DESCENT }),
