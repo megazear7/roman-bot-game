@@ -58,7 +58,9 @@ checkLink(START, 'start');
 const start = LEVELS[START.level].entries[START.entry];
 const firstScreen = screenAt(LEVELS[START.level], start.screen);
 assert(firstScreen.introStory, 'the start screen needs an intro story');
-assert.equal(INTRO_BACKGROUND_SCREEN, screenAt(LEVELS.rome, 2), 'prologue backdrop must use the third Rome screen');
+const thirdRomeScreen = screenAt(LEVELS.rome, 2);
+assert.equal(INTRO_BACKGROUND_SCREEN.background, M.backgrounds['rome-3'], 'prologue uses the original Rome art');
+assert.equal(INTRO_BACKGROUND_SCREEN.solids, thirdRomeScreen.solids, 'prologue uses Rome street footing');
 const intro = createIntro(firstScreen.introStory);
 assert(intro.x >= PLAYER_W / 2 && intro.x <= W - PLAYER_W / 2,
   'prologue spawn must fit on the street');
@@ -67,19 +69,26 @@ assert(INTRO_IMPACT_X >= PLAYER_W / 2 && INTRO_IMPACT_X < INTRO_GEAR_X && INTRO_
 assert.equal(intro.y, INTRO_BACKGROUND_SCREEN.respawn.right.y, 'intro feet must align with the painted street');
 const storyIds = new Set();
 const placedItems = new Set();
+const bowLocations = new Set(['dungeon2-3', 'alps-heights-6']);
 for (const sc of SCREENS) {
   if (sc.introStory) assert.equal(sc, firstScreen, 'intro story belongs on the start screen');
   const stories = [...(sc.stories ?? [])];
   if (sc.introStory) stories.push(sc.introStory);
   for (const item of sc.items ?? []) {
     const { id, x, y, story } = item;
-    assert(Object.hasOwn(ITEMS, id) && !placedItems.has(id), `${sc.id}: unknown or repeated item ${id}`);
+    const duplicate = placedItems.has(id);
+    if (id === 'bow-kit') {
+      assert(bowLocations.delete(sc.id), `${sc.id}: unexpected bow cache`);
+      assert.equal(story, ABILITIES.bow.story);
+    } else {
+      assert(Object.hasOwn(ITEMS, id) && !duplicate, `${sc.id}: unknown or repeated item ${id}`);
+    }
     placedItems.add(id);
     assert(x >= sc.bounds.left && x <= sc.bounds.right && y >= 0 && y <= H,
       `${sc.id}: invalid item position ${id}`);
     assert(canReachPickup(sc, p => touchesItem(p, item)), `${sc.id}: unreachable item ${id}`);
     console.log(`PASS ${sc.id} item ${id}, reachable by jumping`);
-    if (story) stories.push(story);
+    if (story && !duplicate) stories.push(story);
   }
   for (const { id, title, text, at, checkpoint, awards, awardsAbility, consumes } of stories) {
     assert([id, title, text].every(value => typeof value === 'string' && value.trim()),
@@ -97,6 +106,7 @@ for (const sc of SCREENS) {
     }
   }
 }
+assert.equal(bowLocations.size, 0, 'both bow caches must be reachable');
 console.log('PASS story data, prologue backdrop and street footing');
 const levelsWithoutHearts = new Set([
   'armor-cave', 'alexandria', 'pyramids', 'pyramid-d1', 'pyramid-d3', 'burial-mounds-1', 'pict-village', 'villa', 'fabrica',
@@ -243,10 +253,13 @@ assert.deepEqual(heights.edges, {
   left: 'wall', right: 'wall',
 });
 checkStairReturn(heights, 'caves-return', { level: alps.id, entry: 'stairs-up' });
-checkStairReturn(gaul, 'alpine-return', { level: heights.id, entry: 'east' });
+assert.equal(gaul.edges.left, 'wall');
+const alpineRoadReturn = screenAt(gaul, 0).doors.find(door => door.id === 'alpine-return');
+assert(alpineRoadReturn?.kind === 'sign' && !alpineRoadReturn.embedded && alpineRoadReturn.returnToOrigin);
+assert.deepEqual(alpineRoadReturn.target, { level: heights.id, entry: 'east' });
 assert.equal(gaul.edges.right, 'wall');
 const gaulPassage = screenAt(heights, heights.screens.length - 1).doors.find(door => door.id === 'gaul-passage');
-assert(gaulPassage.embedded);
+assert(gaulPassage.kind === 'sign' && !gaulPassage.embedded);
 assert.deepEqual(gaulPassage.target, { level: gaul.id, entry: 'west' });
 assert.equal(heights.entries.east.screen, 5);
 assert.equal(gaul.entries.west.screen, 0);

@@ -60,18 +60,14 @@ export function createMenu({ saves, actions }) {
       const newGame = button(main ? 'New Game' : 'Start a New Game',
         () => launch(actions.newGame), { primary: main && !latest });
       const loadGame = button('Load Game', () => change('saves'), { disabled: main && !latest });
+      const settings = button('Settings', () => change('settings'));
       const buttons = main
-        ? [latest && button('Continue', () => load(latest), { primary: true }), newGame, loadGame].filter(Boolean)
+        ? [latest && button('Continue', () => load(latest), { primary: true }), newGame, loadGame, settings].filter(Boolean)
         : [button('Resume', close, { primary: true }), newGame, loadGame,
             button('Main Menu', () => change('home', () => {
               actions.main();
               mode = 'main';
             }))];
-      const sound = button(`Sound ${actions.muted() ? 'Off' : 'On'}`, () => {
-        const muted = !actions.muted();
-        actions.setMuted(muted);
-        sound.textContent = `Sound ${muted ? 'Off' : 'On'}`;
-      }, { quiet: true });
       const journal = !main && button('Journal', () => change('journal'));
       const abilities = !main && button('Abilities', () => change('abilities'));
       if (!main) {
@@ -82,12 +78,41 @@ export function createMenu({ saves, actions }) {
           group('menu-score-stat', text('dt', 'Coins'), text('dd', coins)));
         content.append(stats);
       }
-      content.append(group('menu-actions', ...buttons), group('menu-footer',
-        ...[journal, abilities, button('Controls', () => change('help'), { quiet: true }), sound].filter(Boolean)));
+      content.append(group('menu-actions', ...buttons));
+      if (!main) content.append(group('menu-footer', journal, abilities, settings));
+    } else if (page === 'settings') {
+      heading.textContent = 'Settings';
+      content.append(group('menu-actions', button('Sound', () => change('sound')),
+        button('Controls', () => change('help'))),
+        group('menu-footer', button('Back', () => change('home'), { quiet: true })));
+    } else if (page === 'sound') {
+      heading.textContent = 'Sound';
+      const label = text('label', 'Volume');
+      const slider = document.createElement('input');
+      slider.type = 'range';
+      slider.id = label.htmlFor = 'sound-volume';
+      slider.min = '0';
+      slider.max = '100';
+      slider.step = '1';
+      slider.value = String(Math.round(actions.volume() * 100));
+      const value = text('output', '');
+      const showVolume = () => {
+        value.textContent = `${slider.value}%`;
+        slider.setAttribute('aria-valuetext', value.textContent);
+      };
+      showVolume();
+      slider.addEventListener('input', () => {
+        actions.setVolume(Number(slider.value) / 100);
+        showVolume();
+      });
+      content.append(group('sound-level', label, value, slider),
+        group('menu-footer', button('Back', () => change('settings'), { quiet: true })));
     } else if (page === 'abilities') {
       heading.textContent = 'Abilities';
       const list = group('ability-list');
       const abilities = actions.abilities();
+      const showShortcuts = !navigator.maxTouchPoints && matchMedia('(pointer: fine)').matches &&
+        !matchMedia('(any-pointer: coarse)').matches;
       const choices = [];
       const syncChoices = () => {
         const equipped = actions.abilities();
@@ -102,7 +127,8 @@ export function createMenu({ saves, actions }) {
         image.src = icon.src;
         image.alt = '';
         const buttons = ['Q', 'R'].map((key, slot) => {
-          const control = button(`Slot ${slot + 1} · ${key}`, () => {
+          const hint = showShortcuts ? ` · ${key}` : '';
+          const control = button(`Slot ${slot + 1}${hint}`, () => {
             const selected = actions.abilities().some(ability => ability.id === id && ability.slot === slot);
             if (actions.slotAbility(selected ? null : id, slot)) syncChoices();
           });
@@ -179,9 +205,9 @@ export function createMenu({ saves, actions }) {
       content.append(
         text('p', 'On touch, drag the stick to move, pull it up to jump, and tap the playfield to slash.'),
         text('p', 'On keyboard, use A/D or ←/→ to move, W/↑/Space to jump, J/V to slash, I for inventory, and Escape for the menu.'),
-        text('p', 'Hold a slotted ability button, or hold Q for slot 1 and R for slot 2.'),
+        text('p', 'Hold a slotted ability button until the ring fills. Choose your slots in Menu → Abilities.'),
         text('p', 'At doors and flags, hold the target, its ring, or the right half of the playfield. On keyboard, hold E, S or ↓.'),
-        group('menu-footer', button('Back', () => change('home'), { quiet: true })));
+        group('menu-footer', button('Back', () => change('settings'), { quiet: true })));
     }
     notice();
     focus.focus({ preventScroll: true });
@@ -258,10 +284,11 @@ export function createMenu({ saves, actions }) {
       if (root.hidden) openPause();
       else if (page === 'confirm') change('saves');
       else if (page === 'parchment') change('journal');
+      else if (page === 'sound' || page === 'help') change('settings');
       else if (page !== 'home') change('home');
       else if (mode === 'pause') close();
     } else if (!root.hidden && event.key === 'Tab') {
-      const buttons = [...content.querySelectorAll('button:not([disabled])')];
+      const buttons = [...content.querySelectorAll('button:not([disabled]), input:not([disabled])')];
       const index = buttons.indexOf(document.activeElement);
       if (index < 0 || (event.shiftKey ? index === 0 : index === buttons.length - 1)) {
         event.preventDefault();

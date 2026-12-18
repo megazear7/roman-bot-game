@@ -4,7 +4,7 @@ import { RUN_SPEED } from './world.js';
 import { ITEMS } from './items.js';
 import { INTRO_FADE, INTRO_GEAR_X, INTRO_IMPACT_X, introAllowsMovement, introSceneVisible } from './intro.js';
 import { CHILD_SPRITES } from './screens.js';
-import { abilityEffectRemaining, W, H, PLAYER_H, MAX_LIVES, floatingHeartY, ATTACK, WOUNDED_DURATION, EDGE_HOLD, FLAG_HEIGHT, nearbyDoor, nearbyHoldTarget, doorPromptLabel, ringY, easeSlide, heartIsShielded, playerIsStill, COIN_LOSS_DURATION, VOYAGE_DURATION, CAPTURE_DURATION } from './game.js';
+import { abilityEffectRemaining, W, H, PLAYER_H, MAX_LIVES, floatingHeartY, ATTACK, WOUNDED_DURATION, EDGE_HOLD, FLAG_HEIGHT, doorIsVisible, nearbyDoor, nearbyHoldTarget, doorPromptLabel, holdPromptPosition, easeSlide, heartIsShielded, playerIsStill, COIN_LOSS_DURATION, VOYAGE_DURATION, CAPTURE_DURATION } from './game.js';
 
 const COIN_SIZE = 50; // world px
 const HEART_SIZE = 88; // includes room for the pickup animation around the heart
@@ -51,7 +51,7 @@ export function render(ctx, g, img, view, input) {
   }
   const target = nearbyHoldTarget(g);
   const prompt = target || nearbyDoor(g);
-  if (prompt) drawHoldPrompt(ctx, prompt, !!target, g.doorProgress, input.showKeys, doorPromptLabel(g, prompt));
+  if (prompt) drawHoldPrompt(ctx, holdPromptPosition(prompt, view), !!target, g.doorProgress, input.showKeys, doorPromptLabel(g, prompt));
   ctx.restore();
 
   // ---- screen space (CSS px)
@@ -83,7 +83,7 @@ export function render(ctx, g, img, view, input) {
   }
 }
 
-function drawArrow(ctx, { x, y, dir }) {
+function drawArrow(ctx, { x, y, dir, damage }) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(dir, 1);
@@ -97,7 +97,7 @@ function drawArrow(ctx, { x, y, dir }) {
   ctx.strokeStyle = '#ffd087';
   ctx.lineWidth = 3;
   ctx.stroke();
-  ctx.fillStyle = '#fff4cc';
+  ctx.fillStyle = damage === 2 ? '#82fff1' : '#fff4cc';
   ctx.beginPath();
   ctx.moveTo(0, 0);
   ctx.lineTo(-10, -5);
@@ -148,8 +148,12 @@ function drawScreen(ctx, g, img, { screen, coins, hearts, enemies }, offset) {
   const doors = screen.port && g.unlockedRoutes.has('coastal-travel')
     ? [...screen.doors, screen.port] : screen.doors;
   for (const door of doors) {
-    if (door.embedded) continue;
+    if (door.embedded || !doorIsVisible(g, door)) continue;
     const { kind, x } = door;
+    // The nearby travel post doubles as the region marker. Keep the
+    // original place-name prompt without drawing two identical posts.
+    if (kind === 'sign' && !door.target && screen.doors.some(other =>
+      other.kind === 'sign' && other.target && Math.abs(other.x - x) < 100 && doorIsVisible(g, other))) continue;
     const { y, w, h } = door.painting ?? door;
     if (!img[kind]) continue; // a debug teleport can precede decoding
     ctx.fillStyle = 'rgba(54, 29, 15, .32)';
@@ -418,16 +422,12 @@ function drawFlag(ctx, { x, y }, saved) {
   ctx.stroke();
 }
 
-function drawHoldPrompt(ctx, prompt, holdable, progress, showKeys, label = 'Set checkpoint') {
-  const { x } = prompt;
-  const cy = ringY(prompt);
+function drawHoldPrompt(ctx, { x, y: cy, beside }, holdable, progress, showKeys, label = 'Set checkpoint') {
   ctx.save();
   ctx.font = 'bold 19px system-ui, sans-serif';
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'center';
   const width = Math.ceil(ctx.measureText(label).width) + 32;
-  // Put the label beside high rings to leave room below the HUD.
-  const beside = holdable && cy < 145;
   const start = beside ? (x < W / 2 ? x + 30 : x - width - 30) : x - width / 2;
   const left = Math.max(8, Math.min(W - width - 8, Math.round(start)));
   const top = cy - (holdable && !beside ? 68 : 19);

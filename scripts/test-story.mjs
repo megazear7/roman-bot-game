@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import M from '../docs/js/asset-manifest.js';
 import {
   beginIntro, captureProgress, createGame, dismissStory, goToLevel, nearbyHoldTarget, reopenStory, replayableStory,
   restoreProgress, skipIntro, startGame, travelEdge, update,
@@ -428,12 +429,14 @@ test('the parchment keeps keyboard input and focus until its closing animation f
   assert.deepEqual(events, ['pause', 'dismiss', 'resume', 'gameplay']);
 });
 
-test('the prologue uses Rome’s third background and walking across the flat street starts normal play', () => {
+test('the prologue uses the original Rome artwork and walking across the flat street starts normal play', () => {
   const game = gameWithProgress({ introDone: false });
   assert(beginIntro(game));
   assert(!beginIntro(game));
   const thirdRomeScreen = screenAt(LEVELS.rome, 2);
-  assert.equal(INTRO_BACKGROUND_SCREEN, thirdRomeScreen);
+  assert.equal(INTRO_BACKGROUND_SCREEN.background, M.backgrounds['rome-3']);
+  assert.equal(thirdRomeScreen.background, M.backgrounds['rome-3-ruined-gate']);
+  assert.equal(INTRO_BACKGROUND_SCREEN.solids, thirdRomeScreen.solids);
   assert.equal(game.screen, startingScreen);
   const streetY = thirdRomeScreen.solids.at(-1).top;
   assert(introSceneVisible(game.intro));

@@ -4,7 +4,7 @@ import test from 'node:test';
 import M from '../docs/js/asset-manifest.js';
 import { ENEMY_TIERS } from '../docs/js/enemy-tiers.js';
 import {
-  captureProgress, createGame, dismissStory, goToLevel, nearbyHoldTarget, reopenStory,
+  captureProgress, createGame, dismissStory, goToLevel, doorIsVisible, nearbyDoor, nearbyHoldTarget, reopenStory,
   restoreProgress, startGame, travelDoor, travelEdge, update,
 } from '../docs/js/game.js';
 import { drawStoryIllustration } from '../docs/js/render.js';
@@ -319,7 +319,16 @@ test('Gibuld falls once, the rescue and victory save, and the family villa stays
   assert(!flags.some(flag => other.unlockedRoutes.has(flag)));
   assert(!seen(other).slice(6).length);
   assert(goToLevel(other, 'fields', 'villa-road'));
+  const villaRoad = other.screen.doors.find(d => d.id === 'villa-road');
+  stand(other, villaRoad);
+  assert(!doorIsVisible(other, villaRoad));
+  assert(!nearbyDoor(other) && !nearbyHoldTarget(other));
   assert(!travelDoor(other, 'villa-road'));
+  other.unlockedRoutes.add('villa-arrived');
+  assert(doorIsVisible(other, villaRoad));
+  assert.equal(nearbyDoor(other), villaRoad);
+  assert.equal(nearbyHoldTarget(other), villaRoad);
+  other.unlockedRoutes.delete('villa-arrived');
   assert(goToLevel(other, 'hillfort-pits-2', 'west'));
   edge(other, 'right', 'hillfort-pits-2-2');
   edge(other, 'right', 'hillfort-pits-2-3');

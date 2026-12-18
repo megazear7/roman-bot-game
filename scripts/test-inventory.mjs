@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  beginIntro, buyAbility, buyService, canBuyAbility, captureProgress, closeInteraction, createGame, giveItem, goToLevel, handoffItem, nearbyHoldTarget, removeItem,
+  beginIntro, buyAbility, buyService, canBuyAbility, captureProgress, closeInteraction, createGame, dismissStory, giveItem, goToLevel, handoffItem, nearbyHoldTarget, removeItem,
   restoreProgress, skipIntro, startGame, travelDoor, travelEdge, update,
 } from '../docs/js/game.js';
 import { createInventoryDialog, createTradeDialog } from '../docs/js/inventory.js';
@@ -132,7 +132,13 @@ test('real inputs reach the Grail from Rome and pickup is permanent after handof
   ]) {
     while (true) {
       peaceful(g);
-      for (const controls of planCrossing(g.screen, g.player, 1)) tick(g, controls);
+      for (const controls of planCrossing(g.screen, g.player, 1)) {
+        tick(g, controls);
+        if (g.story?.awardsAbility === 'bow') {
+          assert.equal(g.screen.id, 'dungeon2-3');
+          assert(dismissStory(g));
+        }
+      }
       if (g.screen.id === last) break;
       for (let i = 0; i < 5 / STEP && !g.slide; i++) tick(g, { moveX: 1 });
       assert(g.slide, `east exit of ${g.screen.id}`);
@@ -159,9 +165,9 @@ test('real inputs reach the Grail from Rome and pickup is permanent after handof
   assert(g.texts.some(label => label.life > 0 && label.text === 'Holy Grail'));
   const saved = createSaveStore(storage).load(slot).progress;
   assert.deepEqual(saved.inventory, [grailId]);
-  assert.deepEqual(saved.collectedItems, [grailId]);
-  assert.deepEqual(saved.storiesSeen, ['holy-grail-found']);
-  assert.deepEqual(journalEntries(g.storiesSeen), [g.story]);
+  assert.deepEqual(saved.collectedItems, ['bow-kit', grailId]);
+  assert.deepEqual(saved.storiesSeen, ['ability-bow-learned', 'holy-grail-found']);
+  assert.deepEqual(journalEntries(g.storiesSeen).map(story => story.id), saved.storiesSeen);
   assert.equal(saves.load(otherSlot).progress.inventory, undefined);
 
   restoreProgress(g, saved);
@@ -171,14 +177,14 @@ test('real inputs reach the Grail from Rome and pickup is permanent after handof
   assert(!handoffItem(g, npc, grailId));
   const afterHandoff = createSaveStore(storage).load(slot).progress;
   assert.deepEqual(afterHandoff.inventory, []);
-  assert.deepEqual(afterHandoff.collectedItems, [grailId]);
+  assert.deepEqual(afterHandoff.collectedItems, ['bow-kit', grailId]);
   restoreProgress(g, { ...afterHandoff, lives: 0 });
   startGame(g);
   assert(goToLevel(g, 'dungeon3', abyssEnd));
   jump(g);
   assert(!g.inventory.has(grailId) && !g.story);
   assert(g.collectedItems.has(grailId));
-  assert.deepEqual(journalEntries(g.storiesSeen).map(({ title }) => title), ['The Holy Grail!']);
+  assert.deepEqual(journalEntries(g.storiesSeen).map(({ title }) => title), ['Bow & Arrow', 'The Holy Grail!']);
 
   g.onProgress = () => saves.update(otherSlot, captureProgress(g));
   restoreProgress(g, saves.load(otherSlot).progress);
@@ -313,7 +319,7 @@ test('inventory takes focus and keeps gameplay keys blocked through closing', as
 
 test('merchant and coastal dialogs hold input through their opening and closing fades', async t => {
   const animations = [];
-  const ids = ['dialog', 'panel', 'heading', 'description', 'balance', 'heal', 'repair', 'accept', 'close', 'destinations'];
+  const ids = ['dialog', 'panel', 'heading', 'description', 'balance', 'heal', 'arrow', 'repair', 'accept', 'close', 'destinations'];
   const elements = Object.fromEntries(ids.map(id => [`trade-${id}`, Object.assign(new EventTarget(), {
     hidden: id === 'dialog',
     children: [],

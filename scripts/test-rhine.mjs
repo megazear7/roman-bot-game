@@ -47,7 +47,8 @@ test('the Rhine has five registered screens, paired trail signs and a final pali
     assert.equal(!!screen.flag, i === 4, id);
   }
   const last = screenAt(rhine, 4);
-  assert(last.doors.find(door => door.id === 'rhine-landing').embedded);
+  const landing = last.doors.find(door => door.id === 'rhine-landing');
+  assert(landing.kind === 'sign' && !landing.embedded);
   assert(last.flag.x < last.bounds.right && last.bounds.right < W);
   for (const [from, index, id, to, entry] of [
     [gaul, 5, 'rhine-trail', rhine, 'gaul-trail'],

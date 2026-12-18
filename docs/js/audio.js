@@ -4,13 +4,20 @@ import M from './asset-manifest.js';
 let ac = null;
 let output;
 let muted = false;
+let volume = 1;
 let paused = false;
 const gainLife = { ...M.gainLife };
 const swordSwipes = M.swordSwipes.map(src => ({ src }));
 let lastSwipe;
 
 function syncVolume() {
-  if (output) output.gain.value = muted || paused ? 0 : 1;
+  if (output) output.gain.value = muted || paused ? 0 : volume;
+}
+
+export function setVolume(value) {
+  if (!Number.isFinite(value)) return;
+  volume = Math.max(0, Math.min(1, value));
+  syncVolume();
 }
 
 export function setMuted(value) {

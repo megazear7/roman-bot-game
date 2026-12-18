@@ -230,28 +230,44 @@ test('a legacy ability migrates to slot 1 and both slots retain independent time
   assert.equal(g.secondSlottedAbility, null, 'duplicate saved choices are repaired');
 });
 
-test('the free early bow pickup teaches and equips the ability once under the original save', () => {
-  const g = game({ coinCount: 37, storiesSeen: ['fields-northbound'] });
-  assert(goToLevel(g, 'fields', 'west'));
-  safe(g);
-  stand(g, { x: 319, y: 333 });
-  for (let i = 0; i < 90 && !g.story; i++) frames(g, 1, { moveX: -1 });
-  assert.equal(g.story?.id, ABILITIES.bow.story.id);
-  assert.equal(g.coinCount, 37);
-  assert.equal(g.slottedAbility, 'bow');
-  assert(!g.inventory.has('bow-kit'));
-  const saved = JSON.parse(JSON.stringify(captureProgress(g)));
-  restoreProgress(g, saved);
-  safe(g);
-  stand(g, { x: 260, y: 333 });
-  frames(g, 1);
-  assert.equal(g.story, null);
-  assert.deepEqual([...g.ownedAbilities], ['bow']);
-  assert(g.collectedItems.has('bow-kit'));
-  assert.equal(journalEntries(g.storiesSeen).filter(entry => entry.id === ABILITIES.bow.story.id).length, 1);
+test('both alternative bow caches share one free grant and one Journal entry across reloads', () => {
+  const spots = [['dungeon2', 2, 491, 317], ['alps-heights', 5, 155, 350]];
+  assert.deepEqual(SCREENS.filter(s => s.items?.some(i => i.id === 'bow-kit')).map(s => s.id),
+    ['dungeon2-3', 'alps-heights-6']);
+  function approach(g, [level, screen, x, y]) {
+    assert(goToLevel(g, level, { screen, x: x - 54, y, facing: 'right' }));
+    safe(g);
+    for (let i = 0; i < 90 && !g.story && g.player.x < x; i++) frames(g, 1, { moveX: 1 });
+  }
+  for (const first of spots) {
+    const g = game({ coinCount: 37 });
+    approach(g, first);
+    assert.equal(g.story?.id, ABILITIES.bow.story.id);
+    assert.equal(g.coinCount, 37);
+    assert.equal(g.slottedAbility, 'bow');
+    assert.equal(g.arrows, 10);
+    assert(!g.inventory.has('bow-kit'));
+    restoreProgress(g, JSON.parse(JSON.stringify(captureProgress(g))));
+    for (const spot of spots) {
+      approach(g, spot);
+      assert.equal(g.story, null);
+      assert.deepEqual([...g.ownedAbilities], ['bow']);
+      assert(g.collectedItems.has('bow-kit'));
+    }
+    assert.equal(journalEntries(g.storiesSeen).filter(entry => entry.id === ABILITIES.bow.story.id).length, 1);
+  }
+  const old = game({ ownedAbilities: ['ward', 'bow'], slottedAbility: 'ward', secondSlottedAbility: 'bow',
+    abilityTimers: { bow: 4 }, storiesSeen: ['fields-northbound', ABILITIES.bow.story.id] });
+  assert(old.collectedItems.has('bow-kit'));
+  assert.equal(old.secondSlottedAbility, 'bow');
+  assert.equal(old.abilityTimers.bow, 4);
+  for (const spot of spots) {
+    approach(old, spot);
+    assert(!old.story && old.abilityTimers.bow > 2);
+  }
 });
 
-test('a completed bow hold sends one forward shot with exactly twenty seconds of recharge', () => {
+test('a completed bow hold sends one forward shot with exactly five seconds of recharge', () => {
   const g = game({ ownedAbilities: ['ward', 'bow'], slottedAbility: 'ward', secondSlottedAbility: 'bow',
     storiesSeen: ['fields-northbound'] });
   assert(goToLevel(g, 'fields', 'west'));
@@ -263,7 +279,8 @@ test('a completed bow hold sends one forward shot with exactly twenty seconds of
   frames(g, 1);
   const hold = { slot: 1 };
   frames(g, holdFrames, { abilityPress: hold });
-  assert.equal(g.abilityTimers.bow, 20);
+  assert.equal(g.abilityTimers.bow, 5);
+  assert.equal(g.arrows, 9);
   assert(g.arrow?.x > g.player.x);
   seconds(g, 1, { abilityPress: hold });
   assert.equal(target.hp, 7);
@@ -275,14 +292,14 @@ test('a completed bow hold sends one forward shot with exactly twenty seconds of
   restoreProgress(g, state);
   safe(g);
   assert.equal(g.secondSlottedAbility, 'bow');
-  frames(g, Math.round(19 / STEP) - 1, { abilityPress: hold });
+  frames(g, Math.round(4 / STEP) - 1, { abilityPress: hold });
   assert(!canActivateAbility(g, 1));
   frames(g, 1, { abilityPress: hold });
   assert(canActivateAbility(g, 1));
   assert.equal(g.arrow, null, 'a hold started during recharge needs a fresh press');
   frames(g, 1);
   frames(g, holdFrames, { abilityPress: { slot: 1 } });
-  assert.equal(g.abilityTimers.bow, 20);
+  assert.equal(g.abilityTimers.bow, 5);
 });
 
 test('bow shots miss behind the hero and stop at raised terrain', () => {
@@ -293,11 +310,12 @@ test('bow shots miss behind the hero and stop at raised terrain', () => {
   g.player.dir = -1;
   const behind = enemyAt(g, 416, 333);
   frames(g, holdFrames, { abilityPress: {} });
+  assert.equal(g.arrows, 9);
   assert(g.arrow?.x < g.player.x);
   seconds(g, 1);
   assert.equal(behind.hp, 8);
   assert.equal(g.arrow, null);
-  seconds(g, 19);
+  seconds(g, 4);
 
   assert(goToLevel(g, 'hadrians-wall', { screen: 1, x: 220, y: 438, facing: 'right' }));
   safe(g);
@@ -311,6 +329,9 @@ test('bow shots miss behind the hero and stop at raised terrain', () => {
 test('the Sibyl awards the Ward, which blocks contact and fall damage for exactly 20 seconds', () => {
   const g = game();
   assert(goToLevel(g, 'fields', 'cumae-road'));
+  const road = g.screen.doors.find(door => door.id === 'cumae-road');
+  assert.equal(road.kind, 'sign');
+  assert(!road.embedded);
   holdDoor(g, 'cumae-road');
   finishTravel(g, 'sibyl-cave-1-1');
   edge(g, 'right', 'sibyl-cave-1-2');
@@ -547,4 +568,62 @@ test('side-quest backgrounds and ability sprites ship with final art', () => {
       assert.deepEqual([bytes.readUInt16LE(26) & 0x3fff, bytes.readUInt16LE(28) & 0x3fff], [960, 540], name);
     }
   }
+});
+
+test('old quivers migrate once, keep empty slots empty and spend only on completed shots', () => {
+  const g = game({ ownedAbilities: ['bow'], slottedAbility: 'bow', abilityTimers: { bow: 17 } });
+  assert.equal(g.abilityTimers.bow, 5);
+  assert.equal(g.arrows, 10);
+  restoreProgress(g, { ...captureProgress(g), arrows: 1, abilityTimers: {} });
+  safe(g);
+  frames(g, holdFrames - 1, { abilityPress: { slot: 0 } });
+  frames(g, 1);
+  assert.equal(g.arrows, 1);
+  frames(g, holdFrames, { abilityPress: { slot: 0 } });
+  assert.equal(g.arrows, 0);
+  restoreProgress(g, captureProgress(g));
+  safe(g);
+  seconds(g, 6);
+  frames(g, holdFrames, { abilityPress: { slot: 0 } });
+  assert(!g.arrow && !canActivateAbility(g) && !g.abilityTimers.bow);
+  assert.equal(g.arrows, 0);
+  assert.equal(game({ ownedAbilities: ['bow'], arrows: 23 }).arrows, 10);
+});
+
+test('shops sell one arrow at a time, charge exactly five coins and respect capacity', () => {
+  const g = game({ ownedAbilities: ['bow'], arrows: 9, coinCount: 11 });
+  assert(!buyService(g, 'arrow'));
+  for (const [level, screen, id] of [['fields', 2, 'merchant'], ['emerita', 0, 'merchant'],
+    ['alexandria', 1, 'merchant'], ['gaul-coast', 4, 'avitus'], ['fabrica', 0, 'smith-npc']]) {
+    const shop = screenAt(LEVELS[level], screen).doors.find(d => d.id === id)?.shop;
+    assert(shop, level);
+    g.interaction = { ...shop, kind: 'shop' };
+    g.coinCount = 11;
+    g.arrows = 9;
+    assert(buyService(g, 'arrow'));
+    assert(!buyService(g, 'arrow'));
+    assert.deepEqual([g.arrows, g.coinCount], [10, 6]);
+    g.arrows = 7;
+    g.coinCount = 4;
+    assert(!buyService(g, 'arrow'));
+    assert.deepEqual([g.arrows, g.coinCount], [7, 4]);
+  }
+});
+
+test('the Barbed Arrow is a permanent two-damage upgrade that spends one ordinary arrow', () => {
+  const g = game({ ownedAbilities: ['bow'], slottedAbility: 'bow', arrows: 4 });
+  assert(goToLevel(g, 'gaul-pass', { screen: 1, x: 668, y: 378, facing: 'right' }));
+  safe(g);
+  frames(g, 1);
+  assert(g.inventory.has('barbed-arrow'));
+  assert.equal(g.story?.id, 'barbed-arrow-found');
+  restoreProgress(g, captureProgress(g));
+  assert(goToLevel(g, 'fields', 'west'));
+  safe(g);
+  g.storiesSeen.add('fields-northbound');
+  stand(g, { x: 100, y: 333 });
+  const target = enemyAt(g, 340, 333, 'slime');
+  frames(g, holdFrames, { abilityPress: { slot: 0 } });
+  seconds(g, 1);
+  assert.deepEqual([target.hp, g.arrows], [6, 3]);
 });

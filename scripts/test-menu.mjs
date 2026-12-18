@@ -47,7 +47,8 @@ function menuFixture(t, game, reducedMotion = false) {
       assert(root.hidden);
       events.push(reopenStory(game, story)?.id);
     },
-    muted: () => false,
+    volume: () => .4,
+    setVolume: value => events.push(value),
     pause: () => events.push('pause'),
     resume: () => events.push('resume'),
   } });
@@ -200,4 +201,35 @@ test('Game Won in the Journal replays the ending from outside the villa without 
   assert.deepEqual(events, ['pause', 'game-won']);
   assert.equal(game.story?.beats.length, 5);
   assert.deepEqual(captureProgress(game), before);
+});
+
+test('Settings groups Sound and Controls, accepts silence and returns one page at a time', async t => {
+  const { menu, heading, content, events, finish, escape } = menuFixture(t, createGame({ legacy: false }), true);
+  const buttons = () => content.children[0].children;
+  menu.showMain();
+  await finish(0);
+  assert.deepEqual(buttons().map(b => b.textContent), ['New Game', 'Load Game', 'Settings']);
+  buttons()[2].click();
+  await finish(0);
+  assert.deepEqual(buttons().map(b => b.textContent), ['Sound', 'Controls']);
+  buttons()[0].click();
+  await finish(0);
+  const [label, output, slider] = buttons();
+  assert.equal(label.htmlFor, slider.id);
+  assert.equal(output.textContent, '40%');
+  for (const value of ['0', '73', '100']) {
+    slider.value = value;
+    slider.dispatchEvent(new Event('input'));
+    assert.equal(slider.attributes.get('aria-valuetext'), value + '%');
+  }
+  assert.deepEqual(events, [0, .73, 1]);
+  escape();
+  await finish(0);
+  buttons()[1].click();
+  await finish(0);
+  assert.equal(heading.textContent, 'Controls');
+  assert.doesNotMatch(content.textContent, /\b[QR]\b/);
+  escape();
+  await finish(0);
+  assert.equal(heading.textContent, 'Settings');
 });

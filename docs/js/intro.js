@@ -1,7 +1,11 @@
+import M from './asset-manifest.js';
 import { LEVELS, W, screenAt } from './screens.js';
 
 export const INTRO_GEAR_X = 279;
-export const INTRO_BACKGROUND_SCREEN = screenAt(LEVELS.rome, 2);
+export const INTRO_BACKGROUND_SCREEN = {
+  ...screenAt(LEVELS.rome, 2),
+  background: M.backgrounds['rome-3'],
+};
 export const INTRO_IMPACT_X = 190;
 
 // The street at the foot of the painted steps runs across the whole scene.

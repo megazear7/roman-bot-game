@@ -86,3 +86,16 @@ test('pausing and muting independently silence the shared audio output', async t
   await sfx.slash();
   assert.deepEqual(played, [swipe(1)]);
 });
+
+test('master gain follows volume, pause, zero and resume', async t => {
+  const { setVolume, setAudioPaused, contexts } = await setupAudio(t, [0]);
+  const gain = contexts[0].output.gain;
+  setVolume(.37);
+  assert.equal(gain.value, .37);
+  setAudioPaused(true);
+  assert.equal(gain.value, 0);
+  setAudioPaused(false);
+  assert.equal(gain.value, .37);
+  setVolume(0);
+  assert.equal(gain.value, 0);
+});
