@@ -2119,6 +2119,66 @@ function addRoadMerchant(room, x, y, name) {
 addRoadMerchant(FIELDS_3, 630, 381, 'Lucius');
 addRoadMerchant(EMERITA[0], 750, 477, 'Flavia');
 
+// Apply these after deriving the other rooms from their original models (the
+// ship, for example, started with the dungeon floor). Keep pickup and roster
+// order for saves. Both end platforms retain the original entry heights.
+function reshapeRoom(room, terrain, patrols, coins, heart) {
+  room.previousSolids = room.solids;
+  room.solids = terrain.map(([x0, x1, top, bottom]) =>
+    bottom == null ? { x0, x1, top } : { x0, x1, top, bottom });
+  const { lanes } = room.enemies;
+  room.enemies.lanes = patrols.map(([lane, left, right], i) =>
+    ({ ...(lanes[i] ?? lanes[0]), lane, patrol: [left, right] }));
+  room.coins = coins.map(([x, y]) => ({ x, y }));
+  if (heart) room.hearts = [{ ...room.hearts[0], x: heart[0], y: heart[1] }];
+}
+
+reshapeRoom(PYRAMID_D1[3],
+  [[0, 226, 427], [304, 480, 369, 449], [548, 718, 335, 415], [798, W, 427]],
+  [[0, 100, 226], [3, 798, 924]],
+  [[390, 318], [633, 284]]);
+reshapeRoom(JUDAEAN_HILLS[2],
+  [[0, 145, 490], [145, 236, 428], [236, 360, 383], [360, 488, 339], [488, 664, 309],
+   [664, 797, 372], [797, 889, 427], [889, W, 490]],
+  [[2, 236, 360], [3, 360, 488], [5, 664, 797]],
+  [[280, 333], [564, 258], [842, 377]], [577, 143]);
+reshapeRoom(PYRAMIDS[2],
+  [[0, 218, 438], [218, 336, 383], [336, 476, 270], [476, 598, 310], [598, 716, 349],
+   [716, 830, 387], [830, W, 444]],
+  [[0, 100, 218], [5, 716, 830]],
+  [[402, 218], [657, 297]]);
+reshapeRoom(PRISON_LOWER[1],
+  [[0, 230, 520], [296, 470, 458], [558, 740, 504], [816, W, 520]],
+  [[0, 102, 230], [1, 352, 470], [2, 558, 687], [3, 816, 929]],
+  [[160, 470], [380, 408], [515, 330], [652, 454], [892, 470]], [380, 288]);
+reshapeRoom(HILLFORT[2],
+  [[0, 234, 439], [346, 538, 355], [538, 718, 403], [718, W, 440]],
+  [[0, 96, 204], [1, 404, 538], [2, 538, 718], [3, 756, 914]],
+  [[179, 389], [428, 305], [616, 353], [814, 390]], [473, 190]);
+reshapeRoom(CAESAREA[2],
+  [[0, 194, 432], [194, 348, 376], [348, 446, 432], [446, 588, 324], [588, 688, 432],
+   [688, 836, 362], [836, W, 432]],
+  [[1, 194, 348], [3, 446, 588], [5, 688, 836]],
+  [[509, 274], [777, 312]]);
+reshapeRoom(DUNGEON_5,
+  [[0, 198, 448], [198, 320, 350], [320, 432, 276], [432, 620, 236], [620, 734, 308],
+   [734, 879, 350], [879, W, 448]],
+  [[1, 198, 320], [5, 734, 879]],
+  [[149, 398], [376, 226], [529, 186], [807, 300]]);
+reshapeRoom(DESERT[2],
+  [[0, 380, 463], [484, 690, 395], [794, W, 457]],
+  [[0, 163, 365], [2, 794, 928]],
+  [[337, 416], [617, 300]]);
+reshapeRoom(SLAVE_SHIP[1],
+  [[0, 300, 448], [366, 650, 374, 405], [722, W, 448]],
+  [[0, 169, 300], [2, 722, 873]],
+  [[172, 401], [420, 324], [600, 324], [886, 401]]);
+reshapeRoom(SILVA_HERCYNIA[3],
+  [[0, 228, 452], [228, 366, 346], [366, 574, 452], [574, 712, 381], [712, 860, 334],
+   [860, W, 452]],
+  [[0, 97, 228], [1, 228, 366], [3, 574, 712], [4, 712, 860]],
+  [[295, 296], [506, 402], [788, 284]]);
+
 export const SCREENS = [
   SCREEN_1, SCREEN_2, ROME_3, ROME_4, ROME_5,
   FIELDS_1, FIELDS_2, FIELDS_3, FIELDS_4, FIELDS_5,

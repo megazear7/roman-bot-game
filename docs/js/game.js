@@ -120,10 +120,11 @@ function savedScreen(point) {
 
 function savedFooting(screen, point) {
   if (canStand(screen, point)) return point;
-  if (screen.legacySolids && canStand({ ...screen, solids: screen.legacySolids }, point)) {
-    return { ...point, y: screen.solids[0].top };
-  }
-  if (screen.previousSolids && canStand({ ...screen, solids: screen.previousSolids }, point)) {
+  const legacy = screen.legacySolids && canStand({ ...screen, solids: screen.legacySolids }, point);
+  // Some Judaean rooms have both pre-art and flat-floor saves. Projecting
+  // onto the first floor is only safe while the whole room is still flat.
+  if (legacy && screen.solids.length === 1) return { ...point, y: screen.solids[0].top };
+  if (legacy || (screen.previousSolids && canStand({ ...screen, solids: screen.previousSolids }, point))) {
     const landings = screen.solids.map(solid => {
       const left = solid.x0 + PLAYER_W / 2, right = solid.x1 - PLAYER_W / 2;
       return { ...point, x: Math.max(left, Math.min(right, point.x)), y: solid.top };
@@ -408,8 +409,20 @@ function restoreEnemies(g, screen, saved) {
     const configured = slot && ENEMY_TIERS[enemySpawn(slot).tier];
     if (e === null || (slot && !enemySlotOpen(g, slot)) ||
         ((slot?.defeatUnlock || configured?.defeatUnlock) && e?.tier !== configured.id)) return { alive: false };
-    const oldLane = screen.legacySolids?.[e?.lane];
-    if (oldLane && e.y === oldLane.top && oldLane.x0 <= e.min && e.max <= oldLane.x1) {
+    const onLane = lane => lane && e.y === lane.top && lane.x0 <= e.min && e.max <= lane.x1;
+    const legacy = onLane(screen.legacySolids?.[e?.lane]);
+    if (screen.previousSolids && !onLane(screen.solids[e?.lane]) &&
+        (legacy || onLane(screen.previousSolids[e?.lane]))) {
+      // Keep wounded enemies and empty slots when the old patrol crosses a
+      // new wall or gap. Random encounters can use either replacement lane.
+      const replacement = slot ?? screen.enemies.lanes[index];
+      const half = ENEMY_TIERS[e.tier]?.width / 2;
+      if (!replacement || !half || !(e.min <= e.x && e.x <= e.max)) return null;
+      const ground = screen.solids[replacement.lane];
+      const [left, right] = replacement.patrol ?? [ground.x0, ground.x1];
+      const min = left + half, max = right - half;
+      e = { ...e, lane: replacement.lane, y: ground.top, min, max, x: Math.max(min, Math.min(e.x, max)) };
+    } else if (legacy && !screen.previousSolids) {
       e = { ...e, lane: 0, y: screen.solids[0].top };
     }
     const lane = screen.solids[e?.lane];
