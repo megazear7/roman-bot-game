@@ -772,6 +772,16 @@ try {
     !(await testButton('Start a New Game').count()) && !(await testButton('Main Menu').count()));
   await testButton('Choose scenario').tap();
   await tester.selectOption('#pt-mode', 'story');
+  await tester.selectOption('#pt-stop', 'ability-dash-learned');
+  await tester.tap('#pt-start');
+  await tester.waitForFunction(() => romanBot.game.screen.id === 'vault-6' && romanBot.input.enabled);
+  check('the vault scenario starts before the reward with the helmet loaded', await tester.evaluate(() => {
+    const g = romanBot.game;
+    return !g.ownedAbilities.has('dash') && !g.collectedItems.has('spectral-helm') &&
+      g.isScreenReady(g.screen) && g.screen.items[0].story.id === 'ability-dash-learned';
+  }));
+  await tester.tap('#menu-toggle');
+  await testButton('Choose scenario').tap();
   await tester.fill('#pt-search', 'Zenon');
   await tester.selectOption('#pt-stop', 'zenon-confession');
   await tester.tap('#pt-next');

@@ -9,8 +9,10 @@ function ability(id, name, description, duration, recharge, text, price) {
 }
 
 export const ABILITIES = {
-  bow: ability('bow', 'Bow & Arrow', 'Fire a single arrow. Merchants sell arrows for 5 coins each.', 0, 5,
+  bow: ability('bow', 'Bow & Arrow', 'Aim at the nearest visible enemy or fire straight ahead. Merchants sell arrows for 5 coins each.', 0, 5,
     'You find a leather bow case tucked between the stones. The patrol that left it is long gone. You take the bow and ten arrows. Merchants sell replacements for five coins each.'),
+  dash: ability('dash', 'Spectral Dash', 'Burst forward on the ground or in midair. Start holding before you jump.', .2, 8,
+    'A helmet gleams beneath the eagle of the lost legion. When you lift it, you hear the footfalls of a thousand men. For a heartbeat, you can run on air.'),
   ward: ability('ward', 'Ward of the Sibyl', 'Become invincible for 20 seconds.', 20, 90,
     'In the innermost cave at Cumae, the Sibyl spoke a verse and had you repeat it. When you recite it, a golden light turns harm aside. A fall still sends you back to safe ground.'),
   draught: ability('draught', 'Healing Draught', 'Restore one heart.', 0, 60,
@@ -26,6 +28,11 @@ export const ITEMS = {
     name: 'Barbed Arrow',
     description: 'Your arrows now deal two damage. Each shot still uses one arrow from your quiver.',
     draw: drawBarbedArrow,
+  },
+  'spectral-helm': {
+    name: ABILITIES.dash.name,
+    description: ABILITIES.dash.description,
+    sprite: ABILITIES.dash.icon,
   },
   'bow-kit': {
     name: ABILITIES.bow.name,

@@ -206,7 +206,9 @@ for (const [depth, upperId] of [[2, 'dungeon'], [3, 'dungeon2']]) {
   }
 }
 const sealedCrypt = screenAt(LEVELS.dungeon3, 5);
-assert.equal(sealedCrypt.doors.length, 0, 'the sealed crypt has no onward door');
+assert.deepEqual(sealedCrypt.doors.map(d => d.target), [{ level: 'aqueduct', entry: 'west' }]);
+assert.deepEqual(sealedCrypt.flag, { x: 967, y: 337 });
+assert(sealedCrypt.items.some(i => i.id === 'holy-grail' && i.x === 912 && i.y === 156));
 assert.equal(sealedCrypt.enemies.max, 0, `${sealedCrypt.id}: expected zero enemy slots`);
 assert.equal(sealedCrypt.enemies.lanes.length, 0, `${sealedCrypt.id}: expected no enemy spawn lanes`);
 console.log(`PASS ${sealedCrypt.id} has no enemy spawns`);
@@ -435,6 +437,11 @@ for (const sc of SCREENS) {
     const side = dir > 0 ? 'left' : 'right';
     const fromEdge = planCrossing(sc, edgePoint(sc, side), dir);
     const fromRespawn = planCrossing(sc, sc.respawn[side], dir);
+    if (id === 'mine-1-2') {
+      planCrossing(sc, edgePoint(sc, side), dir, true);
+      planCrossing(sc, sc.respawn[side], dir, true);
+      console.log(`PASS ${label}, under the trestle from edge and respawn`);
+    }
     const wallJump = fromEdge.some(input => input.wallJump) && fromRespawn.some(input => input.wallJump);
     if (id === 'dungeon2-2' && dir === -1) assert(wallJump, `${label}: expected wall jump recovery`);
     console.log(`PASS ${label}, continuous from edge and respawn${wallJump ? ' with a wall jump' : ''}`);

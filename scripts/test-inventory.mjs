@@ -441,3 +441,28 @@ test('merchant and coastal dialogs hold input through their opening and closing 
   assert(draught.disabled && fleetFoot.disabled);
   assert.equal(document.activeElement, elements['trade-close']);
 });
+
+test('old Abyss saves can collect or retain the Grail and walk out west without descending', () => {
+  for (const alreadyFound of [true, false]) {
+    const g = createGame({ legacy: false });
+    const checkpoint = { level: 'dungeon3', screen: 'dungeon3-6', x: 967, y: 337, facing: 'left' };
+    restoreProgress(g, {
+      checkpoint, location: { ...checkpoint, x: 912 }, lives: 3,
+      inventory: alreadyFound ? [grailId] : [],
+      collectedItems: alreadyFound ? [grailId] : [],
+      storiesSeen: alreadyFound ? ['holy-grail-found'] : [],
+    });
+    assert.equal(g.screen.id, 'dungeon3-6');
+    jump(g);
+    if (alreadyFound) assert(!g.story);
+    else {
+      assert.equal(g.story?.id, 'holy-grail-found');
+      dismissStory(g);
+    }
+    for (let i = 0; i < 600 && !g.slide; i++) tick(g, { moveX: -1 });
+    finishTravel(g);
+    assert.equal(g.screen.id, 'dungeon3-5');
+    assert.deepEqual(g.checkpoint, checkpoint);
+    assert(g.inventory.has(grailId) && !g.travelStack.length);
+  }
+});

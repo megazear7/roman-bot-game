@@ -131,3 +131,27 @@ test('deeper skeleton rosters spawn and patrol only on ground, clear of stairs',
     }
   }
 });
+
+test('optional Roman tiers have reversible falls and independently usable checkpoints', () => {
+  for (const level of [LEVELS.aqueduct, LEVELS.vault]) {
+    assert.equal(level.screens.length, 6);
+    const g = createGame({ legacy: false });
+    startGame(g);
+    const last = screenAt(level, 5);
+    assert(goToLevel(g, level.id, { screen: 5, ...last.flag, facing: 'left' }));
+    peaceful(g);
+    for (let i = 0; i < 1.1 / STEP; i++) tick(g, { doorHeld: true });
+    assert.equal(g.checkpoint?.screen, last.id);
+    for (const side of ['left', 'right']) {
+      const room = screenAt(level, 1);
+      assert(goToLevel(g, level.id, { screen: 1, ...edgePoint(room, side) }));
+      peaceful(g);
+      fallByWalking(g, side === 'left' ? 1 : -1);
+      assert.equal(g.respawn, room.respawn[side]);
+      assert.equal(g.checkpoint.screen, last.id);
+    }
+    startGame(g);
+    assert.equal(g.screen, last);
+    assert.equal(g.player.x, last.flag.x);
+  }
+});

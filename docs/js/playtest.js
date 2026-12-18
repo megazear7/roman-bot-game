@@ -91,6 +91,7 @@ function itinerary() {
     'Check the ship before giving the Grail to the general.');
   add('ability-bow-learned');
   add('holy-grail-found', { hint: 'Jump for the Grail above the east end of the crypt.' });
+  add('ability-dash-learned', { hint: 'Climb east to the helmet beneath the bronze eagle.' });
   action('grail-return', 'Hand over the Grail', 'gaul-coast-5', 'roman-general', 'Hold at the general to unlock the trireme.');
   inventory.delete('holy-grail');
   routes.add('britain-passage');
@@ -170,6 +171,7 @@ export const stops = itinerary();
 const before = {
   rome: 'fields-northbound', fields: 'fields-northbound', docks: 'ostia-alexandria-rumor',
   dungeon: 'armor', dungeon2: 'armor', dungeon3: 'armor',
+  aqueduct: 'ability-dash-learned', vault: 'ability-dash-learned',
   alps: 'armor', 'alps-heights': 'armor', 'armor-cave': 'armor', 'gaul-pass': 'gaul-captive-trail',
   rhine: 'rhine-deserter', 'gaul-coast': 'gaul-general-passage', 'britain-coast': 'britain-captives-north',
   'hadrians-wall': 'find-the-legion-standard', 'pict-lands': 'magic-sword-found',

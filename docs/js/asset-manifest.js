@@ -795,6 +795,42 @@ export default {
     },
     "fabrica-1": {
       "image": "./assets/fabrica-1.webp"
+    },
+    "aqueduct-1": {
+      "image": "./assets/aqueduct-1.webp"
+    },
+    "aqueduct-2": {
+      "image": "./assets/aqueduct-2.webp"
+    },
+    "aqueduct-3": {
+      "image": "./assets/aqueduct-3.webp"
+    },
+    "aqueduct-4": {
+      "image": "./assets/aqueduct-4.webp"
+    },
+    "aqueduct-5": {
+      "image": "./assets/aqueduct-5.webp"
+    },
+    "aqueduct-6": {
+      "image": "./assets/aqueduct-6.webp"
+    },
+    "vault-1": {
+      "image": "./assets/vault-1.webp"
+    },
+    "vault-2": {
+      "image": "./assets/vault-2.webp"
+    },
+    "vault-3": {
+      "image": "./assets/vault-3.webp"
+    },
+    "vault-4": {
+      "image": "./assets/vault-4.webp"
+    },
+    "vault-5": {
+      "image": "./assets/vault-5.webp"
+    },
+    "vault-6": {
+      "image": "./assets/vault-6.webp"
     }
   },
   "doors": {
@@ -1557,6 +1593,11 @@ export default {
       "src": "./assets/ability-bow.webp",
       "w": 169,
       "h": 192
+    },
+    "ability-dash": {
+      "src": "./assets/ability-dash.webp",
+      "w": 192,
+      "h": 167
     }
   },
   "magicBlade": {
