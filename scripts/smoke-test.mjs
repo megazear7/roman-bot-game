@@ -692,7 +692,7 @@ try {
   // A separate phone context keeps this user's storage independent of the
   // traversal fixtures. Use the visible UI for every change of scenario.
   const tester = await browser.newPage({ viewport: { width: 568, height: 320 }, isMobile: true,
-    hasTouch: true, reducedMotion: 'reduce' });
+    hasTouch: true, reducedMotion: 'reduce', serviceWorkers: 'block' });
   tester.on('pageerror', e => errors.push(String(e)));
   const testButton = name => tester.getByRole('button', { name, exact: true });
   const stored = () => tester.evaluate(() => JSON.stringify(Object.entries(localStorage).sort()));
@@ -711,12 +711,58 @@ try {
     const panel = document.querySelector('#playtest section');
     return panel.scrollWidth === panel.clientWidth && panel.scrollHeight === panel.clientHeight;
   }));
+  // Hold real background requests. A canceled download can finish after
+  // another launch, but it must never switch games or dismiss that picker.
+  async function holdRoom(id) {
+    let release;
+    const held = new Promise(resolve => { release = resolve; });
+    const url = '**/' + id + '.webp';
+    await tester.route(url, async route => { await held; await route.continue(); });
+    await tester.selectOption('#pt-mode', 'ten');
+    await tester.selectOption('#pt-stop', id);
+    const request = tester.waitForRequest(url);
+    await tester.tap('#pt-start');
+    await request;
+    return async () => {
+      release();
+      await tester.waitForFunction(id =>
+        romanBot.game.isScreenReady(romanBot.screens.find(s => s.id === id)), id);
+    };
+  }
+  const finishCanceled = await holdRoom('pyramid-d1-4');
+  await testButton('Cancel').tap({ timeout: 2500 });
+  await tester.waitForSelector('#inventory-toggle');
+  check('cancel while art loads resumes the same campaign', (await stored()) === original &&
+    await tester.evaluate(() => !romanBot.game.disposable && romanBot.input.enabled));
+  await tester.tap('#inventory-toggle');
+  for (let tap = 0; tap < 10; tap++) await tester.tap('#inventory-heading');
+  const finishTimeout = await holdRoom('desert-3');
+  await finishCanceled();
+  check('late decode leaves the second pending selection intact', await tester.evaluate(() =>
+    !romanBot.game.disposable && document.querySelector('#pt-stop')?.value === 'desert-3' &&
+    document.querySelector('#pt-start').disabled && !document.querySelector('#pt-back').disabled));
+  await testButton('Retry').waitFor({ timeout: 22000 });
+  await finishTimeout();
+  check('timed out load stays paused until explicit retry', await tester.evaluate(() =>
+    !romanBot.game.disposable && !romanBot.input.enabled && !document.querySelector('#pt-mode').disabled));
+  await testButton('Retry').tap();
+  await tester.waitForFunction(() => romanBot.game.screen.id === 'desert-3');
+  await tester.tap('#menu-toggle');
+  await testButton('Choose scenario').tap();
+  const finishEscape = await holdRoom('hillfort-3');
+  await tester.keyboard.press('Escape');
+  await tester.waitForSelector('#menu-toggle', { timeout: 2500 });
+  await tester.tap('#menu-toggle');
+  await testButton('Choose scenario').tap();
   await tester.selectOption('#pt-mode', 'map');
   await tester.selectOption('#pt-level', 'slave-ship');
   await tester.selectOption('#pt-stop', 'slave-ship-2');
   await tester.selectOption('#pt-side', 'right');
   await tester.tap('#pt-start');
-  await tester.waitForFunction(() => romanBot.game.disposable);
+  await tester.waitForFunction(() => romanBot.game.screen.id === 'slave-ship-2');
+  await finishEscape();
+  check('Escape then a new launch survives late completion with saves intact', (await stored()) === original &&
+    await tester.evaluate(() => romanBot.game.screen.id === 'slave-ship-2' && romanBot.input.enabled));
   check('right-side ship arrival in a detached game', await tester.evaluate(() => {
     const g = romanBot.game;
     return g.screen.id === 'slave-ship-2' && g.player.dir === -1 && g.player.x === g.screen.respawn.right.x;

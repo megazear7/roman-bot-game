@@ -1,7 +1,9 @@
 import { animateDialog, resetAnimations } from './inventory.js';
 import { highlights, rooms, scenario, stops } from './playtest.js';
 
-export function createPicker({ pause, resume, start, reducedMotion }) {
+const LOAD_TIMEOUT_MS = 15000;
+
+export function createPicker({ pause, resume, prepare, start, reducedMotion }) {
   let dialog;
   function build() {
     const root = document.createElement('dialog');
@@ -41,7 +43,9 @@ export function createPicker({ pause, resume, start, reducedMotion }) {
     const mode = get('mode'), search = get('search'), level = get('level'), stop = get('stop');
     const side = get('side'), card = get('card'), hint = get('hint'), next = get('next');
     const go = get('start'), back = get('back');
-    let busy = false;
+    let animating = false;
+    let pending;
+    let startLabel;
     const isStory = () => mode.value === 'story';
     const selected = () => stops.find(s => s.id === stop.value);
     const label = id => {
@@ -55,6 +59,7 @@ export function createPicker({ pause, resume, start, reducedMotion }) {
       card.hidden = !beats;
       if (beats) card.replaceChildren(new Option('Walk to table', 0),
         ...beats.map((b, i) => new Option(b.title ?? 'Game Won', i + 1)));
+      go.textContent = startLabel;
       go.disabled = !room;
       next.hidden = !isStory();
       next.disabled = !entry || entry === stops.at(-1);
@@ -83,32 +88,61 @@ export function createPicker({ pause, resume, start, reducedMotion }) {
       }
       describe();
     }
+    // The image promises are shared with ordinary travel. Invalidate only
+    // this launch, including when another attempt awaits the same image.
+    function finishLoad() {
+      if (!pending) return;
+      clearTimeout(pending.timer);
+      for (const control of pending.controls) control.disabled = false;
+      back.textContent = pending.backLabel;
+      pending = undefined;
+    }
+    function fail(attempt, message) {
+      if (pending !== attempt) return;
+      finishLoad();
+      hint.textContent = message;
+      go.textContent = 'Retry';
+      go.focus();
+    }
     async function close() {
-      busy = true;
+      if (animating) return;
+      animating = true;
+      finishLoad();
       resetAnimations(await animateDialog(root, panel, reducedMotion, false));
       root.close();
       root.remove();
-      busy = false;
+      animating = false;
       resume();
     }
     async function launch() {
-      if (busy || !stop.value) return;
+      if (animating || pending || !stop.value) return;
       const choice = isStory() ? { stop: stop.value, card: card.hidden ? 0 : Number(card.value) } :
         { room: stop.value, side: side.value, mode: mode.value };
-      busy = true;
-      panel.inert = true;
+      const attempt = {
+        controls: [mode, search, level, stop, side, card, next, go].filter(c => !c.disabled),
+        backLabel: back.textContent,
+      };
+      pending = attempt;
+      for (const control of attempt.controls) control.disabled = true;
       hint.textContent = 'Preparing scenario…';
+      back.textContent = 'Cancel';
+      back.focus();
+      attempt.timer = setTimeout(() => fail(attempt, 'Loading timed out. Retry or choose another area.'), LOAD_TIMEOUT_MS);
       try {
-        await start(scenario(choice), choice);
+        const game = scenario(choice);
+        const ready = await prepare(game);
+        if (pending !== attempt) return;
+        if (!ready) return fail(attempt, 'This area could not load. Retry or choose another area.');
+        start(game, choice);
         await close();
       } catch (err) {
+        if (pending !== attempt) return;
         console.error(err);
-        hint.textContent = 'This area could not load. Try again or cancel.';
-        busy = false;
-      } finally { panel.inert = false; }
+        fail(attempt, 'This scenario could not start. Retry or choose another area.');
+      }
     }
-    root.oncancel = e => { e.preventDefault(); if (!busy) close(); };
-    back.onclick = () => { if (!busy) close(); };
+    root.oncancel = e => { e.preventDefault(); close(); };
+    back.onclick = close;
     go.onclick = launch;
     next.onclick = () => {
       const following = stops[stops.indexOf(selected()) + 1];
@@ -126,12 +160,12 @@ export function createPicker({ pause, resume, start, reducedMotion }) {
       hint.textContent = card.value === '0' ? selected().hint : 'Replay the ending from this card.';
     };
     async function open(current, reset) {
-      if (busy || root.open) return;
+      if (animating || root.open) return;
       mode.value = current?.mode ?? 'story';
       search.value = '';
       side.value = current?.side ?? 'left';
       back.textContent = current ? 'Resume' : 'Cancel';
-      go.textContent = current ? 'Start fresh' : 'Start test';
+      startLabel = current ? 'Start fresh' : 'Start test';
       filter();
       if (current) {
         if (current.mode === 'map') {
@@ -148,9 +182,9 @@ export function createPicker({ pause, resume, start, reducedMotion }) {
       panel.scrollTop = 0;
       get('heading').focus();
       if (reset) return launch();
-      busy = true;
+      animating = true;
       resetAnimations(await animateDialog(root, panel, reducedMotion, true));
-      busy = false;
+      animating = false;
     }
     return { root, open };
   }

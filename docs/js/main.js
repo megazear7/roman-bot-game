@@ -157,7 +157,9 @@ async function unlockPicker() {
   try {
     if (!picker) {
       const { createPicker } = await import('./playtest-picker.js');
-      picker = createPicker({ pause: pauseForPicker, resume: resumePlay, start: startScenario, reducedMotion });
+      picker = createPicker({
+        pause: pauseForPicker, resume: resumePlay, prepare: prepareScenario, start: startScenario, reducedMotion,
+      });
     }
     unlocking = false;
     await picker.open(currentScenario);
@@ -581,10 +583,14 @@ function switchGame(next) {
   }
 }
 
-async function startScenario(next, choice) {
+async function prepareScenario(next) {
   const required = next.intro ? [next.screen, INTRO_BACKGROUND_SCREEN] : [next.screen];
   await Promise.all(required.map(loadBackground));
-  if (!required.every(screen => decoded.has(screen))) throw new Error('Could not load this area.');
+  return required.every(screen => decoded.has(screen));
+}
+
+// Only the picker can commit a still-current launch, after its assets decode.
+function startScenario(next, choice) {
   if (!game.disposable) suspendedId = activeId;
   activeId = null;
   currentScenario = choice;
