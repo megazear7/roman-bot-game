@@ -41,7 +41,7 @@ Walking between screens of the same level still scrolls normally, including both
 
 ## Route checkpoint
 
-Britain 5’s flag remains at (960, 443). The coastal gate is centered at (848, 443) and the Wall gate at (205, 443). Both use the existing hold and range rules with the architecture painted into the scene. Wall 5’s north gate is at (691, 440), with its checkpoint at (864, 440). Pict Lands 1 ends east on open heath at y452. The Highlands and Mountains route connects to the North Coast. All North Coast screen joins are at y451. Its heart remains on screen 3, and screen 5’s flag remains at (948, 451). The Highland-derived Judaea and Hispania terrain templates retain their original collision. Gibuld’s Hillfort and the Hercynian Forest retain their existing collision with full-scene paintings and signed roads.
+Britain 5’s flag remains at (960, 443). The coastal gate is centered at (848, 443) and the Wall gate at (205, 443). Both use the existing hold and range rules with the architecture painted into the scene. Wall 5’s north gate is at (691, 440), with its checkpoint at (864, 440). Pict Lands 1 ends east on open heath at y452. The Highlands and Mountains route connects to the North Coast. All North Coast screen joins are at y451. Its heart remains on screen 3, and screen 5’s flag remains at (948, 451). The Highland-derived Judaea and Hispania terrain templates retain their original collision. Individual rooms can now override those templates after the other levels are built.
 
 ## Acceptance for each batch
 
@@ -50,3 +50,9 @@ Britain 5’s flag remains at (960, 443). The coastal gate is centered at (848, 
 - Check saved footing and checkpoints against each edited screen. Maintain progress and a valid nearby landing for a saved position that no longer has a surface. Rerun the level checker and browser suite after art and collision are integrated.
 
 The earlier handoff also records the Pict chief passage timing question, wife-rescue follow-up, boss redesign, patrol/pursuit improvements, achievements, hidden play-test mode, animated art and layered sprites. These remain deferred. Move patrol lanes affected by terrain edits as part of the corresponding screen work.
+
+## Ten interior routes
+
+The revised rooms retain their original neighbours, edge heights and respawn coordinates. Sandstone Halls 4 uses two suspended lintels. Judaean Hills 3 and Giza 3 have stepped ascents. Two piers cross Praetorium Cisterns 2, while Hillfort 3 has a ditch and timber steps. Caesarea 3 has three crate stacks. Dungeon 5 climbs broken columns and Desert 3 crosses an island. Slave Ship 2 has a separate rope sling, and Silva Hercynia 4 has a stump, hollow and rock shelves.
+
+For regression checks, load older saves on both sides of each new gap and under the raised paths. Confirm the same screen, nearest safe footing, stable pickup keys and grounded patrols. On the ship, jump from the sling for the original heart. Use ordinary movement to enter and leave each room in both directions.

@@ -8,7 +8,7 @@ import { enemySpawn, ENEMY_TIERS } from '../docs/js/enemy-tiers.js';
 import { createInput } from '../docs/js/input.js';
 import { ADJECTIVES, NOUNS, createSaveStore, pickSaveName, SAVE_KEY } from '../docs/js/saves.js';
 import { H, LEVELS, screenAt, START } from '../docs/js/screens.js';
-import { edgePoint, STEP } from '../docs/js/world.js';
+import { canStand, edgePoint, STEP } from '../docs/js/world.js';
 
 function memoryStorage() {
   const data = new Map();
@@ -287,4 +287,67 @@ test('a menu reset drops held keys, pending taps and gameplay holds', t => {
   key('KeyE');
   input.poll();
   assert(input.state.doorHeld);
+});
+
+test('old interior saves, falls and return points use safe ground on the redesigned routes', () => {
+  const game = createGame({ legacy: false });
+  for (const [level, index, x, y] of [
+    ['praetorium-prison-2', 1, 510, 520], ['praetorium-prison-2', 1, 270, 460],
+    ['judaean-hills', 2, 567, 490], ['judaean-hills', 2, 820, 411],
+    ['caesarea', 2, 526, 383], ['caesarea', 2, 522, 432],
+    ['dungeon', 4, 512, 448], ['slave-ship', 1, 330, 448], ['hillfort', 2, 282, 439],
+    ['silva-hercynia', 3, 300, 452], ['desert', 2, 463, 463],
+    ['pyramid-d1', 3, 260, 427], ['pyramids', 2, 420, 438],
+  ]) {
+    const room = screenAt(LEVELS[level], index);
+    const point = { x, y, facing: 'left' };
+    const coin = JSON.stringify([level, room.id, 0]);
+    assert(!canStand(room, point), room.id);
+    restoreProgress(game, {
+      location: { level, screen: room.id, ...point }, respawn: point,
+      travelStack: [{ level, entry: { screen: index, ...point } }],
+      collectedCoins: [coin], lives: 3, coinCount: 17, unlockedRoutes: ['caesarea-passage'],
+    });
+    assert.equal(game.screen, room);
+    for (const landing of [game.player, game.respawn, game.travelStack[0].entry]) {
+      assert(canStand(room, landing), room.id);
+      assert(Math.abs(landing.x - x) < 180, room.id);
+    }
+    game.player.y = H + 120;
+    update(game, STEP, { moveX: 0 });
+    assert.equal(game.lives, 2);
+    const saved = captureProgress(game);
+    restoreProgress(game, saved);
+    assert.equal(game.screen, room);
+    assert(canStand(room, game.player));
+    assert.deepEqual(captureProgress(game).location, saved.location);
+    assert(game.unlockedRoutes.has('caesarea-passage'));
+    assert(!game.coins[0].alive);
+    assert.equal(game.coinCount, 17 + game.collectedCoins.size - 1);
+  }
+});
+
+test('old eastern patrols keep wounds and vacant slots through two loads', () => {
+  for (const [level, index, tier, y, east] of [
+    ['pyramid-d1', 3, 'mummy-bot', 427, 3], ['pyramids', 2, 'scarab-bot', 444, 5],
+  ]) {
+    const game = createGame({ legacy: false });
+    const room = screenAt(LEVELS[level], index);
+    let saved = {
+      location: { level, screen: room.id, ...room.respawn.left }, lives: 3,
+      enemies: [null, { tier, lane: 2, y, min: 780, max: 925, x: 865, hp: 1, speed: 88,
+        dir: -1, phase: 1, spawnT: 5 }],
+    };
+    for (let load = 0; load < 2; load++) {
+      restoreProgress(game, saved);
+      const [empty, enemy] = game.enemies;
+      assert(!empty.alive);
+      assert(enemy.alive && enemy.tier === tier && enemy.hp === 1);
+      assert.equal(enemy.lane, room.solids[east]);
+      assert.equal(enemy.y, enemy.lane.top);
+      assert(enemy.lane.x0 <= enemy.min && enemy.min <= enemy.x &&
+        enemy.x <= enemy.max && enemy.max <= enemy.lane.x1);
+      saved = captureProgress(game);
+    }
+  }
 });

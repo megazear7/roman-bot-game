@@ -104,7 +104,14 @@ body { position: fixed; inset: 0; }
 .menu-overlay[data-mode="main"] {
   justify-items: start;
   padding-inline-start: max(clamp(20px, 8vw, 130px), var(--safe-left));
-  background: linear-gradient(90deg, rgba(32, 13, 9, .72), rgba(25, 14, 11, .13) 78%);
+  /* Use the Rome poster while the animation loads or if it is unavailable. */
+  background:
+    linear-gradient(90deg, rgba(32, 13, 9, .72), rgba(25, 14, 11, .13) 78%),
+    var(--title-motion, none) center / contain no-repeat,
+    url("./assets/bg.webp") center / contain no-repeat;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .menu-overlay[data-mode="main"] { --title-motion: url("./assets/title.gif"); }
 }
 
 .menu-panel {
@@ -473,4 +480,53 @@ body { position: fixed; inset: 0; }
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* The scenario picker is constructed only after its hidden gesture. */
+#inventory-heading { touch-action: manipulation; }
+#playtest:not([open]) { display: none; }
+#playtest {
+  border: none;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+}
+#playtest .menu-panel {
+  width: min(100%, 700px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(6px, 1.7vh, 16px);
+}
+#playtest header, .pt-row, #playtest footer {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+}
+#playtest header { justify-content: space-between; color: #69391d; }
+#pt-heading { font-size: clamp(1.2rem, 5vh, 2rem); margin: 0; }
+#playtest select, #playtest input {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  height: 44px;
+  padding: 0 8px;
+  background: #fff7df;
+  border: 1px solid #94683d;
+  border-radius: 4px;
+  font: 1rem Georgia, serif;
+  color: var(--ink);
+  user-select: text;
+  touch-action: manipulation;
+}
+#playtest #pt-side, #playtest #pt-mode, #playtest #pt-card { flex: 0 0 145px; }
+#playtest #pt-level { flex: 1.65; }
+#pt-hint { min-height: 2.7em; font-size: .94rem; }
+#playtest footer button { flex: 1; }
+#playtest button[hidden] { display: none; }
+@media (max-width: 640px) {
+  #playtest header span, #pt-hint { font-size: .82rem; }
+  #playtest #pt-side { flex-basis: 116px; }
+  #playtest .menu-panel { padding: 14px; }
 }

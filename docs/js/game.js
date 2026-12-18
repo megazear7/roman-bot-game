@@ -120,10 +120,11 @@ function savedScreen(point) {
 
 function savedFooting(screen, point) {
   if (canStand(screen, point)) return point;
-  if (screen.legacySolids && canStand({ ...screen, solids: screen.legacySolids }, point)) {
-    return { ...point, y: screen.solids[0].top };
-  }
-  if (screen.previousSolids && canStand({ ...screen, solids: screen.previousSolids }, point)) {
+  const legacy = screen.legacySolids && canStand({ ...screen, solids: screen.legacySolids }, point);
+  // Some Judaean rooms have both pre-art and flat-floor saves. Projecting
+  // onto the first floor is only safe while the whole room is still flat.
+  if (legacy && screen.solids.length === 1) return { ...point, y: screen.solids[0].top };
+  if (legacy || (screen.previousSolids && canStand({ ...screen, solids: screen.previousSolids }, point))) {
     const landings = screen.solids.map(solid => {
       const left = solid.x0 + PLAYER_W / 2, right = solid.x1 - PLAYER_W / 2;
       return { ...point, x: Math.max(left, Math.min(right, point.x)), y: solid.top };
@@ -156,7 +157,8 @@ function startingPoint(checkpoint) {
   return { level, entry };
 }
 
-export function createGame({ legacy = true } = {}) {
+export function createGame({ disposable = false, legacy = true } = {}) {
+  if (disposable) legacy = false;
   const { checkpoint, collectedHearts } = legacy
     ? readLegacyProgress() : { checkpoint: null, collectedHearts: [] };
   const { level, entry } = startingPoint(checkpoint);
@@ -168,7 +170,8 @@ export function createGame({ legacy = true } = {}) {
     coinsLostOnDeath: 0,
     coinLossFx: null,
     collectedCoins: new Set(),
-    best: Number(readStorage(BEST_KEY)) || 0,
+    disposable,
+    best: disposable ? 0 : Number(readStorage(BEST_KEY)) || 0,
     lives: MAX_LIVES,
     heartFx: [9, 9, 9], // seconds since each heart slot was lost (drives the one-shot heart-lose animation)
     heartGainAt: [-Infinity, -Infinity, -Infinity],
@@ -408,8 +411,20 @@ function restoreEnemies(g, screen, saved) {
     const configured = slot && ENEMY_TIERS[enemySpawn(slot).tier];
     if (e === null || (slot && !enemySlotOpen(g, slot)) ||
         ((slot?.defeatUnlock || configured?.defeatUnlock) && e?.tier !== configured.id)) return { alive: false };
-    const oldLane = screen.legacySolids?.[e?.lane];
-    if (oldLane && e.y === oldLane.top && oldLane.x0 <= e.min && e.max <= oldLane.x1) {
+    const onLane = lane => lane && e.y === lane.top && lane.x0 <= e.min && e.max <= lane.x1;
+    const legacy = onLane(screen.legacySolids?.[e?.lane]);
+    if (screen.previousSolids && !onLane(screen.solids[e?.lane]) &&
+        (legacy || onLane(screen.previousSolids[e?.lane]))) {
+      // Keep wounded enemies and empty slots when the old patrol crosses a
+      // new wall or gap. Random encounters can use either replacement lane.
+      const replacement = slot ?? screen.enemies.lanes[index];
+      const half = ENEMY_TIERS[e.tier]?.width / 2;
+      if (!replacement || !half || !(e.min <= e.x && e.x <= e.max)) return null;
+      const ground = screen.solids[replacement.lane];
+      const [left, right] = replacement.patrol ?? [ground.x0, ground.x1];
+      const min = left + half, max = right - half;
+      e = { ...e, lane: replacement.lane, y: ground.top, min, max, x: Math.max(min, Math.min(e.x, max)) };
+    } else if (legacy && !screen.previousSolids) {
       e = { ...e, lane: 0, y: screen.solids[0].top };
     }
     const lane = screen.solids[e?.lane];
@@ -832,13 +847,15 @@ function placePlayer(g, point, invuln, damageBlink = false) {
 
 // Enemies stay within the solid they spawn on, including while chasing.
 function spawnEnemy(g, respawnClearance) {
+  const random = g.spawnRandom ?? Math.random;
+  const range = (min, max) => min + random() * (max - min);
   const { fixedRoster, lanes, speedScale = 1 } = g.screen.enemies;
   const vacancy = g.enemies.find(en => !en.alive);
   if (!vacancy || !lanes.length) return;
   // A fall can return the bot to its checkpoint immediately after a spawn.
   const entries = Object.values(g.level.entries).filter(entry => entry.screen === g.screenIndex);
   for (let tries = 0; tries < 30; tries++) {
-    const index = Math.floor(Math.random() * lanes.length);
+    const index = Math.floor(random() * lanes.length);
     const e = fixedRoster ? g.enemies[index] : vacancy;
     if (e.alive) continue;
     const spawn = enemySpawn(lanes[index]);
@@ -848,7 +865,7 @@ function spawnEnemy(g, respawnClearance) {
     const [left, right] = lanes[index].patrol ?? [lane.x0, lane.x1];
     const min = left + tier.width / 2, max = right - tier.width / 2;
     if (min > max) continue;
-    const x = rand(min, max);
+    const x = range(min, max);
     const nearRoute = entries.some(entry => Math.abs(x - entry.x) < 90) ||
       g.screen.doors.some(door => Math.abs(x - door.x) < door.w / 2 + 60) ||
       (g.screen.port && Math.abs(x - g.screen.port.x) < g.screen.port.w / 2 + 60);
@@ -864,9 +881,9 @@ function spawnEnemy(g, respawnClearance) {
     Object.assign(e, {
       alive: true, tier: tier.id, hp: tier.hp, swordHit: null, flashUntil: 0, woundedUntil: 0,
       x, y: lane.top, lane, min, max,
-      dir: Math.random() < 0.5 ? -1 : 1,
-      speed: rand(...tier.speed) * speedScale,
-      phase: rand(0, 10), spawnT: 0, spawnedAt: g.time,
+      dir: random() < 0.5 ? -1 : 1,
+      speed: range(...tier.speed) * speedScale,
+      phase: range(0, 10), spawnT: 0, spawnedAt: g.time,
     });
     return;
   }
@@ -1089,7 +1106,9 @@ function gameOver(g) {
   g.slide = null;
   if (g.score > g.best) {
     g.best = g.score;
-    try { localStorage.setItem(BEST_KEY, String(g.best)); } catch { /* storage unavailable */ }
+    if (!g.disposable) {
+      try { localStorage.setItem(BEST_KEY, String(g.best)); } catch { /* storage unavailable */ }
+    }
   }
   sfx.over();
   g.onProgress?.(g);

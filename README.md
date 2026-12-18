@@ -94,7 +94,11 @@ Use **Resume** or `Escape` to resume play, **Main Menu** to return to the title
 screen, **Start a New Game** to start a fresh run, or **Load Game** to open
 another slot. In either menu, choose **Settings** for **Controls** and **Sound**.
 The volume slider saves the device preference from 0% to 100%.
-Menu motion follows the device's reduce-motion setting.
+The title uses a nine-second animated GIF made from the existing Rome loop.
+Reduced motion selects the original still. The title instrumental, *The Aqueduct*,
+is an original synthesized piece with plucked strings, a reed melody and a soft
+drum. It starts after a browser gesture, follows the saved volume and stops
+when the game opens. It contains no third-party samples.
 
 Open **Journal** from the pause menu to see the current slot's story clues in
 discovery order, including the intro and Holy Grail parchments once they have
@@ -929,18 +933,39 @@ from near its lip to the high ledge (y=243). This splits the climb into
    then simulates a continuous route from each arrival and respawn point using
    the game's 120 Hz collision and steering code.
 
-After starting a run, try these console hooks. Teleport resets travel history.
-The travel hooks bypass interaction timing and return false for a missing
-route, inactive door, busy transition or slide awaiting media. Wait for each
-transition to finish before triggering another.
+### Manual playtesting
 
-```js
-romanBot.location()
-romanBot.teleport('rome', 'gate')
-romanBot.travelDoor('gate')  // enter fields.west
-// After the fade
-romanBot.travelEdge('left')  // return to rome.gate
-```
+During gameplay open **Inventory** and tap or click the **Inventory** heading
+ten times in a single opening. With the keyboard press I, then press and release
+Shift+Enter ten times while the heading has focus. Closing Inventory clears the count.
+This hidden gesture avoids accidental entry. It is not a security boundary.
+
+- **Story** contains 78 ordered scenarios covering all 53 unique Journal entries
+  and 25 additional actions or variants. Search by place, chapter, title or ID.
+  **Next beat** selects the following scenario. Read the action hint, then
+  **Start test** or **Start fresh**. Walk, hold, fight or buy in the game as usual.
+  Arrival scenes play automatically. Boss fights and their aftermath have
+  separate entries, as do the arena waves, gated passages and captures.
+  The opening starts from the family scene. **Game Won** can start at the
+  approach to the table or any of its five cards. The retired Chapter I
+  parchment is available as an archive replay only.
+- **All levels** lists the live map, currently 57 levels and 247 screens.
+  Select a level, screen and left or right respawn. **Redesigned 10** goes
+  straight to the ten new terrain choices. A jump has no prior travel history.
+  Return doors use their built-in destinations until you cross a link yourself.
+- **Playtest** or Escape opens the pause menu. **Choose scenario** changes the
+  setup, **Reset scenario** replays it from scratch and **Exit playtest**
+  restores the paused campaign. Journal and Abilities work on the test character.
+  Tapping after Game Over resets the scenario. Reloading discards the test
+  and returns to the title with your last normal save intact.
+
+The disposable character starts with 120 coins, full health and the chosen
+route’s prerequisite flags, items and abilities. Each scenario is independent.
+Optional detours follow one example playthrough. The map chooses progress
+suited to the destination, including an open gate for the village interior.
+The test character cannot create, load, delete or update saves or change the
+device best score. The picker and area artwork need a connection on first use.
+The browser smoke server alone supplies internal inspection and travel hooks.
 
 ### Enemy tiers
 

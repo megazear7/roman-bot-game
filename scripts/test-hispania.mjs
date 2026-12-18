@@ -349,3 +349,20 @@ test('all 31 Hispania assets ship with final art at their expected paths and dim
     }
   }
 });
+
+test('the ship sling keeps its original heart and is distinct from the Roman colonnade', () => {
+  const g = createGame({ legacy: false });
+  startGame(g);
+  assert(goToLevel(g, 'slave-ship', { screen: 1, x: 480, y: 374, facing: 'right' }));
+  assert.deepEqual(g.screen.solids[1], { x0: 366, x1: 650, top: 374, bottom: 405 });
+  assert.deepEqual(g.screen.hearts, [{ id: 'slave-ship-heart', x: 480, y: 292 }]);
+  g.lives = 2;
+  g.enemies.length = 0;
+  g.spawnTimer = 100;
+  for (let i = 0; i < 96; i++) update(g, STEP, { moveX: 0, jumpHeld: i === 0 });
+  assert.equal(g.lives, 3);
+  assert(g.collectedHearts.has(JSON.stringify(['slave-ship', 'slave-ship-2', 'slave-ship-heart'])));
+  assert(goToLevel(g, 'dungeon', { screen: 4, x: 480, y: 236, facing: 'left' }));
+  assert.equal(g.screen.solids.length, 7);
+  assert(g.screen.solids.every(s => s.bottom == null));
+});
