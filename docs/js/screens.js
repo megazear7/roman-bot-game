@@ -917,7 +917,7 @@ const DESERT = terrainRooms('desert', [
 ], { hearts: { 2: [{ id: 'oasis-crossing', x: 617, y: 229 }] }, flag: [967, 442] });
 
 DESERT[0].doors.push(
-  stairReturn('alexandria-return', 140, 450, 'Return to Alexandria', 'alexandria', 'east', 84),
+  signedReturn('alexandria-return', 140, 450, 'Return to Alexandria', 'alexandria', 'east', 84),
 );
 
 const PYRAMIDS = terrainRooms('pyramids', [
@@ -1456,7 +1456,7 @@ const DESERTER = {
   label: 'Talk to the Roman deserter', target: null, story: DESERTER_STORY,
 };
 RHINE_END.doors.push(DESERTER, {
-  ...embeddedPass('rhine-landing', 915, 451, 'Continue to the Rhine landing', 'limes-rhine', 'west'),
+  ...signedPass('rhine-landing', 915, 451, 'Continue to the Rhine landing', 'limes-rhine', 'west'),
   w: 28, h: 113,
 });
 RHINE_END.stories = [DESERTER_STORY];
@@ -1768,7 +1768,7 @@ const ITER_EMERITA = paintedRooms('iter-emerita', 'Iter ab Emerita Asturicam', o
   [['meseta', 0, 164, 325], ['meseta', 0, 358, 519], ['meseta', 0, 564, 732], ['meseta', 0, 761, 919]],
 ], [2, 853, 231], { tiers: hispaniaTiers });
 ITER_EMERITA[0].doors.push(
-  stairReturn('emerita-return', 190, 452, 'Return to Augusta Emerita', 'emerita', 'east', 20),
+  signedReturn('emerita-return', 190, 452, 'Return to Augusta Emerita', 'emerita', 'east', 20),
 );
 ITER_EMERITA[0].stories = [hispaniaStory('iter-emerita-road-north', 'The Road North',
   'You follow the milestones of the Iter ab Emerita Asturicam across the high plateau. Traders warn that bands hold the roads ahead. Keep to the old road before turning toward the mountains.')];
@@ -1786,7 +1786,7 @@ PYRENAEI[0].stories = [hispaniaStory('pyrenaei-passes', 'Pyrenaei Montes',
 const PYRENAEI_END = PYRENAEI.at(-1);
 PYRENAEI_END.flag.x = 960;
 PYRENAEI_END.doors.push({
-  ...embeddedPass('treverorum-pass', 994, 215, 'Take the pass to Augusta Treverorum', 'treverorum', 'west'),
+  ...signedPass('treverorum-pass', 994, 215, 'Take the pass to Augusta Treverorum', 'treverorum', 'west'),
   w: 6, h: 86, requires: 'hispania-complete', lockedLabel: 'Follow the captives’ trail to the watch post',
 });
 PYRENAEI_END.stories = [
@@ -1815,7 +1815,7 @@ const TREVERORUM = paintedRooms('treverorum', 'Augusta Treverorum', ALEXANDRIA.s
 ], [2, 782, 250], { tiers: germaniaTiers });
 TREVERORUM[0].flag = { x: 90, y: 477 };
 TREVERORUM[0].doors.push({
-  ...stairReturn('pyrenaei-return', 205, 477, 'Return to the Pyrenees', 'pyrenaei', 'east'),
+  ...signedReturn('pyrenaei-return', 205, 477, 'Return to the Pyrenees', 'pyrenaei', 'east'),
   requires: 'hispania-complete', lockedLabel: 'Follow the captives’ trail through the Pyrenees first',
 });
 TREVERORUM[0].stories = [germaniaStory('treverorum-arrival', 'Augusta Treverorum',
@@ -1835,12 +1835,12 @@ const LIMES_RHINE = paintedRooms('limes-rhine', 'The Rhine Crossing', [RHINE[1],
 ], [1, 527, 240], { tiers: germaniaTiers });
 Object.assign(LIMES_RHINE[0].doors[0], { x: 143, y: 380 });
 LIMES_RHINE[0].doors.push(
-  stairReturn('frontier-return', 55, 417, 'Return to the Rhine Frontier', 'rhine', 'east', 34),
+  signedReturn('frontier-return', 55, 417, 'Return to the Rhine Frontier', 'rhine', 'east', 34),
 );
 LIMES_RHINE[0].stories = [germaniaStory('limes-rhine-crossing', 'Across the Rhine',
   'You reach the crossing at the Rhine limes. On the far bank, wagon ruts lead away from the water and into the Hercynian Forest.')];
 LIMES_RHINE[2].doors.push({
-  ...embeddedPass('hercynian-road', 875, 451, 'East to Silva Hercynia', 'silva-hercynia', 'west'),
+  ...signedPass('hercynian-road', 875, 451, 'East to Silva Hercynia', 'silva-hercynia', 'west'),
   w: 42, h: 124,
   requires: 'hispania-complete', lockedLabel: 'Follow the captives’ trail through the Pyrenees first',
 });
@@ -1853,7 +1853,7 @@ const SILVA_HERCYNIA = paintedRooms('silva-hercynia', 'Silva Hercynia', pictFore
   [['forest', 0, 160, 334], ['forest', 0, 363, 535], ['warrior', 0, 575, 751], ['forest', 0, 783, 930]],
 ], [2, 517, 278], { tiers: germaniaTiers, speedScale: 1.06 });
 SILVA_HERCYNIA[0].doors.push(
-  stairReturn('rhine-return', 72, 440, 'Return to the Rhine Crossing', 'limes-rhine', 'east', 62),
+  signedReturn('rhine-return', 72, 440, 'Return to the Rhine Crossing', 'limes-rhine', 'east', 62),
 );
 SILVA_HERCYNIA[0].stories = [germaniaStory('hercynian-forest', 'The Hercynian Forest',
   'A charcoal burner saw two children on Gibuld’s wagon. The tracks are fresh. Follow them through the woods to the marshes of Saltus Teutoburgiensis.')];
@@ -1866,7 +1866,7 @@ const TEUTOBURG = paintedRooms('teutoburg', 'Saltus Teutoburgiensis', [...RHINE.
   [['marsh', 1, 151, 349], ['marsh', 2, 387, 628], ['marsh', 3, 669, 780], ['guard', 3, 781, 930]],
 ], [2, 511, 183], { tiers: germaniaTiers, speedScale: 1.09 });
 TEUTOBURG.at(-1).doors.push({
-  ...embeddedPass('hillfort-road', 992, 451, 'Enter Gibuld’s Hillfort', 'hillfort', 'west'),
+  ...signedPass('hillfort-road', 992, 451, 'Enter Gibuld’s Hillfort', 'hillfort', 'west'),
   w: 32, h: 124,
 });
 TEUTOBURG[0].stories = [germaniaStory('teutoburg-marshes', 'The Teutoburg Marshes',
@@ -1882,7 +1882,7 @@ const HILLFORT = paintedRooms('hillfort', 'Gibuld’s Hillfort', hillfortModels,
   [['guard', 0, 158, 301], ['guard', 1, 338, 491], ['guard', 1, 509, 659], ['guard', 2, 689, 838]],
 ], [2, 477, 296], { tiers: germaniaTiers, speedScale: 1.12, doors: { 4: [HILLFORT_ENTRANCE] } });
 HILLFORT[0].doors.push(
-  stairReturn('marsh-return', 76, 443, 'Return to the Teutoburg Marshes', 'teutoburg', 'east', 76),
+  signedReturn('marsh-return', 76, 443, 'Return to the Teutoburg Marshes', 'teutoburg', 'east', 76),
 );
 HILLFORT[0].stories = [germaniaStory('gibuld-hillfort', 'Gibuld’s Hillfort',
   'Alamannic guards patrol the ramparts. From below the last watchtower you hear a child call. The stairs there lead down into the hillfort pits.')];
@@ -2060,15 +2060,27 @@ function terrainLevel(rooms, name, left, right, { arrivalDoors = {}, exitDoor } 
   };
 }
 
-// Regional roads use the same held interaction as the stairs.
+// A narrow path beside a flag can have a smaller interaction zone than
+// the post itself. Keep the original approach and saved return coordinates.
+function signedPass(id, x, y, label, level, entry) {
+  return {
+    ...roadSign(id, x, y, label, { level, entry }),
+    w: 104, h: 145, painting: { y, w: 46, h: 98 },
+  };
+}
+
+function signedReturn(id, x, y, label, level, entry, w = 84) {
+  return { ...signedPass(id, x, y, label, level, entry), w, h: 108, returnToOrigin: true };
+}
+
 function roadPair(fromLevel, fromRoom, exit, toLevel, toRoom, back) {
   const [outId, x, y, width, outLabel] = exit;
   const [backId, backX, backY, backWidth, backLabel] = back;
   fromRoom.doors.push({
-    ...embeddedPass(outId, x, y, outLabel, toLevel, 'west'),
+    ...signedPass(outId, x, y, outLabel, toLevel, 'west'),
     w: width,
   });
-  toRoom.doors.push(stairReturn(backId, backX, backY, backLabel, fromLevel, 'east', backWidth));
+  toRoom.doors.push(signedReturn(backId, backX, backY, backLabel, fromLevel, 'east', backWidth));
 }
 
 roadPair('alps-heights', HEIGHTS.at(-1), ['gaul-passage', 956, 458, 28, 'Take the mountain pass to Gaul'],
@@ -2093,7 +2105,7 @@ DOCKS_1.doors.unshift({
   w: 62,
 });
 VILLA[0].doors.push(
-  stairReturn('countryside-return', 180, 456, 'Return to the Italian countryside', 'fields', 'villa-road', 70),
+  signedReturn('countryside-return', 180, 456, 'Return to the Italian countryside', 'fields', 'villa-road', 70),
 );
 
 function addRoadMerchant(room, x, y, name) {

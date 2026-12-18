@@ -1,6 +1,6 @@
 // Exercise transitions with real engine ticks and in-memory links only.
 import assert from 'node:assert/strict';
-import { createGame, startGame, update, goToLevel, travelEdge, travelDoor, nearbyDoor, ringY, removeItem,
+import { createGame, startGame, update, goToLevel, travelEdge, travelDoor, nearbyDoor, holdPromptPosition, ringY, removeItem,
   captureProgress, restoreProgress } from '../docs/js/game.js';
 import { createInput } from '../docs/js/input.js';
 import { render } from '../docs/js/render.js';
@@ -509,7 +509,9 @@ pointer('pointerup', 2, 800, 100);
 poll(.18);
 assert(joy.id === 1 && p.x > 200 && !g.doorProgress && !g.fade && p.attackT > .5);
 pointer('pointerup', 1, joy.cx, joy.cy);
-for (const [x, y] of [[190, 85], [230, 200]]) {
+const highSign = holdPromptPosition(standAt('ostia-road'), view);
+assert(highSign.beside && highSign.x > 190 && (highSign.y - 26) * view.scale + view.oy >= 75);
+for (const [x, y] of [[190, 85], [230, 200], [highSign.x, highSign.y]]) {
   standAt('ostia-road');
   pointer('pointerdown', 3, view.ox + x * view.scale, view.oy + y * view.scale, 200);
   poll(.35);
@@ -745,3 +747,33 @@ try {
 }
 
 console.log('PASS enemy refill protects the checkpoint, defers on heart loss and retries safely');
+
+// The post can be wider than the travel zone beside a flag. Verify the
+// image actually drawn at each signed approach, including narrow returns.
+const roadPosts = [
+  'gaul-passage', 'alpine-return', 'frontier-road', 'treverorum-return', 'giza-road', 'desert-return',
+  'hills-road', 'caesarea-return', 'city-road', 'hills-return', 'wilderness-road', 'city-return',
+  'pyrenaei-road', 'meseta-return', 'marsh-road', 'forest-return', 'countryside-return',
+  'alexandria-return', 'emerita-return', 'treverorum-pass', 'pyrenaei-return', 'rhine-landing',
+  'frontier-return', 'hercynian-road', 'rhine-return', 'hillfort-road', 'marsh-return',
+];
+for (const id of roadPosts) {
+  const room = SCREENS.find(s => s.doors.some(d => d.id === id));
+  const post = room.doors.find(d => d.id === id);
+  assert(post.target && post.kind === 'sign' && !post.embedded, id);
+  const level = Object.values(LEVELS).find(l => l.screens.includes(room.id));
+  const state = createGame({ legacy: false });
+  assert(goToLevel(state, level.id, { screen: level.screens.indexOf(room.id), x: post.x, y: post.y, facing: 'left' }));
+  const sign = {}, drawn = [];
+  const ctx = new Proxy({
+    canvas: { width: W, height: H },
+    createLinearGradient() { return { addColorStop() {} }; },
+    createRadialGradient() { return { addColorStop() {} }; },
+    drawImage(image, ...args) { if (image === sign) drawn.push(args); },
+  }, { get: (target, key) => target[key] ?? (() => {}) });
+  render(ctx, state, { idle: {}, sign }, { dpr: 1, scale: 1, ox: 0, oy: 0, vw: W, vh: H,
+    safe: { left: 0, top: 0 } }, { joy: {} });
+  const nearby = drawn.filter(([x, , w]) => Math.abs(x + w / 2 - post.x) < 100);
+  assert.deepEqual(nearby, [[post.x - 23, post.y - 98, 46, 98]], id);
+}
+console.log('PASS regional travel signs are grounded at all 27 holds without duplicate posts');

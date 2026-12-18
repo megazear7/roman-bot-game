@@ -68,18 +68,19 @@ test('Egypt has 36 rooms with registered relative art and increasing dungeon dar
   assert.deepEqual(screenAt(burial, 5).doors, []);
 });
 
-test('Alexandria and Giza have paired painted approaches and preserved arrivals', () => {
+test('Alexandria and Giza have paired held approaches and preserved arrivals', () => {
   const { alexandria, desert, pyramids } = LEVELS;
   const gate = screenAt(alexandria, alexandria.entries.east.screen).doors.find(door => door.id === 'desert-gate');
   const back = screenAt(desert, desert.entries.west.screen).doors.find(door => door.id === 'alexandria-return');
-  assert(gate.embedded && back.embedded && back.returnToOrigin);
+  assert(gate.embedded && !back.embedded && back.kind === 'sign' && back.returnToOrigin);
   assert.deepEqual(gate.target, { level: 'desert', entry: 'west' });
   assert.deepEqual(back.target, { level: 'alexandria', entry: 'east' });
   assert.equal(alexandria.edges.right, 'wall');
   assert.equal(desert.edges.left, 'wall');
   const giza = screenAt(desert, desert.entries.east.screen).doors.find(door => door.id === 'giza-road');
   const desertReturn = screenAt(pyramids, pyramids.entries.west.screen).doors.find(door => door.id === 'desert-return');
-  assert(giza.embedded && desertReturn.embedded && desertReturn.returnToOrigin);
+  assert(giza.kind === 'sign' && !giza.embedded);
+  assert(desertReturn.kind === 'sign' && !desertReturn.embedded && desertReturn.returnToOrigin);
   assert.deepEqual(giza.target, { level: 'pyramids', entry: 'west' });
   assert.deepEqual(desertReturn.target, { level: 'desert', entry: 'east' });
   assert.equal(desert.edges.right, 'wall');

@@ -1171,6 +1171,17 @@ export function nearbyHoldTarget(g) {
 
 export const ringY = target => target.y - (target.h ?? FLAG_HEIGHT) - 32;
 
+// Keep the ring and its label below the HUD, including the extra touch
+// area beneath each ability. Move inward on high ledges to clear the hero.
+export function holdPromptPosition(target, view) {
+  const y = ringY(target);
+  const clear = (76 + (view.safe?.top ?? 0) - view.oy) / view.scale;
+  if (y - 26 < clear) {
+    return { x: target.x + (target.x < W / 2 ? 116 : -116), y: clear + 26, beside: true };
+  }
+  return { x: target.x, y, beside: y < 145 || y - 70 < clear };
+}
+
 function updateHold(g, dt, input) {
   const target = input.doorHeld && nearbyHoldTarget(g);
   const dir = Math.abs(input.moveX) > .25 ? Math.sign(input.moveX) : 0;

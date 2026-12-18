@@ -92,7 +92,8 @@ Your current **Score** and **Coins** appear in a marble-and-gold plaque at
 the top of the pause menu. The playfield HUD shows your hearts and coin total.
 Use **Resume** or `Escape` to resume play, **Main Menu** to return to the title
 screen, **Start a New Game** to start a fresh run, or **Load Game** to open
-another slot. Both menus offer controls help and a device-wide sound toggle.
+another slot. In either menu, choose **Settings** for **Controls** and **Sound**.
+The volume slider saves the device preference from 0% to 100%.
 Menu motion follows the device's reduce-motion setting.
 
 Open **Journal** from the pause menu to see the current slot's story clues in
@@ -108,7 +109,7 @@ goes into the background. Each slot in `localStorage` (`romanBot.saves.v1`)
 holds the level and screen, a safe landing position and facing, respawn point,
 lives, score, the spendable coin balance, coin and heart pickups, the last flag,
 inventory and shield condition, learned abilities, both ability slots, remaining
-ability and recharge time, the one-time offer, return route history,
+ability and recharge time, the arrow count, the one-time offer, return route history,
 unlocked routes, discovered ports, the Northman’s defeat, and the current screen's enemy roster and respawn timer. Airborne saves load at the
 screen's respawn point. Enemies on other screens still spawn as you enter.
 Saves belong to the current browser and site. If storage is unavailable,
@@ -171,17 +172,19 @@ after checking proximity and dialogue.
 
 ### Abilities and optional quests
 
-Open **Menu → Abilities** to slot one learned ability. The first ability learned
-fills the slot automatically. Hold the top-center button or `Q` for 0.6 seconds
-until its ring fills. The button counts down the active effect and then the
-recharge. Timers advance during play and pause with the game. Each ability keeps
-its own recharge when you switch slots, and an active effect must end before
-you can use another ability. The Abilities panel uses opacity fades with Reduce
-Motion. Learning an ability also adds its story to the Journal. Older saves
-start with an empty slot.
+Open **Menu → Abilities** to equip up to two different abilities. Your first
+ability goes into the first slot. Select an equipped slot to clear it or move
+an ability to the other slot to swap them. Hold the icon beside Menu for 0.6
+seconds, or use `Q` and `R` on a keyboard. Each ability keeps its own recharge
+when you change slots. Timers pause with the game. Wait for an active effect
+to end before using another ability. The Journal records each new ability.
+Older saves keep their original slot and any remaining recharge. Bow owners
+without an arrow count start with ten arrows once, including those who found
+the bow in the countryside.
 
 | Ability | Effect | Duration | Recharge | Where to learn it |
 | --- | --- | --- | --- | --- |
+| Bow & Arrow | Fire one arrow forward for one damage, or two with Barbed Arrow. | Instant | 5 seconds | Pick up the bow in `dungeon2-3` or `alps-heights-6`. |
 | Ward of the Sibyl | Prevents all damage. Falls return you to safe ground. | 20 seconds | 90 seconds | Speak with the Sibyl in `sibyl-cave-2-3`. |
 | Healing Draught | Restores one missing heart. | Instant | 60 seconds | Buy for 20 coins from the merchant in `alexandria-2`. |
 | Fleet Foot | Increases run speed by 35%. | 15 seconds | 45 seconds | Buy for 30 coins from the merchant in `alexandria-2`. |
@@ -426,7 +429,11 @@ black with a loading hint until the destination is ready.
 
 ### Map and routes
 
-| Level | Screens from west to east | Entries | West edge | East edge |
+The table lists routes near each end of a level. Hold the marked sign, stairs
+or entrance to travel between levels. Walking to the edge normally changes
+screens only within a level.
+
+| Level | Screens from west to east | Entries | West route | East route |
 | --- | --- | --- | --- | --- |
 | Ruins of Rome (`rome`) | `screen-1`, `screen-2`, `rome-3`, `rome-4`, `rome-5` | `start`, `tiber`, `ostia-road`, `gate`, `stairs-down` | wall | wall |
 | Italian Countryside (`fields`) | `fields-1`, `fields-2`, `fields-3`, `fields-4`, `fields-5` | `west`, `ostia-path`, `stairs-up` | `rome.gate` | wall |
@@ -458,22 +465,25 @@ black with a loading hint until the destination is ready.
 | Pyramid D2 · Tomb Chambers (`pyramid-d2`) | `pyramid-d2-1` through `pyramid-d2-6` | `west`, `stairs-down` | `pyramid-d1.stairs-down` | wall |
 | Pyramid D3 · Burial Depths (`pyramid-d3`) | `pyramid-d3-1` through `pyramid-d3-6` | `west` | `pyramid-d2.stairs-down` | sealed chamber |
 
-Stand on the ground at a door to see its destination. Hold
+Stand beside a sign or entrance to see its destination. Hold
 until the gold ring fills clockwise. A quick tap still swings the sword.
 After 180 ms a held press counts toward entry and the bot stands still.
 You can keep your other finger on the joystick. Slimes keep moving, so
 release, move away or jump to cancel. Taking a hit also cancels the hold.
 
 When the ring fills, a chime plays and the bot fades into the door over
-0.3 seconds. The destination name appears during the level fade. Edge links
-use the same fade. Each arrival faces the direction set by the entry.
-An arrival inside an edge zone must leave it and come back to cross again.
+0.3 seconds. The destination name appears during the level fade. Each
+arrival faces the direction set by the entry.
 After leaving Ostia westbound, walk east across `fields-2` to return to `docks-1`.
 When you enter `fields-2` along the countryside trail, its east edge leads to `fields-3`.
 
 | Screen | Door ID | Label | Destination |
 | --- | --- | --- | --- |
 | `screen-2` | `ostia-road` | Via Ostiensis - to the Port of Ostia | `docks.east`, facing left |
+| `docks-3` | `rome-road` | Road back to Rome | `rome.ostia-road` |
+| `docks-1` | `countryside-road` | Path to the Italian countryside | `fields.ostia-path` |
+| `fields-2` | `cumae-road` | Follow the road to Cumae | `sibyl-cave-1.west` |
+| `fields-3` | `villa-road` | Road to the family villa | `villa.west` after the reunion |
 | `rome-3` | `gate` | Porta - to the Italian countryside | `fields.west` |
 | `rome-4` | `stairs-down` | Dungeons under Rome | `dungeon.west` |
 | `dungeon-6` | `stairs-down` | Deep Catacombs | `dungeon2.west` |

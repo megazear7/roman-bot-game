@@ -1,5 +1,5 @@
 // Virtual joystick + tap-to-attack (multi-touch via Pointer Events) and keyboard.
-import { canActivateAbility, cancelPlayerIdle, nearbyHoldTarget, ringY, W } from './game.js';
+import { canActivateAbility, cancelPlayerIdle, nearbyHoldTarget, holdPromptPosition, ringY, W } from './game.js';
 
 const DEAD_ZONE = 0.18;
 const JUMP_PULL = 0.5; // fraction of max travel upwards that triggers a jump
@@ -32,10 +32,11 @@ export function createInput(canvas, game, view, abilityButtons = []) {
     return false;
   }
 
-  function hitsHoldTarget(e, target) {
+  function hitsHoldTarget(e, target, ring) {
     const x = (e.clientX - view.ox) / view.scale;
     const y = (e.clientY - view.oy) / view.scale;
-    return x >= W / 2 || Math.hypot(x - target.x, y - ringY(target)) <= 36 ||
+    return x >= W / 2 || Math.hypot(x - ring.x, y - ring.y) <= 36 ||
+      Math.hypot(x - target.x, y - ringY(target)) <= 36 ||
       (target.w != null && Math.abs(x - target.x) <= target.w * .7 &&
         Math.abs(y - target.y + target.h / 2) <= target.h * .7);
   }
@@ -83,14 +84,15 @@ export function createInput(canvas, game, view, abilityButtons = []) {
     // On small landscape screens the stick's extra hit area can cover a
     // nearby return ring. A press on the visible ring belongs to the hold.
     const target = nearbyHoldTarget(game);
-    const onRing = target && Math.hypot(e.clientX - view.ox - target.x * view.scale,
-      e.clientY - view.oy - ringY(target) * view.scale) <= 26 * view.scale;
+    const ring = target && holdPromptPosition(target, view);
+    const onRing = ring && Math.hypot(e.clientX - view.ox - ring.x * view.scale,
+      e.clientY - view.oy - ring.y * view.scale) <= 26 * view.scale;
     if (onJoy && !onRing && joy.id === -1) {
       joy.id = e.pointerId;
       try { canvas.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
       setKnob(e);
     } else if (e.button === 0 || e.pointerType !== 'mouse') {
-      if (target && hitsHoldTarget(e, target)) {
+      if (target && hitsHoldTarget(e, target, ring)) {
         if (press) return;
         press = { id: e.pointerId, start: e.timeStamp, target };
         try { canvas.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }

@@ -253,10 +253,13 @@ assert.deepEqual(heights.edges, {
   left: 'wall', right: 'wall',
 });
 checkStairReturn(heights, 'caves-return', { level: alps.id, entry: 'stairs-up' });
-checkStairReturn(gaul, 'alpine-return', { level: heights.id, entry: 'east' });
+assert.equal(gaul.edges.left, 'wall');
+const alpineRoadReturn = screenAt(gaul, 0).doors.find(door => door.id === 'alpine-return');
+assert(alpineRoadReturn?.kind === 'sign' && !alpineRoadReturn.embedded && alpineRoadReturn.returnToOrigin);
+assert.deepEqual(alpineRoadReturn.target, { level: heights.id, entry: 'east' });
 assert.equal(gaul.edges.right, 'wall');
 const gaulPassage = screenAt(heights, heights.screens.length - 1).doors.find(door => door.id === 'gaul-passage');
-assert(gaulPassage.embedded);
+assert(gaulPassage.kind === 'sign' && !gaulPassage.embedded);
 assert.deepEqual(gaulPassage.target, { level: gaul.id, entry: 'west' });
 assert.equal(heights.entries.east.screen, 5);
 assert.equal(gaul.entries.west.screen, 0);
