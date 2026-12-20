@@ -164,8 +164,14 @@ function createFrame() {
   return boot;
 }
 
+function setReadout(id, text) {
+  const readout = $(id);
+  readout.textContent = text;
+  readout.title = text;
+}
+
 function setStatus(message, error = false) {
-  $('status').textContent = message;
+  setReadout('status', message);
   $('status').toggleAttribute('data-error', error);
 }
 
@@ -249,18 +255,16 @@ function syncPosition(force = false) {
   levelRow.setAttribute('data-current', '');
   if (changed || force) levelRow.open = true;
   if (changed && currentScreen.getClientRects().length) currentScreen.scrollIntoView({ block: 'nearest' });
-  $('position-count').textContent = `Screen ${index + 1} of ${screens.length} · Level ${levelIndex + 1} of ${levels.length}`;
-  $('position-level').textContent =
-    `${levelCodes[room.level.id]} · ${room.level.name} · ${screenCodes.get(here.screen)}`;
-  $('position-arc').textContent = mapArcByLevel.get(room.level.id);
-  $('position-story').hidden = !activeBeat;
+  setReadout('position-count', `Screen ${index + 1} of ${screens.length} · Level ${levelIndex + 1} of ${levels.length}`);
+  setReadout('position-level', `${levelCodes[room.level.id]} · ${room.level.name} · ${screenCodes.get(here.screen)}`);
+  setReadout('position-arc', mapArcByLevel.get(room.level.id));
   $('story-catalog').querySelectorAll('[aria-current]').forEach(node => node.removeAttribute('aria-current'));
   $('story-catalog').querySelector('[data-current]')?.removeAttribute('data-current');
   if (activeBeat) {
     const beat = stops[stopIndex.get(activeBeat)];
     const arc = storyArcByStop.get(activeBeat);
     const control = storyButtons.get(activeBeat);
-    $('position-story').textContent = `Beat ${stopIndex.get(activeBeat) + 1} of ${stops.length} · ${arc} · ${beat.title}`;
+    setReadout('position-story', `Beat ${stopIndex.get(activeBeat) + 1} of ${stops.length} · ${arc} · ${beat.title}`);
     control.setAttribute('aria-current', 'true');
     if (activeCard) control.parentElement.querySelector(`[data-card="${activeCard}"]`).setAttribute('aria-current', 'true');
     const storyRow = storyRows.get(arc);
@@ -269,6 +273,8 @@ function syncPosition(force = false) {
       storyRow.open = true;
       if (control.getClientRects().length) control.scrollIntoView({ block: 'nearest' });
     }
+  } else {
+    setReadout('position-story', '');
   }
 
   $('prev-screen').disabled = index === 0;

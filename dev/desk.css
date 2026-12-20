@@ -36,11 +36,18 @@ h1, h2, .arc-title { font-family: Georgia, 'Times New Roman', serif; }
 h1 { margin: 0; font-size: 1.55rem; }
 .brand p { margin: 0; color: #ead4a7; font-size: .82rem; letter-spacing: .06em; }
 .position { padding-block: 11px; border-bottom: 1px solid var(--line); }
-.position p { margin: 0; }
+.position > :is(p, h2) {
+  margin: 0;
+  line-height: 1.4;
+  height: 1.4em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 #position-count { color: var(--wine); font-weight: 700; font-size: .82rem; }
-#position-level { margin: 0; font-size: 1.25rem; }
+#position-level { font-size: 1.25rem; }
 #position-arc, #position-story, #status { font-size: .82rem; }
-#status { margin-block: 5px; min-height: 1.2em; color: #5a3e30; }
+#status { margin-block: 5px; color: #5a3e30; }
 #status[data-error] { color: #8b231a; font-weight: 700; }
 .pairs, .mode { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .pairs + .pairs { margin-top: 6px; }
