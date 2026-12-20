@@ -1,6 +1,74 @@
 import { LEVELS } from '../docs/js/screens.js';
 import { rooms, stops } from '../docs/js/playtest.js';
 
+// Permanent review codes keyed by the existing level IDs. Keep assigned codes
+// when editing titles or the review route.
+export const levelCodes = Object.freeze({
+  rome: 'RR',
+  fields: 'IC',
+  'sibyl-cave-1': 'SU',
+  'sibyl-cave-2': 'SL',
+  docks: 'PO',
+  vault: 'FL',
+  aqueduct: 'SA',
+  alexandria: 'AX',
+  carthage: 'NA',
+  desert: 'ED',
+  pyramids: 'PG',
+  'pyramid-d1': 'PS',
+  'pyramid-d2': 'PT',
+  'pyramid-d3': 'PB',
+  alps: 'AM',
+  'alps-heights': 'AH',
+  'armor-cave': 'HL',
+  'ice-gallery': 'GI',
+  'legion-forge': 'LF',
+  'gaul-pass': 'MP',
+  'gaul-coast': 'CG',
+  dungeon: 'DR',
+  dungeon2: 'DC',
+  dungeon3: 'AC',
+  ossuary: 'OW',
+  chasm: 'CD',
+  'britain-coast': 'CB',
+  'hadrians-wall': 'HW',
+  'pict-lands': 'PL',
+  'burial-mounds-1': 'BU',
+  'burial-mounds-2': 'BL',
+  'burial-mounds-3': 'BD',
+  highlands: 'HG',
+  mountains: 'MT',
+  'north-coast': 'PN',
+  'pict-village': 'PV',
+  rhine: 'RF',
+  caesarea: 'CM',
+  'judaean-hills': 'JH',
+  wilderness: 'WJ',
+  'masada-1': 'MU',
+  'masada-2': 'ML',
+  hierosolyma: 'HI',
+  'praetorium-prison-1': 'PC',
+  'praetorium-prison-2': 'PI',
+  'slave-ship': 'HS',
+  'emerita-arena': 'AA',
+  'arena-cells-1': 'AU',
+  'arena-cells-2': 'AL',
+  emerita: 'AE',
+  'iter-emerita': 'IA',
+  pyrenaei: 'PM',
+  treverorum: 'AT',
+  fabrica: 'IF',
+  'limes-rhine': 'RC',
+  'silva-hercynia': 'SH',
+  'mine-1': 'HU',
+  'mine-2': 'HM',
+  teutoburg: 'ST',
+  hillfort: 'GH',
+  'hillfort-pits-1': 'PU',
+  'hillfort-pits-2': 'LP',
+  villa: 'FV',
+});
+
 // Include optional branches near their point of departure. Egypt is grouped
 // into one visit for screen review, even though the story returns there later.
 const route = [
@@ -23,6 +91,18 @@ export const mapArcs = route.map(([name, ids]) => ({ name, levels: ids.map(id =>
 export const levels = mapArcs.flatMap(arc => arc.levels);
 export const screens = levels.flatMap(level => level.screens.map(id => rooms.get(id)));
 export const mapArcByLevel = new Map(mapArcs.flatMap(arc => arc.levels.map(level => [level.id, arc.name])));
+
+export const screenCodes = new Map(screens.map(({ level, screen, index }) =>
+  [screen.id, levelCodes[level.id] + String(index + 1).padStart(2, '0')]));
+
+export function matchingScreens(arcName, level, query) {
+  const term = query.trim().toLowerCase();
+  if ([arcName, level.name, level.id, levelCodes[level.id]].join(' ').toLowerCase().includes(term)) {
+    return level.screens;
+  }
+  return level.screens.filter((id, index) =>
+    `${id} screen ${index + 1} ${screenCodes.get(id)}`.toLowerCase().includes(term));
+}
 
 // Boundaries in the shared story itinerary. Keep its authored sequence,
 // including return trips, boss variants, and prompts without a Journal entry.

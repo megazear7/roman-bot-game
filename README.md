@@ -1016,6 +1016,8 @@ step through screens, including when the game has focus.
   route. Use the screen buttons for every room, or use the level buttons to
   jump to the first screen of each level. The screen entry selector chooses
   the left or right spawn. The position updates when you walk to another screen.
+  Filter by name or by code, such as `RR` for Ruins of Rome or `RR02` for its
+  second screen. Assigned level codes stay fixed when titles change.
 - **Story beats** follows the existing playtest itinerary, including repeat
   visits, alternate objectives, and the archived Chapter I ending. Each beat
   includes its trigger hint. The finale has buttons for its five individual cards.

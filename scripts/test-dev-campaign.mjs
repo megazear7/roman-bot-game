@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { access, readFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import { test } from 'node:test';
-import { levels, mapArcs, screens, storyArcs, thumbnail } from '../dev/campaign.js';
+import { levels, mapArcs, screens, levelCodes, screenCodes, matchingScreens, storyArcs, thumbnail } from '../dev/campaign.js';
 import { LEVELS, SCREENS } from '../docs/js/screens.js';
 import { stops } from '../docs/js/playtest.js';
 
@@ -17,6 +17,54 @@ test('the review route covers every level and screen once in native screen order
   assert(levels.indexOf(LEVELS.alexandria) < levels.indexOf(LEVELS['gaul-pass']));
   assert(levels.indexOf(LEVELS['praetorium-prison-2']) < levels.indexOf(LEVELS['slave-ship']));
   assert(levels.indexOf(LEVELS['arena-cells-2']) < levels.indexOf(LEVELS.emerita));
+});
+
+test('all 63 levels have unique static two-letter codes that survive title edits', async () => {
+  assert.equal(Object.keys(levelCodes).length, 63);
+  assert.deepEqual(Object.keys(levelCodes).sort(), Object.keys(LEVELS).sort());
+  assert.equal(new Set(Object.values(levelCodes)).size, 63);
+  assert(Object.values(levelCodes).every(code => /^[A-Z]{2}$/.test(code)));
+  assert(Object.isFrozen(levelCodes));
+
+  const names = levels.map(level => level.name);
+  try {
+    levels.forEach(level => { level.name = 'Renamed Region'; });
+    const renamed = await import('../dev/campaign.js?renamed');
+    assert.deepEqual(renamed.levelCodes, levelCodes);
+  } finally {
+    levels.forEach((level, index) => { level.name = names[index]; });
+  }
+});
+
+test('all 288 screens have unique four-character codes in native screen order', () => {
+  assert.equal(screenCodes.size, 288);
+  assert.equal(new Set(screenCodes.values()).size, 288);
+  for (const level of levels) {
+    for (const [position, id] of level.screens.entries()) {
+      const code = screenCodes.get(id);
+      assert.match(code, /^[A-Z]{2}\d{2}$/);
+      assert.equal(code.slice(0, 2), levelCodes[level.id]);
+      assert.equal(Number(code.slice(2)), position + 1);
+    }
+  }
+});
+
+test('the catalog filter matches case-insensitive codes and existing search terms', () => {
+  for (const { name, levels } of mapArcs) {
+    for (const level of levels) {
+      assert.deepEqual(matchingScreens(name, level, levelCodes[level.id].toLowerCase()), level.screens);
+      for (const id of level.screens) {
+        assert.deepEqual(matchingScreens(name, level, ' ' + screenCodes.get(id).toLowerCase() + ' '), [id]);
+      }
+    }
+  }
+  const villa = LEVELS.villa;
+  assert.deepEqual(matchingScreens('Homecoming', villa, 'HOMECOMING'), villa.screens);
+  assert.deepEqual(matchingScreens('Homecoming', villa, 'family villa'), villa.screens);
+  assert.deepEqual(matchingScreens('Homecoming', villa, 'villa-2'), ['villa-2']);
+  assert.deepEqual(matchingScreens('Homecoming', villa, 'screen 3'), ['villa-3']);
+  assert.deepEqual(matchingScreens('Homecoming', villa, 'FV04'), []);
+  assert.deepEqual(matchingScreens('Homecoming', villa, ''), villa.screens);
 });
 
 test('story arcs preserve every scenario in the shared itinerary', () => {

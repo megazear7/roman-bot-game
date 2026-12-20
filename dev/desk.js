@@ -1,5 +1,6 @@
-import { mapArcs, mapArcByLevel, levels, screens, storyArcs, storyArcByStop, thumbnail } from './campaign.js';
-import { rooms, scenario, stops } from '../docs/js/playtest.js';
+import { mapArcs, mapArcByLevel, levels, screens, levelCodes, screenCodes, matchingScreens,
+  storyArcs, storyArcByStop, thumbnail } from './campaign.js';
+import { rooms, stops } from '../docs/js/playtest.js';
 import { listenForShortcuts } from './shortcuts.js';
 
 const $ = id => document.getElementById(id);
@@ -36,15 +37,17 @@ function buildCatalogs() {
     for (const level of arc.levels) {
       const row = element('details');
       const summary = element('summary', level.name + ' ');
+      summary.prepend(element('strong', levelCodes[level.id] + ' · '));
       summary.append(element('span', level.screens.length + ' screens', 'summary-count'));
       const enter = button('Jump to level start', 'level-jump', () => jumpToRoom(level.screens[0]));
       const grid = element('div', '', 'level-grid');
       row.append(summary, enter, grid);
       for (const [index, id] of level.screens.entries()) {
         const { screen } = rooms.get(id);
-        const control = button('Screen ' + (index + 1), 'screen', () => jumpToRoom(id));
+        const code = screenCodes.get(id);
+        const control = button(code + ' · Screen ' + (index + 1), 'screen', () => jumpToRoom(id));
         control.dataset.screen = id;
-        control.setAttribute('aria-label', level.name + ', Screen ' + (index + 1));
+        control.setAttribute('aria-label', level.name + ', Screen ' + (index + 1) + ', ' + code);
         control.title = id;
         const image = element('img');
         image.src = thumbnail(screen);
@@ -96,9 +99,9 @@ function setupFilter(input, catalog, rows, applyFilter) {
   empty.hidden = true;
   catalog.append(empty);
   input.addEventListener('input', () => {
-    const query = input.value.trim().toLowerCase();
+    const query = input.value.trim();
     if (query && !previous) previous = new Map([...rows].map(([id, row]) => [id, row.open]));
-    const found = applyFilter(text => text.toLowerCase().includes(query));
+    const found = applyFilter(query);
     for (const [id, row] of rows) {
       if (query) row.open = !row.hidden;
       else if (previous) row.open = previous.get(id) || row.hasAttribute('data-current');
@@ -108,16 +111,16 @@ function setupFilter(input, catalog, rows, applyFilter) {
   });
 }
 
-function filterLevels(match) {
+function filterLevels(query) {
   let found = false;
   for (const [index, arc] of mapArcs.entries()) {
     const group = $('level-catalog').children[index];
     for (const level of arc.levels) {
-      const entireLevel = match([arc.name, level.name, level.id].join(' '));
-      for (const [i, id] of level.screens.entries()) {
-        screenButtons.get(id).hidden = !entireLevel && !match(id + ' screen ' + (i + 1));
+      const matches = matchingScreens(arc.name, level, query);
+      for (const id of level.screens) {
+        screenButtons.get(id).hidden = !matches.includes(id);
       }
-      levelRows.get(level.id).hidden = level.screens.every(id => screenButtons.get(id).hidden);
+      levelRows.get(level.id).hidden = !matches.length;
     }
     group.hidden = arc.levels.every(level => levelRows.get(level.id).hidden);
     found ||= !group.hidden;
@@ -125,7 +128,9 @@ function filterLevels(match) {
   return found;
 }
 
-function filterStory(match) {
+function filterStory(query) {
+  const term = query.toLowerCase();
+  const match = text => text.toLowerCase().includes(term);
   for (const arc of storyArcs) {
     for (const stop of arc.stops) {
       const entry = storyButtons.get(stop.id).parentElement;
@@ -173,7 +178,6 @@ async function jump(choice) {
   $('reset').textContent = 'Reset last jump';
   let timer;
   try {
-    const next = scenario(choice);
     // A fresh frame lets us discard an open story, menu or shop, including
     // its in-flight animation and callbacks, without applying it to the new run.
     if (runtime?.hasOpenOverlay()) {
@@ -183,6 +187,7 @@ async function jump(choice) {
     const target = runtime ?? await (boot ?? createFrame());
     if (pending !== attempt) return;
     runtime = target;
+    const next = runtime.createScenario(choice);
     runtime.pause(true);
     const prepared = await Promise.race([runtime.prepare(next),
       new Promise(resolve => { timer = setTimeout(resolve, 15000, false); })]);
@@ -245,7 +250,8 @@ function syncPosition(force = false) {
   if (changed || force) levelRow.open = true;
   if (changed && currentScreen.getClientRects().length) currentScreen.scrollIntoView({ block: 'nearest' });
   $('position-count').textContent = `Screen ${index + 1} of ${screens.length} · Level ${levelIndex + 1} of ${levels.length}`;
-  $('position-level').textContent = room.level.name + ' · Screen ' + (room.index + 1);
+  $('position-level').textContent =
+    `${levelCodes[room.level.id]} · ${room.level.name} · ${screenCodes.get(here.screen)}`;
   $('position-arc').textContent = mapArcByLevel.get(room.level.id);
   $('position-story').hidden = !activeBeat;
   $('story-catalog').querySelectorAll('[aria-current]').forEach(node => node.removeAttribute('aria-current'));
