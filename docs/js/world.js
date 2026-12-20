@@ -54,7 +54,10 @@ export function canStand(screen, { x, y }) {
 export function edgePoint(screen, side) {
   const left = side === 'left';
   const x = screen.bounds[side] + (left ? 70 : -70);
-  const solid = screen.solids.find(s => x >= s.x0 && x <= s.x1);
+  // Prefer the floor that reaches the boundary when a gallery overlaps it.
+  const edge = left ? screen.solids[0] : screen.solids.at(-1);
+  const solid = edge.x0 <= x && x <= edge.x1 ? edge :
+    screen.solids.find(s => x >= s.x0 && x <= s.x1);
   return { x, y: solid?.top, facing: left ? 'right' : 'left' };
 }
 

@@ -50,8 +50,9 @@ function walkToFlag(g, level) {
     tick(g, controls);
     if (g.story) dismissStory(g);
   }
+  const approach = Math.sign(screen.flag.x - g.player.x);
   for (let i = 0; i < 5 / STEP && nearbyHoldTarget(g) !== screen.flag; i++) {
-    tick(g, { moveX: 1 });
+    tick(g, { moveX: approach });
     if (g.story) dismissStory(g);
   }
   assert.equal(nearbyHoldTarget(g), screen.flag);

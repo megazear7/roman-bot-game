@@ -11,6 +11,7 @@ import { H, LEVELS, PORTS, screenAt } from '../docs/js/screens.js';
 import { createSaveStore } from '../docs/js/saves.js';
 import { journalEntries } from '../docs/js/story.js';
 import { canStand, STEP } from '../docs/js/world.js';
+import { planCrossing, planLanding } from './screen-crossing.mjs';
 
 const regions = {
   caesarea: 5,
@@ -169,6 +170,44 @@ test('all eight Judaea levels have two-way links along the road and back up each
     assert.equal(g.level.id, upper);
     assert.equal(g.screenIndex, i);
   }
+});
+
+test('walk from the equipped cell start through the galleries and take the cistern stairs', () => {
+  const g = fresh({ inventory: ['magic-sword'], lives: 2 });
+  const cells = 'praetorium-prison-1';
+  assert(goToLevel(g, cells, 'cell'));
+  quiet(g);
+  assert(g.inventory.has('magic-sword'));
+
+  function walkTo(x, y) {
+    const path = planLanding(g.screen, g.player, { x0: x - 18, x1: x + 18, top: y });
+    assert(path, `${g.screen.id}: no route to (${x}, ${y})`);
+    for (const controls of path) tick(g, controls);
+  }
+
+  walkTo(g.screen.coins[0].x, 326);
+  assert(g.collectedCoins.has(JSON.stringify([cells, g.screen.id, 0])));
+
+  for (let index = 1; index <= 2; index++) {
+    for (const controls of planCrossing(g.screen, g.player, 1)) tick(g, controls);
+    for (let i = 0; i < 3 / STEP && !g.slide; i++) tick(g, { moveX: 1 });
+    assert(g.slide);
+    settle(g);
+    assert.equal(g.screen.id, `${cells}-${index + 1}`);
+    if (index === 1) {
+      const [heart] = g.hearts;
+      walkTo(heart.x, 178);
+      assert(g.collectedHearts.has(heart.key));
+      assert.equal(g.lives, 3);
+    }
+  }
+
+  const stairs = g.screen.doors.find(door => door.id === 'cistern-stairs');
+  walkTo(stairs.x, stairs.y);
+  hold(g, stairs);
+  settle(g);
+  assert.equal(g.screen.id, 'praetorium-prison-2-1');
+  assert(g.inventory.has('magic-sword'));
 });
 
 test('Zenon’s confession leads to a scripted transfer saved with the cell checkpoint and equipment', () => {
@@ -455,4 +494,27 @@ test('placeholder-era saves keep their Judaea location, checkpoint, return and p
   assert.deepEqual(g.travelStack[0].entry, { screen: 4, x: 800, y: returnRoom.solids[0].top, facing: 'left' });
   assert.equal(g.enemies[0].alive, false);
   assert.deepEqual([g.enemies[1].x, g.enemies[1].y, g.enemies[1].hp], [880, floor, 3]);
+});
+
+test('flat-floor cell saves keep progress when reloaded over the new water cut', () => {
+  const level = 'praetorium-prison-1';
+  const screen = `${level}-2`;
+  const coin = JSON.stringify([level, screen, 0]);
+  const heart = JSON.stringify([level, screen, `${level}-heart`]);
+  const g = fresh({
+    location: { level, screen, x: 560, y: 515, facing: 'right' },
+    checkpoint: { level, screen: `${level}-3`, x: 943, y: 515 },
+    collectedCoins: [coin],
+    collectedHearts: [heart],
+    enemies: [{ tier: 'prison-bot', lane: 0, hp: 2, x: 250, y: 515,
+      min: 195, max: 316, dir: 1, speed: 105, phase: 0, spawnT: 0 }, null, null],
+  });
+  assert.equal(g.screen.id, screen);
+  assert(canStand(g.screen, g.player));
+  assert.equal(g.checkpoint?.y, screenAt(LEVELS[level], 2).flag.y);
+  assert.equal(g.coins[0].key, coin);
+  assert(!g.coins[0].alive && !g.hearts.length);
+  assert.equal(g.enemies[0].hp, 2);
+  assert.equal(g.enemies[0].y, g.screen.solids[0].top);
+  assert(g.enemies.slice(1).every(enemy => !enemy.alive));
 });

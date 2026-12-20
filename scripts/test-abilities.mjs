@@ -317,9 +317,10 @@ test('the bow turns toward a foe behind the hero but stops at raised terrain', (
   assert.equal(g.arrow, null);
   seconds(g, 4);
 
-  assert(goToLevel(g, 'hadrians-wall', { screen: 1, x: 220, y: 438, facing: 'right' }));
+  const wall = screenAt(LEVELS['hadrians-wall'], 1);
+  assert(goToLevel(g, 'hadrians-wall', { screen: 1, ...wall.respawn.left }));
   safe(g);
-  const blocked = enemyAt(g, 540, 476);
+  const blocked = enemyAt(g, 396, wall.solids[3].top);
   frames(g, holdFrames, { abilityPress: {} });
   seconds(g, 1);
   assert.equal(blocked.hp, 8);

@@ -290,6 +290,7 @@ plus `docs/js/asset-manifest.js` for the game.
 ./scripts/optimize-assets --gen9     # ability and side quest backgrounds, sprites and current placeholders
 ./scripts/optimize-assets --gen10    # ten revised rooms, twelve underground rooms and the dash icon
 ./scripts/optimize-assets --gen11    # Rome, Ostia, Alpine, Hollow and Pict Lands paintings
+./scripts/optimize-assets --terrain-redesign # the 18 revised terrain paintings
 ./scripts/optimize-assets --egypt    # Egypt backgrounds, ship, entrances and scarab
 ./scripts/optimize-assets --north-africa  # Carthage backgrounds
 ./scripts/optimize-assets --rhine   # Rhine frontier backgrounds
@@ -346,6 +347,12 @@ and writes 960×540 WebP backgrounds. The sprites are tightly cropped and resize
 for the game. The rebuild also makes glowing blade variants of the existing
 standing, idle and attack sheets. The game requests those variants near the magic
 sword pickup or when loading a slot that already owns it.
+The terrain redesign reads `<screen-id>-raw.png` from
+`source-assets/terrain-redesign/`. It resizes the paintings to 960×540 and
+encodes them at WebP quality 82. Each painting is processed independently.
+Full builds and the original level art rebuilds apply these sources last
+when they are present.
+
 The wounded rebuild reads five `*-dmgN-raw.png` files from `source-assets/wounded/`
 and writes transparent WebP sheets with the corresponding intact sprite's scale,
 anchor and six-frame bob. This target can run with just the wounded sources and

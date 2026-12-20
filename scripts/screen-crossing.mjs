@@ -2,6 +2,13 @@ import assert from 'node:assert/strict';
 import { H } from '../docs/js/screens.js';
 import { STEP, PLAYER_W, canStand, moveBody, steer, touchesWall, tryJump } from '../docs/js/world.js';
 
+export const redesignedRooms = new Set([
+  'highlands-1', 'highlands-2', 'highlands-3', 'highlands-4', 'pict-lands-2',
+  'hadrians-wall-1', 'hadrians-wall-2', 'hadrians-wall-3', 'hadrians-wall-4', 'britain-coast-4',
+  'north-coast-1', 'north-coast-2', 'north-coast-3', 'treverorum-4', 'limes-rhine-2',
+  'praetorium-prison-1-1', 'praetorium-prison-1-2', 'praetorium-prison-1-3',
+]);
+
 function step(sc, p, moveX, jumpHeld = false) {
   steer(p, moveX, STEP);
   const jumped = tryJump(p, sc, moveX, jumpHeld, STEP);
@@ -57,7 +64,52 @@ function dropUnder(sc, start, to, dir) {
     const moveX = (centre - p.x) * dir > 0 ? dir : 0;
     step(sc, p, moveX);
     inputs.push({ moveX });
-    if (!moveX && p.onGround && Math.abs(p.vx) < .1 && p.y === to.top && canStand(sc, p)) return { p, inputs };
+    if (!moveX && p.onGround && Math.abs(p.vx) < .1 && p.y === to.top &&
+        to.x0 <= p.x && p.x <= to.x1 && canStand(sc, p)) return { p, inputs };
+  }
+}
+
+// Explore actual ground positions on tiered terrain. Walking and varying the
+// jump run-up and braking point can reach shelves above, below or past a tread.
+export function planLanding(sc, start, target) {
+  const p = { x: start.x, y: start.y, vx: 0, vy: 0, w: PLAYER_W, onGround: true, coyote: 0 };
+  const queue = [{ p, inputs: [] }];
+  const visited = new Set();
+  while (queue.length) {
+    const current = queue.shift();
+    const { p, inputs } = current;
+    if (target.x0 <= p.x && p.x <= target.x1 && p.y === target.top) return inputs;
+    const key = `${p.y}:${Math.round(p.x / 12)}`;
+    if (visited.has(key)) continue;
+    visited.add(key);
+    const actions = [];
+    for (const dir of [-1, 1]) {
+      for (const travel of [6, 10, 16, 24, 35]) actions.push([dir, 0, travel]);
+    }
+    for (const dir of [-1, 0, 1]) {
+      for (const launch of dir ? [0, 12, 24] : [0]) {
+        for (const travel of dir ? [12, 24, 36, 48, 60, 72, 84] : [0]) {
+          actions.push([dir, launch, launch + travel, true]);
+        }
+      }
+    }
+    for (const [dir, launch, brake, jump] of actions) {
+      const body = { ...p };
+      const controls = [];
+      for (let frame = 0; frame < 135; frame++) {
+        const moveX = frame < brake ? dir : 0;
+        const jumpHeld = jump && frame === launch;
+        if (jumpHeld && !body.onGround && body.coyote <= 0) break;
+        const wallJump = step(sc, body, moveX, jumpHeld);
+        controls.push({ moveX, jumpHeld, wallJump });
+        if (body.y > H) break;
+        if (moveX || !body.onGround || Math.abs(body.vx) >= 0.1) continue;
+        if (canStand(sc, body) && !visited.has(`${body.y}:${Math.round(body.x / 12)}`)) {
+          queue.push({ p: body, inputs: [...inputs, ...controls] });
+        }
+        break;
+      }
+    }
   }
 }
 
@@ -65,6 +117,12 @@ function dropUnder(sc, start, to, dir) {
 // velocity into each successive jump. The travel test replays these
 // controls through the full game update, including the final edge hold.
 export function planCrossing(sc, start, dir, lower = false) {
+  if (redesignedRooms.has(sc.id)) {
+    const target = dir > 0 ? sc.solids.at(-1) : sc.solids[0];
+    const route = planLanding(sc, start, target);
+    assert(route, `${sc.id}: no continuous landing to x=${target.x0} from (${start.x}, ${start.y})`);
+    return route;
+  }
   // A bridge and its underpass are alternatives, not consecutive landings.
   // Physics still uses every solid on both routes.
   const bridge = sc.id === 'mine-1-2' && sc.solids.find(s => s.bottom);
