@@ -30,15 +30,23 @@ const abilityControls = abilityButtons.map(button => ({
   status: button.querySelector('.ability-status'),
 }));
 const introSkip = $('intro-skip');
+// The local launcher supplies its own game document and asks for a disposable
+// runtime. The published entry point has neither this query nor that launcher.
+const localPlaytest = window.parent !== window &&
+  ['localhost', '127.0.0.1'].includes(location.hostname) &&
+  new URL(import.meta.url).searchParams.has('local-playtest');
+let localPaused = false;
 // Keep the live objects (including in-flight combat and travel) paused in
 // memory. No serialization or restoring from a possibly older autosave.
-const campaign = createGame({ legacy: false });
+const campaign = createGame({ legacy: false, disposable: localPlaytest });
 let game = campaign;
 let suspendedId, currentScenario;
 const normalMenu = menuToggle.cloneNode(true);
 const startScreen = game.screen;
 let storage;
-try { storage = window.localStorage; } catch { /* allow a session without device storage */ }
+if (!localPlaytest) {
+  try { storage = window.localStorage; } catch { /* allow a session without device storage */ }
+}
 const saves = createSaveStore(storage);
 let activeId = null;
 let mainBackdrop = true;
@@ -118,11 +126,11 @@ const storyDialog = createStoryDialog({
   resume: resumePlay,
 });
 const storyOpen = storyDialog.isOpen;
-const canOpenInventory = () => ready && !paused() && !overlayOpen() &&
+const canOpenInventory = () => ready && !paused() && !localPaused && !overlayOpen() &&
   game.state === 'playing' && !game.intro && !game.story && !game.voyage && !game.capture;
 const inventory = createInventoryDialog({
   canOpen: canOpenInventory,
-  playtest: unlockPicker,
+  playtest: localPlaytest ? undefined : unlockPicker,
   items: () => game.inventory,
   reducedMotion,
   pause() { syncControls(); pauseMedia(); },
@@ -339,9 +347,11 @@ async function preload() {
   ]);
   ready = true;
   syncBackgrounds(); // show the starting screen's background before the first frame
-  saves.migrate(readLegacyProgress(storage));
-  menu.showMain();
-  setTitleMusic(true);
+  if (!localPlaytest) {
+    saves.migrate(readLegacyProgress(storage));
+    menu.showMain();
+    setTitleMusic(true);
+  }
   setAudioPaused(paused());
   game.prepareLevel(game.level, game.screenIndex);
   Promise.all(M.idleAnimations.map(({ src }) => loadImage(src, 'low'))).then(sheets => {
@@ -351,7 +361,7 @@ async function preload() {
 }
 
 async function playVideo(v) {
-  if (!(v instanceof HTMLVideoElement) || v.error || !v.paused || paused() || overlayOpen()) return;
+  if (!(v instanceof HTMLVideoElement) || v.error || !v.paused || paused() || localPaused || overlayOpen()) return;
   try { await v.play(); } catch { /* leave the poster visible */ }
 }
 
@@ -418,7 +428,7 @@ function tryFullscreen() {
 function onGesture() {
   if (!ready) return;
   unlockAudio();
-  if (!document.fullscreenElement && !document.webkitFullscreenElement) tryFullscreen();
+  if (!localPlaytest && !document.fullscreenElement && !document.webkitFullscreenElement) tryFullscreen();
 }
 const fullscreenOnClick = target => target.closest?.(
   '#menu button, #story button, #inventory button, #trade-dialog button, #intro-skip, #inventory-toggle, #story-reopen',
@@ -445,7 +455,7 @@ document.addEventListener('keydown', (e) => {
 let registration;
 let lastCheck = -Infinity;
 async function checkForUpdate() {
-  if (!('serviceWorker' in navigator) || performance.now() - lastCheck < 60000) return;
+  if (localPlaytest || !('serviceWorker' in navigator) || performance.now() - lastCheck < 60000) return;
   lastCheck = performance.now();
   try {
     registration ??= await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
@@ -462,11 +472,11 @@ function autosave() {
 game.onProgress = autosave;
 
 function syncStoryControl() {
-  storyDialog.syncReopen(ready && !paused() && !overlayOpen() && !!replayableStory(game));
+  storyDialog.syncReopen(ready && !paused() && !localPaused && !overlayOpen() && !!replayableStory(game));
 }
 
 function syncAbilityControl() {
-  const hidden = !ready || paused() || mainBackdrop || overlayOpen() || !!game.story ||
+  const hidden = !ready || paused() || localPaused || mainBackdrop || overlayOpen() || !!game.story ||
     game.state !== 'playing' || game.player.dead || !!game.intro || !!game.voyage || !!game.capture;
   const active = activeAbility(game);
   abilityControls.forEach(({ button, icon, ring, status }, slot) => {
@@ -504,7 +514,7 @@ function syncAbilityControl() {
 }
 
 function syncControls() {
-  const blocked = overlayOpen() || !!game.story;
+  const blocked = localPaused || overlayOpen() || !!game.story;
   const enabled = !blocked && game.state === 'playing' && !game.voyage && !game.capture &&
     (!game.intro || introAllowsMovement(game.intro));
   if (input.state.enabled !== enabled) input.reset();
@@ -589,7 +599,7 @@ async function prepareScenario(next) {
   return required.every(screen => decoded.has(screen));
 }
 
-// Only the picker can commit a still-current launch, after its assets decode.
+// The caller commits only a still-current launch, after its assets decode.
 function startScenario(next, choice) {
   if (!game.disposable) suspendedId = activeId;
   activeId = null;
@@ -605,6 +615,11 @@ function startScenario(next, choice) {
   };
   next.onProgress();
   next.prepareLevel(next.level, next.screenIndex);
+  if (localPlaytest) {
+    menuEl.hidden = true;
+    mainBackdrop = false;
+    canvas.hidden = false;
+  }
   switchGame(next);
 }
 
@@ -622,10 +637,11 @@ const menu = createMenu({ saves: {
   remove: id => !game.disposable && saves.remove(id),
 }, actions: {
   testing: () => game.disposable,
+  externalPlaytest: localPlaytest,
   choose: () => picker.open(currentScenario),
   reset: () => picker.open(currentScenario, true),
   exit: exitPlaytest,
-  ready: () => ready && !paused() && !pickerOpen() && !storyOpen() && !inventoryOpen() && !trade.isOpen(),
+  ready: () => ready && !paused() && !localPaused && !pickerOpen() && !storyOpen() && !inventoryOpen() && !trade.isOpen(),
   activeId: () => activeId,
   checkpoint: rome => checkpointOffer(game, rome),
   async recall(offer) {
@@ -685,6 +701,7 @@ let restarting = false;
 overEl.addEventListener('pointerdown', async (e) => {
   e.preventDefault();
   if (restarting || overlayOpen() || performance.now() - overShownAt < 700) return;
+  if (localPlaytest) return;
   if (game.disposable) return picker.open(currentScenario, true);
   const id = activeId;
   const screen = progressScreen({ checkpoint: game.checkpoint });
@@ -706,6 +723,7 @@ function showGameOver(g) {
   $('go-score').textContent = g.score;
   $('go-coins').textContent = g.coinCount;
   $('go-best').textContent = g.best;
+  if (localPlaytest) overEl.querySelector('.pulse').textContent = 'Reset the jump to try again';
   overShownAt = performance.now();
   overEl.hidden = false;
   syncControls();
@@ -729,7 +747,7 @@ function pauseMedia() {
   for (const v of bgs) v.pause?.();
 }
 function restoreMedia() {
-  if (paused()) return;
+  if (paused() || localPaused) return;
   if (ready && mainBackdrop) {
     setAudioPaused(false);
     resumeAudio();
@@ -771,7 +789,7 @@ function frame(now) {
     for (const button of abilityButtons) button.hidden = true;
     return;
   }
-  if (overlayOpen()) acc = 0;
+  if (overlayOpen() || localPaused) acc = 0;
   else {
     game.reducedMotion = reducedMotion.matches;
     acc += dt;
@@ -794,7 +812,7 @@ function frame(now) {
   }
   syncStoryControl();
   syncAbilityControl();
-  if (storyOpen() && illustration && storyArtContext && CHILD_SPRITES.every(key => img[key])) {
+  if (!localPaused && storyOpen() && illustration && storyArtContext && CHILD_SPRITES.every(key => img[key])) {
     illustrationStart ??= now;
     drawStoryIllustration(storyArtContext, img, illustration, (now - illustrationStart) / 1000, reducedMotion.matches);
   }
@@ -807,7 +825,36 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 
-preload().catch((err) => {
+const startup = preload().catch((err) => {
   $('pct').textContent = 'failed to load, please refresh';
   console.error(err);
 });
+
+// The local frame adapter calls this only after the core assets are ready.
+// Each destination must be a disposable scenario from the shared picker data.
+export async function getLocalPlaytest() {
+  if (!localPlaytest) return;
+  await startup;
+  if (!ready) throw new Error('The game assets could not load.');
+  return {
+    prepare: prepareScenario,
+    hasOpenOverlay: () => !mainBackdrop && overlayOpen(),
+    start(next, choice, isPaused) {
+      if (!next.disposable) throw new Error('Expected a disposable scenario.');
+      localPaused = isPaused;
+      startScenario(next, choice);
+      resumePlay();
+    },
+    pause(value) {
+      localPaused = value;
+      syncControls();
+      if (value) pauseMedia();
+      else resumePlay();
+    },
+    position: () => ({
+      screen: game.screen.id,
+      story: game.story?.id,
+      over: game.state === 'over',
+    }),
+  };
+}
