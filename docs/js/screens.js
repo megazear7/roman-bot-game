@@ -9,7 +9,7 @@
 // Enemy lanes use a solid index for slimes, or { lane, tier } for any tier.
 import M from './asset-manifest.js';
 import { ABILITIES } from './items.js';
-import { besideDoor } from './world.js';
+import { besideDoor, canStand, edgePoint } from './world.js';
 
 export const W = 1024;
 export const H = 576;
@@ -2124,10 +2124,11 @@ addRoadMerchant(EMERITA[0], 750, 477, 'Flavia');
 
 // Apply these after deriving the other rooms from their original models (the
 // ship, for example, started with the dungeon floor). Keep pickup and roster
-// order for saves. Both end platforms retain the original entry heights.
+// order for saves. Set new arrival heights before building the level entries.
 function reshapeRoom(room, terrain, patrols, coins, heart) {
   // Masada was derived from the early Sandstone Halls. Keep each room's
   // save geometry independent even when both paintings change together.
+  room.legacySolids ??= room.previousSolids;
   room.previousSolids = room.solids.map(s => ({ ...s }));
   room.solids = terrain.map(([x0, x1, top, bottom]) =>
     bottom == null ? { x0, x1, top } : { x0, x1, top, bottom });
@@ -2136,7 +2137,150 @@ function reshapeRoom(room, terrain, patrols, coins, heart) {
     ({ ...(lanes[i] ?? lanes[0]), lane, patrol: [left, right] }));
   room.coins = coins.map(([x, y]) => ({ x, y }));
   if (heart) room.hearts = [{ ...room.hearts[0], x: heart[0], y: heart[1] }];
+  for (const [side, ground] of [['left', room.solids[0]], ['right', room.solids.at(-1)]]) {
+    const point = { ...room.respawn[side], y: ground.top };
+    room.respawn[side] = canStand(room, point) ? point : edgePoint(room, side);
+  }
 }
+
+// Loch shelves, moorland terraces and the two cuts in the Highland trail.
+reshapeRoom(HIGHLANDS[0],
+  [[0, 130, 431], [130, 316, 346], [316, 412, 427], [435, 473, 427],
+   [473, 579, 395], [579, 791, 352], [791, W, 395]],
+  [[1, 145, 300], [5, 594, 766], [6, 805, 949]],
+  [[249, 295], [428, 354], [694, 305]]);
+Object.assign(PICT_RETURN, { x: 91, y: 431, w: 54 });
+
+reshapeRoom(HIGHLANDS[1],
+  [[0, 145, 373], [145, 365, 306], [365, 508, 428], [508, 640, 374],
+   [640, 837, 338], [837, 898, 365], [898, W, 399]],
+  [[0, 38, 132], [2, 374, 500], [4, 649, 815]],
+  [[267, 253], [437, 372], [756, 289]]);
+
+reshapeRoom(HIGHLANDS[2],
+  [[0, 132, 399], [132, 375, 318], [375, 456, 477], [456, 627, 395],
+   [627, 854, 336], [854, W, 407]],
+  [[0, 34, 127], [3, 469, 611], [4, 642, 825]],
+  [[241, 271], [417, 422], [718, 289]], [766, 190]);
+
+reshapeRoom(HIGHLANDS[3],
+  [[0, 132, 418], [132, 184, 367], [184, 342, 318], [342, 388, 384],
+   [388, 425, 430], [487, 537, 400], [599, 640, 404], [640, 688, 367],
+   [688, 849, 320], [849, 899, 384], [899, W, 429]],
+  [[0, 28, 128], [2, 193, 331], [8, 698, 839]],
+  [[270, 273], [510, 350], [764, 275]]);
+
+reshapeRoom(PICT_LANDS[1],
+  [[0, 164, 452], [164, 266, 418], [266, 441, 350], [441, 670, 269],
+   [670, 804, 336], [804, 880, 421], [880, W, 452]],
+  [[0, 39, 155], [3, 465, 650], [4, 679, 797]],
+  [[344, 301], [546, 215], [945, 404]]);
+
+// The Wall gate, masonry terraces, watchtower and waterfall breach.
+reshapeRoom(HADRIANS_WALL[0],
+  [[0, 285, 408], [285, 407, 309], [407, 550, 422], [550, 657, 371],
+   [657, 758, 331], [758, 862, 290], [862, W, 402]],
+  [[1, 294, 399], [5, 767, 854]],
+  [[240, 361], [484, 370], [807, 246]]);
+Object.assign(COAST_GATE, { x: 150, y: 408 });
+Object.assign(HADRIANS_WALL[0].doors.find(door => door.id === 'signifer-npc'), { x: 453, y: 422, w: 60 });
+
+reshapeRoom(HADRIANS_WALL[1],
+  [[0, 145, 402], [145, 297, 312], [297, 372, 349], [372, 427, 428],
+   [427, 470, 359], [470, 522, 330], [522, 734, 265], [734, 819, 324],
+   [819, 889, 375], [889, W, 415]],
+  [[1, 153, 290], [6, 534, 719], [9, 897, 992]],
+  [[215, 266], [399, 320], [636, 214], [858, 328]]);
+Object.assign(HADRIANS_WALL[1].items[0], { x: 953, y: 367 });
+
+reshapeRoom(HADRIANS_WALL[2],
+  [[0, 166, 398], [166, 310, 320], [378, 482, 382], [482, 698, 300],
+   [765, 862, 331], [862, 912, 381], [912, W, 402]],
+  [[0, 33, 153], [1, 175, 300], [3, 495, 681], [4, 772, 857]],
+  [[213, 268], [343, 287], [582, 252], [738, 266]], [601, 157]);
+
+reshapeRoom(HADRIANS_WALL[3],
+  [[0, 177, 402], [177, 268, 346], [268, 343, 310], [343, 428, 282],
+   [428, 493, 377], [555, 600, 455], [641, 728, 321], [728, 804, 369],
+   [804, W, 411]],
+  [[0, 45, 160], [3, 351, 423], [6, 645, 720], [8, 814, 956]],
+  [[240, 300], [380, 236], [475, 330], [689, 271], [943, 364]]);
+
+reshapeRoom(BRITAIN_COAST[3],
+  [[0, 140, 442], [140, 202, 411], [202, 251, 381], [251, 311, 366],
+   [311, 348, 337], [348, 446, 300, 363], [407, 490, 382],
+   [569, 670, 392], [670, 738, 309], [738, 785, 279],
+   [785, 824, 322], [824, 863, 367], [863, 908, 408], [908, W, 442]],
+  [[0, 35, 132], [6, 412, 485], [7, 575, 665], [13, 915, 1005]],
+  [[281, 317], [394, 247], [533, 324], [773, 231]]);
+
+// Sea stacks and cliff shelves lead to the headland and its rock arch.
+reshapeRoom(NORTH_COAST[0],
+  [[0, 261, 431], [261, 418, 376], [418, 577, 446], [658, 838, 353], [838, W, 432]],
+  [[1, 272, 409], [2, 429, 565], [3, 673, 821]],
+  [[326, 325], [525, 397], [736, 306]]);
+Object.assign(MOUNTAINS_RETURN, { x: 150, y: 431 });
+
+reshapeRoom(NORTH_COAST[1],
+  [[0, 161, 452], [161, 362, 395], [386, 470, 458], [470, 652, 420],
+   [652, 754, 473], [754, 853, 482], [853, W, 468]],
+  [[0, 35, 150], [1, 171, 347], [3, 482, 636]],
+  [[268, 344], [424, 406], [601, 373]]);
+
+reshapeRoom(NORTH_COAST[2],
+  [[0, 151, 450], [151, 305, 384], [305, 435, 348, 380], [435, 548, 302, 340],
+   [548, 733, 244], [651, 802, 333, 382], [792, 873, 388],
+   [435, 596, 422], [873, W, 451]],
+  [[0, 36, 148], [1, 160, 293], [7, 443, 545], [4, 556, 713]],
+  [[236, 338], [377, 301], [634, 198], [943, 404]], [637, 117]);
+
+// Riverside stairs, raised arcades and broken riverbanks.
+reshapeRoom(TREVERORUM[3],
+  [[0, 150, 410], [150, 210, 384, 445], [210, 272, 354, 418], [272, 356, 319, 386],
+   [249, 533, 471], [349, 434, 403, 447], [356, 571, 273, 385],
+   [572, 892, 455, 501], [571, 844, 291, 318], [844, 906, 362], [906, W, 339]],
+  [[0, 33, 144], [4, 290, 412], [10, 915, 1014]],
+  [[318, 268], [730, 407]]);
+
+reshapeRoom(LIMES_RHINE[1],
+  [[0, 117, 416], [117, 185, 398], [185, 254, 369], [254, 374, 326],
+   [374, 493, 257], [493, 575, 405], [641, 720, 371], [720, 789, 419],
+   [789, 895, 343], [895, W, 421]],
+  [[3, 274, 366], [4, 385, 480], [8, 797, 889]],
+  [[315, 280], [540, 356], [838, 295]], [438, 123]);
+
+// The cell floors continue under the raised galleries. The three drainage
+// cuts stay open at the lower level, even where a higher walkway spans them.
+reshapeRoom(PRISON_UPPER[0],
+  [[0, 294, 493], [113, 171, 448, 480], [171, 233, 410, 449],
+   [233, 305, 366, 413], [294, 470, 514], [305, 826, 326, 354],
+   [330, 760, 175, 193], [470, 589, 475], [745, 813, 249, 279],
+   [813, 872, 209, 239], [872, W, 175, 192], [754, W, 425, 483], [705, W, 493]],
+  [[7, 477, 584], [4, 320, 457]],
+  [[397, 279], [520, 427]]);
+Object.assign(PRISON_UPPER[0].doors[0], { y: 493 });
+Object.assign(PRISON_RETURN, { x: 959, y: 425 });
+PRISON_UPPER[0].flag.y = 493;
+
+reshapeRoom(PRISON_UPPER[1],
+  [[0, 397, 493], [0, 65, 425, 450], [65, 133, 389, 420],
+   [133, 365, 312, 336], [234, 314, 271, 301], [314, 392, 222, 257],
+   [397, 508, 466], [386, 990, 178, 198], [386, 705, 346, 367],
+   [646, 746, 468], [705, 771, 380, 412], [752, 817, 419, 452],
+   [756, 961, 265, 287], [746, W, 493]],
+  [[0, 153, 282], [0, 284, 387], [13, 840, 997]],
+  [[197, 260], [593, 295], [857, 446]], [852, 123]);
+
+reshapeRoom(PRISON_UPPER[2],
+  [[0, 316, 493], [65, 120, 435, 467], [120, 182, 369, 403],
+   [174, 355, 296, 320], [274, 324, 257, 284], [324, 384, 210, 241],
+   [316, 404, 472], [387, 948, 201, 222], [443, 657, 322, 342],
+   [500, 605, 471], [605, 769, 491], [712, 781, 407, 444],
+   [781, 831, 442, 475], [831, 891, 473, 506], [769, W, 520]],
+  [[0, 163, 286], [10, 610, 687], [9, 503, 602]],
+  [[223, 246], [545, 274], [731, 442]]);
+Object.assign(PRISON_STAIRS, { y: 520 });
+PRISON_UPPER[2].flag.y = 520;
 
 reshapeRoom(PYRAMID_D1[3],
   [[0, 226, 427], [304, 480, 369, 449], [548, 718, 335, 415], [798, W, 427]],

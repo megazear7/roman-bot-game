@@ -290,6 +290,7 @@ plus `docs/js/asset-manifest.js` for the game.
 ./scripts/optimize-assets --gen9     # ability and side quest backgrounds, sprites and current placeholders
 ./scripts/optimize-assets --gen10    # ten revised rooms, twelve underground rooms and the dash icon
 ./scripts/optimize-assets --gen11    # Rome, Ostia, Alpine, Hollow and Pict Lands paintings
+./scripts/optimize-assets --terrain-redesign # the 18 revised terrain paintings
 ./scripts/optimize-assets --egypt    # Egypt backgrounds, ship, entrances and scarab
 ./scripts/optimize-assets --north-africa  # Carthage backgrounds
 ./scripts/optimize-assets --rhine   # Rhine frontier backgrounds
@@ -346,6 +347,12 @@ and writes 960×540 WebP backgrounds. The sprites are tightly cropped and resize
 for the game. The rebuild also makes glowing blade variants of the existing
 standing, idle and attack sheets. The game requests those variants near the magic
 sword pickup or when loading a slot that already owns it.
+The terrain redesign reads `<screen-id>-raw.png` from
+`source-assets/terrain-redesign/`. It resizes the paintings to 960×540 and
+encodes them at WebP quality 82. Each painting is processed independently.
+Full builds and the original level art rebuilds apply these sources last
+when they are present.
+
 The wounded rebuild reads five `*-dmgN-raw.png` files from `source-assets/wounded/`
 and writes transparent WebP sheets with the corresponding intact sprite's scale,
 anchor and six-frame bob. This target can run with just the wounded sources and
@@ -1003,6 +1010,29 @@ The test character cannot create, load, delete or update saves or change the
 device best score. The picker and area artwork need a connection on first use.
 The browser smoke server alone supplies internal inspection and travel hooks.
 
+### Desktop developer playtest
+
+Run `npm run dev:playtest` from the repository root and open
+`http://127.0.0.1:8124/` in a desktop browser with at least a 1120 × 650 viewport.
+The left panel stays available while you play on the right. **Pause** freezes
+the run and stays in effect across jumps. **Reset last jump** starts the same
+scenario from scratch. Press **P** for pause or resume and **[** or **]** to
+step through screens, including when the game has focus.
+
+- **Levels & screens** groups collapsible thumbnail galleries along one review
+  route. Use the screen buttons for every room, or use the level buttons to
+  jump to the first screen of each level. The screen entry selector chooses
+  the left or right spawn. The position updates when you walk to another screen.
+  Filter by name or by code, such as `RR` for Ruins of Rome or `RR02` for its
+  second screen. Assigned level codes stay fixed when titles change.
+- **Story beats** follows the existing playtest itinerary, including repeat
+  visits, alternate objectives, and the archived Chapter I ending. Each beat
+  includes its trigger hint. The finale has buttons for its five individual cards.
+
+The local server binds to loopback. The desk and its launcher are outside
+`docs/`, which is the published directory. Every jump uses a fresh disposable
+character. The embedded game skips campaign storage and service worker setup.
+
 ### Enemy tiers
 
 | Tier ID | Patrol speed (px/s) | Hits to defeat | Contact damage (hearts) | Aggression | Points |
@@ -1151,6 +1181,8 @@ Under `/roman-bot-game/` it forces poster fallback, delays two stills, checks
 every entry for decoded media and painted canvas pixels, and exercises
 door holds, the Alpine round trip and westbound return routes. Screenshots go to
 `test-results/` (gitignored).
+The desktop playtest browser suite also checks layout, navigation, pause,
+keyboard movement, ending-card replay, and save isolation.
 
 ## Hosting
 

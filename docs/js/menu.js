@@ -64,9 +64,11 @@ export function createMenu({ saves, actions }) {
       const settings = button('Settings', () => change('settings'));
       const buttons = testing ? [
         button('Resume', close, { primary: true }),
-        button('Choose scenario', () => close(actions.choose)),
-        button('Reset scenario', () => close(actions.reset)),
-        button('Exit playtest', () => close(actions.exit), { danger: true }),
+        ...(actions.externalPlaytest ? [] : [
+          button('Choose scenario', () => close(actions.choose)),
+          button('Reset scenario', () => close(actions.reset)),
+          button('Exit playtest', () => close(actions.exit), { danger: true }),
+        ]),
       ] : main
         ? [latest && button('Continue', () => load(latest), { primary: true }), newGame, loadGame, settings].filter(Boolean)
         : [button('Resume', close, { primary: true }), newGame, loadGame,

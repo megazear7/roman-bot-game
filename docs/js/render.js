@@ -138,8 +138,6 @@ function drawScreen(ctx, g, img, { screen, coins, hearts, enemies }, offset) {
     shade.addColorStop(1, `rgba(4, 6, 15, ${screen.darkness})`);
     ctx.fillStyle = shade;
     ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = 'rgba(200, 236, 219, .28)';
-    for (const { x0, x1, top } of screen.solids) ctx.fillRect(x0, top, x1 - x0, 2);
   }
   for (const solid of screen.solids) {
     if (solid.stoneBase != null) drawStone(ctx, solid);
@@ -469,7 +467,7 @@ function drawHoldPrompt(ctx, { x, y: cy, beside }, holdable, progress, showKeys,
   ctx.restore();
 }
 
-// Two courses of warm limestone with a projecting sunlit cap.
+// Two courses of warm limestone with a projecting cap.
 function drawStone(ctx, { x0, x1, top, stoneBase }) {
   const w = x1 - x0, h = stoneBase - top;
   ctx.save();
@@ -499,9 +497,14 @@ function drawStone(ctx, { x0, x1, top, stoneBase }) {
   block(3, 16 + row, w * .55, row, '#ba885b');
   block(3 + w * .55, 16 + row, w * .45 - 6, row, '#ce9d6b');
   block(3, 16, w - 6, row, '#d5a975');
-  block(0, 0, w, 17, '#e8bd84');
-  ctx.fillStyle = '#fff2c4';
-  ctx.fillRect(4, 1, w - 8, 4);
+  const cap = ctx.createLinearGradient(0, 0, w, 17);
+  cap.addColorStop(0, '#ffe0a4');
+  cap.addColorStop(.35, '#e8bd84');
+  cap.addColorStop(1, '#996843');
+  ctx.fillStyle = cap;
+  ctx.beginPath();
+  ctx.roundRect(0, 0, w, 17, 4);
+  ctx.fill();
   ctx.restore();
 }
 

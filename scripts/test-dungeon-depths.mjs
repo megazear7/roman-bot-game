@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ENEMY_TIERS } from '../docs/js/enemy-tiers.js';
-import { createGame, goToLevel, startGame, update } from '../docs/js/game.js';
+import { createGame, goToLevel, startGame, update, W, H } from '../docs/js/game.js';
+import { render } from '../docs/js/render.js';
 import { LEVELS, screenAt } from '../docs/js/screens.js';
 import { STEP, edgePoint } from '../docs/js/world.js';
 
@@ -26,6 +27,27 @@ function fallByWalking(g, moveX) {
     assert(g.player.onGround && g.player.invuln > 0);
   }
 }
+
+test('dark rooms draw the shade without tracing collision surfaces', () => {
+  const g = createGame();
+  startGame(g);
+  enter(g, 2, 0, 'left');
+  assert(g.screen.darkness > 0);
+  const shade = { addColorStop() {} };
+  const fills = [];
+  const ctx = new Proxy({
+    canvas: { width: W, height: H },
+    createRadialGradient: () => shade,
+    fillRect(...rect) { fills.push({ rect, style: this.fillStyle }); },
+  }, { get: (target, key) => target[key] ?? (() => {}) });
+  const view = { dpr: 1, scale: 1, ox: 0, oy: 0, safe: { left: 0, top: 0 } };
+  const joy = { id: -1, cx: 0, cy: 0, r: 0, dx: 0, dy: 0, knobR: 0 };
+  render(ctx, g, {}, view, { joy });
+  assert(fills.some(({ style }) => style === shade));
+  for (const { x0, x1, top } of g.screen.solids) {
+    assert(!fills.some(({ rect: [x, y, w, h] }) => x === x0 && y === top && w === x1 - x0 && h === 2));
+  }
+});
 
 test('a real pit fall preserves the checkpoint, collected coin and current room', () => {
   const g = createGame();

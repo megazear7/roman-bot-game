@@ -3,21 +3,21 @@ import assert from 'node:assert/strict';
 import { accessSync } from 'node:fs';
 import M from '../docs/js/asset-manifest.js';
 import { ENEMY_TIERS, enemySpawn } from '../docs/js/enemy-tiers.js';
-import { HEART_BOB, touchesHeart, touchesItem } from '../docs/js/game.js';
+import { HEART_BOB, PLAYER_H, touchesHeart, touchesItem } from '../docs/js/game.js';
 import { ABILITIES, ITEMS } from '../docs/js/items.js';
 import { INTRO_BACKGROUND_SCREEN, INTRO_GEAR_X, INTRO_IMPACT_X, createIntro } from '../docs/js/intro.js';
 import { LEVELS, PORTS, SCREENS, START, W, H, screenAt } from '../docs/js/screens.js';
 import {
   STEP, GRAVITY, JUMP_V, RUN_SPEED, PLAYER_W, steer, moveBody, canStand, edgePoint, besideDoor,
 } from '../docs/js/world.js';
-import { planCrossing } from './screen-crossing.mjs';
+import { planCrossing, planLanding, redesignedRooms } from './screen-crossing.mjs';
 
 const height = JUMP_V ** 2 / (2 * GRAVITY);
 // Time to cross the destination height on the descending branch of the arc.
 const reach = rise => RUN_SPEED * (JUMP_V + Math.sqrt(JUMP_V ** 2 - 2 * GRAVITY * rise)) / GRAVITY;
 console.log(`Jump height ${height.toFixed(1)} px, level reach ${reach(0).toFixed(1)} px (80% limits ${(height * .8).toFixed(1)}, ${(reach(0) * .8).toFixed(1)})`);
 
-function canReachPickup(sc, touches) {
+function canReachPickup(sc, touches, accessible = () => true) {
   for (const solid of sc.solids) {
     const left = Math.max(solid.x0, sc.bounds.left + PLAYER_W / 2);
     const right = Math.min(solid.x1, sc.bounds.right - PLAYER_W / 2);
@@ -26,7 +26,7 @@ function canReachPickup(sc, touches) {
       for (const move of [-1, 0, 1]) {
         const p = { x, y: solid.top, vx: 0, vy: -JUMP_V, w: PLAYER_W, onGround: true };
         do {
-          if (touches(p)) return true;
+          if (touches(p) && accessible(solid)) return true;
           steer(p, move, STEP);
           moveBody(p, STEP, sc);
         } while (!p.onGround && p.y <= H);
@@ -36,10 +36,10 @@ function canReachPickup(sc, touches) {
   return false;
 }
 
-function canReachHeart(sc, heart) {
+function canReachHeart(sc, heart, accessible) {
   // Require overlap at both extremes so the bob never makes the jump fail.
   return canReachPickup(sc, p => touchesHeart(p, heart.x, heart.y - HEART_BOB) &&
-    touchesHeart(p, heart.x, heart.y + HEART_BOB));
+    touchesHeart(p, heart.x, heart.y + HEART_BOB), accessible);
 }
 
 function checkLink(link, label) {
@@ -127,7 +127,10 @@ for (const [id, level] of Object.entries(LEVELS)) {
     if (index > 0) {
       const previous = screenAt(level, index - 1);
       const dy = edgePoint(previous, 'right').y - edgePoint(sc, 'left').y;
-      assert(Math.abs(dy) <= 2, `${screenId}: mismatched floor at join`);
+      // The slide carries the hero between painted landings of different
+      // heights. Retain the original tolerance on the other rooms.
+      const limit = redesignedRooms.has(sc.id) || redesignedRooms.has(previous.id) ? PLAYER_W / 2 : 2;
+      assert(Math.abs(dy) <= limit, `${screenId}: mismatched floor at join (${dy}px)`);
     }
   }
   assert.equal(hearts, levelsWithoutHearts.has(id) ? 0 : 1, `${id}: unexpected heart count`);
@@ -339,6 +342,15 @@ const heartIds = new Set();
 for (const sc of SCREENS) {
   const { solids, id, bounds, background } = sc;
   const doors = sc.port ? [...sc.doors, sc.port] : sc.doors;
+  const redesigned = redesignedRooms.has(id);
+  const accessible = new Map();
+  const reachable = solid => {
+    if (!redesigned) return true;
+    if (!accessible.has(solid)) {
+      accessible.set(solid, !!planLanding(sc, edgePoint(sc, 'left'), solid));
+    }
+    return accessible.get(solid);
+  };
   if (sc.port) {
     const port = PORTS[sc.port.port];
     checkLink(port, `${id} coastal passage`);
@@ -358,13 +370,18 @@ for (const sc of SCREENS) {
     assert(typeof tier === 'string' && Object.hasOwn(ENEMY_TIERS, tier), `${id}: invalid enemy tier ${tier}`);
     assert(solids[lane].x1 - solids[lane].x0 >= ENEMY_TIERS[tier].width, `${id}: lane ${lane} too narrow for ${tier}`);
     if (entry.patrol || sc.enemies.fixedRoster) {
-      const { x0, x1, bottom } = solids[lane];
+      const { x0, x1, top, bottom } = solids[lane];
       const [left, right] = entry.patrol ?? [x0, x1];
       assert(bottom == null && left >= x0 && right <= x1 && right - left >= ENEMY_TIERS[tier].width,
         `${id}: enemy patrol needs solid ground`);
       for (const door of doors) {
         assert(right <= door.x - door.w / 2 || left >= door.x + door.w / 2,
           `${id}: patrol overlaps ${door.id}`);
+      }
+      if (redesigned) {
+        assert(!solids.some(s => left < s.x1 && right > s.x0 && s.top < top && top < (s.bottom ?? Infinity)),
+          `${id}: patrol intersects a higher wall`);
+        assert(reachable(solids[lane]), `${id}: patrol platform is inaccessible`);
       }
     }
   }
@@ -379,6 +396,11 @@ for (const sc of SCREENS) {
     else assert(M.doors[d.kind]?.src, label + ' sprite');
     assert(d.id && d.label && d.w > 0 && d.h > 0 && canStand(sc, d), label);
     checkStanding(sc, besideDoor(sc, d, d.x), label + ' return');
+    if (redesigned && d.target) {
+      const radius = (d.w + PLAYER_W) / 2 - 1;
+      assert(planLanding(sc, edgePoint(sc, 'left'), { x0: d.x - radius, x1: d.x + radius, top: d.y }),
+        `${label}: no route from the west landing`);
+    }
     if (d.target !== null) {
       checkLink(d.target, label);
       assert(d.embedded || ['sign', 'ship', 'boat'].includes(d.kind), label + ' painted entrance or travel prop');
@@ -421,15 +443,26 @@ for (const sc of SCREENS) {
     heartIds.add(heartId);
     assert(Number.isFinite(x) && x >= bounds.left && x <= bounds.right &&
       Number.isFinite(y) && y >= 0 && y <= H, `${label}: outside screen`);
-    assert(canReachHeart(sc, heart), `${label}: no simulated jump reaches the heart`);
+    assert(canReachHeart(sc, heart, reachable), `${label}: no simulated jump reaches the heart`);
     console.log(`PASS ${label}, reachable by jumping`);
+  }
+  if (redesigned) {
+    for (const [i, coin] of sc.coins.entries()) {
+      assert(canReachPickup(sc, p => Math.hypot(p.x - coin.x, p.y - PLAYER_H / 2 - coin.y) < 48, reachable),
+        `${id}: unreachable coin ${i + 1}`);
+    }
+    for (const item of sc.items ?? []) {
+      assert(canReachPickup(sc, p => touchesItem(p, item), reachable), `${id}: unreachable item ${item.id}`);
+    }
+    console.log(`PASS ${id} pickups reachable from the west landing`);
   }
   for (const dir of [1, -1]) {
     const path = dir > 0 ? solids : [...solids].reverse();
     const label = `${id} ${dir > 0 ? 'left to right' : 'right to left'}`;
     // Keep a margin on floor-only routes and the Abyss Crypts return climb.
     // Other shelves can overlap or be reached by reversing off a wall face.
-    const checkJumpMargin = id === 'dungeon3-5' || solids.every(s => s.bottom == null);
+    const checkJumpMargin = id === 'dungeon3-5' ||
+      (!redesigned && solids.every(s => s.bottom == null));
     for (let i = 1; checkJumpMargin && i < path.length; i++) {
       const from = path[i - 1], to = path[i];
       const rise = from.top - to.top;

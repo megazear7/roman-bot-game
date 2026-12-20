@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Last Legionary</title>
+  <link rel="stylesheet" href="/dev/desk.css">
+  <script type="module" src="/dev/desk.js"></script>
+</head>
+<body>
+  <p id="desktop-only">Open this playtest on a desktop at 1120 × 650 or larger.</p>
+  <main id="desk" hidden>
+    <aside class="admin" aria-label="Playtest controls">
+      <header class="brand">
+        <div><h1>Last Legionary</h1><p>Developer playtest</p></div>
+        <button id="pause" type="button" disabled>Pause</button>
+      </header>
+      <section class="position" aria-label="Current position">
+        <p id="position-count"></p>
+        <h2 id="position-level"></h2>
+        <p id="position-arc"></p>
+        <p id="position-story"></p>
+        <p id="status" role="status">Starting the game…</p>
+        <div class="pairs">
+          <button id="prev-screen" type="button" disabled>← Previous screen</button>
+          <button id="next-screen" type="button" disabled>Next screen →</button>
+          <button id="prev-level" type="button" disabled>← Previous level</button>
+          <button id="next-level" type="button" disabled>Next level →</button>
+        </div>
+        <div class="pairs">
+          <label class="entry">Screen entry
+            <select id="entry"><option value="left">Left</option><option value="right">Right</option></select>
+          </label>
+          <button id="reset" type="button" disabled>Reset last jump</button>
+        </div>
+      </section>
+      <nav class="mode" aria-label="Browse">
+        <button id="browse-levels" type="button" aria-pressed="true" aria-controls="level-browser">Levels &amp; screens</button>
+        <button id="browse-story" type="button" aria-pressed="false" aria-controls="story-browser">Story beats</button>
+      </nav>
+      <section id="level-browser" class="browser" aria-label="Levels and screens">
+        <input id="level-search" type="search" aria-label="Filter levels or screens" placeholder="Filter by name or code">
+        <div class="catalog" id="level-catalog"></div>
+      </section>
+      <section id="story-browser" class="browser" aria-label="Story beats" hidden>
+        <div class="pairs">
+          <button id="prev-beat" type="button" disabled>← Previous beat</button>
+          <button id="next-beat" type="button" disabled>Next beat →</button>
+        </div>
+        <input id="story-search" type="search" aria-label="Filter story beats" placeholder="Filter story beats">
+        <div class="catalog" id="story-catalog"></div>
+      </section>
+    </aside>
+    <section class="stage" aria-label="Game area">
+      <div id="game-frame"></div>
+    </section>
+  </main>
+</body>
+</html>
