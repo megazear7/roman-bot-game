@@ -133,7 +133,7 @@ test('deeper skeleton rosters spawn and patrol only on ground, clear of stairs',
 });
 
 test('optional Roman tiers have reversible falls and independently usable checkpoints', () => {
-  for (const level of [LEVELS.aqueduct, LEVELS.vault]) {
+  for (const level of [LEVELS.aqueduct, LEVELS.vault, LEVELS.ossuary, LEVELS.chasm]) {
     assert.equal(level.screens.length, 6);
     const g = createGame({ legacy: false });
     startGame(g);
@@ -154,4 +154,32 @@ test('optional Roman tiers have reversible falls and independently usable checkp
     assert.equal(g.screen, last);
     assert.equal(g.player.x, last.flag.x);
   }
+});
+
+test('the optional descent escalates from skeletons to wights to sentinels without blocking return stairs', () => {
+  const pressure = level => {
+    let hp = 0;
+    const tiers = new Set();
+    for (const index of level.screens.keys()) {
+      const room = screenAt(level, index);
+      assert(room.enemies.fixedRoster);
+      for (const { tier, lane, patrol } of room.enemies.lanes) {
+        tiers.add(tier);
+        hp += ENEMY_TIERS[tier].hp;
+        const ground = room.solids[lane];
+        const [left, right] = patrol ?? [ground.x0, ground.x1];
+        assert(ground.x0 <= left && right <= ground.x1);
+        for (const d of room.doors) assert(right <= d.x - d.w / 2 || left >= d.x + d.w / 2);
+      }
+    }
+    return { hp, tiers };
+  };
+  const crypts = pressure(LEVELS.dungeon3);
+  const watch = pressure(LEVELS.ossuary), chasm = pressure(LEVELS.chasm);
+  assert(watch.hp > crypts.hp && chasm.hp > watch.hp);
+  assert(watch.tiers.has('barrow-wight-bot') && chasm.tiers.has('barrow-guardian-bot'));
+  const rewards = Object.values(LEVELS).flatMap(l => l.screens.map((id, i) => screenAt(l, i)))
+    .filter(s => s.items?.some(item => item.story?.awardsAbility === 'dash'));
+  assert.deepEqual(rewards.map(s => s.id), ['chasm-6']);
+  assert.equal(rewards[0].items[0].id, 'spectral-helm');
 });

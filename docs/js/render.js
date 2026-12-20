@@ -87,6 +87,7 @@ function drawArrow(ctx, { x, y, dx, dy, damage }) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(Math.atan2(dy, dx));
+  ctx.scale(1.6, 1.6);
   ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(-30, 0);
@@ -1087,6 +1088,30 @@ function drawHud(ctx, g, img, view) {
       frameXY(hl, f);
       ctx.drawImage(img.heartLose, fr.x, fr.y, hl.w, hl.h, x - hl.heartX * k, y - hl.heartY * k, hl.w * k, hl.h * k);
     }
+  }
+
+  // The acquisition story pauses simulation, so pulse on the presentation clock.
+  if (g.story?.id === 'armor' && heartIsShielded(g, 0)) {
+    const pulse = g.reducedMotion ? 0 : (1 - Math.cos(performance.now() * .005)) / 2;
+    ctx.save();
+    ctx.translate(x0 + hs / 2, y0 + hh + 5 + pulse * 5);
+    ctx.globalAlpha = 1 - .28 * pulse;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(12, 14);
+    ctx.lineTo(5, 14);
+    ctx.lineTo(5, 30);
+    ctx.lineTo(-5, 30);
+    ctx.lineTo(-5, 14);
+    ctx.lineTo(-12, 14);
+    ctx.closePath();
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#351b0a';
+    ctx.stroke();
+    ctx.fillStyle = '#ffdf68';
+    ctx.fill();
+    ctx.restore();
   }
 
   // Spendable coins, next to the hearts.

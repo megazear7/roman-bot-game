@@ -31,7 +31,7 @@ regular jump. Land before you can wall jump again.
   Collecting either bow removes the other. Hold a slot to aim at the nearest
   visible enemy on either side. Arrows follow that enemy until it disappears
   or the shot hits a solid surface. With no target you fire straight ahead.
-  Each shot uses one arrow and recharges in five seconds. Your quiver holds ten arrows.
+  Each shot uses one arrow and recharges in three seconds. Your quiver holds ten arrows.
 - **Barbed Arrow** on the east end of the meadow rope bridge in Mountain Pass
   to Gaul 2 permanently raises bow damage from one to two per shot.
 - **Merchants** sell replacement arrows for five coins each. Look for Lucius
@@ -72,8 +72,8 @@ available again when you tap to restart.
 
 ### Victory flags
 
-Stand at a checkpoint flag and use the door controls. Alpine Heights has
-one on the starting ledge as well as one on its last screen.
+Stand at a checkpoint flag and use the door controls. The Alpine Heights flag
+is on its last screen.
 Hold `E`, `↓` or `S`, or press and hold the flag, its ring or the right half of
 the screen. Hold for about a second until the ring fills and **Checkpoint saved**
 appears. After game over, **Tap to restart** takes you to that slot's last
@@ -125,6 +125,16 @@ The first launch imports the old checkpoint and collected-heart keys into a
 named slot if either contains progress. The old global best score still applies
 across slots.
 
+In the pause menu, **Return to Checkpoint** costs one third of your current
+coins, rounded down. Activate a flag first. **Return to Rome** spends all
+your coins and resets your restart point to the first street. Both show the
+exact fare before confirmation, can cost zero and keep other progress.
+
+During the hunt for the Northman, the Pict chief offers passage to Ostia
+for 30 coins after his briefing. Decline and speak to him again any time
+before defeating the Northman. The later family voyage and 20-coin fare
+are separate.
+
 ### Inventory, armor, and the Holy Grail
 
 Open **Inventory** during play to see the items the current save is carrying.
@@ -132,12 +142,12 @@ The parchment panel pauses the game and releases held movement, attacks, and
 door holds until it has closed. Reduce Motion skips the panel animation and
 keeps the Grail's glow steady.
 
-On the starting ledge of Alpine Heights (`alps-heights-1`), walk east past
-the checkpoint flag to the **Descend to the Armor Cave** stairs at
-`(228, 460)`. Hold the action control to enter. Descend east to the bronze
-armor on the cave floor at the far right of `armor-cave-1`. Jump back up
-the ledges to the far-left **Climb back to Alpine Heights** stairs and
-hold to return beside the entrance.
+On Alpine Heights screen 3, hold at the east end of the bridge at
+`(944, 316)` to enter **The Hollow of the Lost Legion**. Cross six rooms
+each in the Hollow, Gallery of Ice and Legion Forge. Hold at the east
+passage on each sixth screen to go deeper. Collect the bronze armor at the
+golden eagle in `legion-forge-6`. Follow the west stairs on each first
+screen back to the Heights. The old flag on Heights 1 has been retired.
 
 Bronze armor appears in Inventory and puts a shield icon over the last
 heart. The shield absorbs one point of damage when a hit would take the
@@ -190,11 +200,11 @@ the bow in the countryside.
 
 | Ability | Effect | Duration | Recharge | Where to learn it |
 | --- | --- | --- | --- | --- |
-| Bow & Arrow | Track the nearest visible enemy for one damage, or two with Barbed Arrow. | Instant | 5 seconds | Pick up the bow in `dungeon2-3` or `alps-heights-6`. |
-| Spectral Dash | Rush forward 150 pixels along the ground or through the air. Start holding before jumping. | 0.2 seconds | 8 seconds | Collect the helmet beneath the eagle in `vault-6`. |
+| Bow & Arrow | Track the nearest visible enemy for one damage, or two with Barbed Arrow. | Instant | 3 seconds | Pick up the bow in `dungeon2-3` or `alps-heights-6`. |
+| Spectral Dash | Rush forward 150 pixels along the ground or through the air. Start holding before jumping. | 0.2 seconds | 8 seconds | Collect the helmet in `chasm-6`. |
 | Ward of the Sibyl | Prevents all damage. Falls return you to safe ground. | 20 seconds | 90 seconds | Speak with the Sibyl in `sibyl-cave-2-3`. |
-| Healing Draught | Restores one missing heart. | Instant | 60 seconds | Buy for 20 coins from the merchant in `alexandria-2`. |
-| Fleet Foot | Increases run speed by 35%. | 15 seconds | 45 seconds | Buy for 30 coins from the merchant in `alexandria-2`. |
+| Healing Draught | Restores one missing heart. | Instant | 60 seconds | Buy for 100 coins from the merchant in `alexandria-2`. |
+| Fleet Foot | Increases run speed by 35%. | 15 seconds | 45 seconds | Buy for 100 coins from the merchant in `alexandria-2`. |
 | Legion Standard | Doubles sword and stomp damage. | 12 seconds | 60 seconds | Recover the standard in `hadrians-wall-2` and return it to the signifer in `hadrians-wall-1`. |
 
 The **Cave of the Sibyl** branches from `fields-2`, east of the path to Ostia
@@ -279,6 +289,7 @@ plus `docs/js/asset-manifest.js` for the game.
 ./scripts/optimize-assets --gen8     # Germania backgrounds, sprites and current placeholders
 ./scripts/optimize-assets --gen9     # ability and side quest backgrounds, sprites and current placeholders
 ./scripts/optimize-assets --gen10    # ten revised rooms, twelve underground rooms and the dash icon
+./scripts/optimize-assets --gen11    # Rome, Ostia, Alpine, Hollow and Pict Lands paintings
 ./scripts/optimize-assets --egypt    # Egypt backgrounds, ship, entrances and scarab
 ./scripts/optimize-assets --north-africa  # Carthage backgrounds
 ./scripts/optimize-assets --rhine   # Rhine frontier backgrounds
@@ -445,15 +456,19 @@ screens only within a level.
 | --- | --- | --- | --- | --- |
 | Ruins of Rome (`rome`) | `screen-1`, `screen-2`, `rome-3`, `rome-4`, `rome-5` | `start`, `tiber`, `ostia-road`, `gate`, `stairs-down` | wall | wall |
 | Italian Countryside (`fields`) | `fields-1`, `fields-2`, `fields-3`, `fields-4`, `fields-5` | `west`, `ostia-path`, `stairs-up` | `rome.gate` | wall |
-| Port of Ostia (`docks`) | `docks-1`, `docks-2`, `docks-quay`, `docks-cranes`, `docks-3` | `west`, `boat`, `east`, `egypt-ship` | `fields.ostia-path` | `rome.ostia-road` |
+| Port of Ostia (`docks`) | `docks-1`, `docks-2`, `docks-quay`, `docks-cranes`, `docks-3` | `west`, `boat`, `east`, `egypt-ship`, `stairs-down` | `fields.ostia-path` | `rome.ostia-road` |
 | Dungeons under Rome (`dungeon`) | `dungeon-1` through `dungeon-6` | `west`, `stairs-down` | `rome.stairs-down` | wall |
 | Deep Catacombs (`dungeon2`) | `dungeon2-1` through `dungeon2-6` | `west`, `stairs-down` | `dungeon.stairs-down` | wall |
 | The Abyss Crypts (`dungeon3`) | `dungeon3-1` through `dungeon3-6` | `west`, `stairs-down` | `dungeon2.stairs-down` | wall |
-| Sunken Aqueduct (`aqueduct`) | `aqueduct-1` through `aqueduct-6` | `west`, `stairs-down` | `dungeon3.stairs-down` | wall |
-| Forgotten Legion Vault (`vault`) | `vault-1` through `vault-6` | `west` | `aqueduct.stairs-down` | wall |
+| Ossuary of the Watch (`ossuary`) | `ossuary-1` through `ossuary-6` | `west`, `stairs-down` | `dungeon3.stairs-down` | wall |
+| Chasm of the Dead (`chasm`) | `chasm-1` through `chasm-6` | `west` | `ossuary.stairs-down` | wall |
+| Forgotten Legion Vault (`vault`) | `vault-1` through `vault-6` | `west`, `stairs-down` | `docks.stairs-down` | wall |
+| Sunken Aqueduct (`aqueduct`) | `aqueduct-1` through `aqueduct-6` | `west` | `vault.stairs-down` | wall |
 | Alpine Mountain Caves (`alps`) | `alps-cave-1` through `alps-cave-6` | `west`, `stairs-up` | `fields.stairs-up` | wall |
 | Alpine Heights (`alps-heights`) | `alps-heights-1` through `alps-heights-6` | `west`, `east`, `armor-cave` | `alps.stairs-up` | `gaul-pass.west` |
-| Alpine Armor Cave (`armor-cave`) | `armor-cave-1` | `stairs` | wall | wall |
+| The Hollow of the Lost Legion (`armor-cave`) | `armor-cave-1` through `armor-cave-6` | `stairs`, `stairs-down` | wall | wall |
+| Gallery of Ice (`ice-gallery`) | `ice-gallery-1` through `ice-gallery-6` | `west`, `stairs-down` | wall | wall |
+| Legion Forge (`legion-forge`) | `legion-forge-1` through `legion-forge-6` | `west` | wall | wall |
 | Mountain Pass to Gaul (`gaul-pass`) | `gaul-pass-1` through `gaul-pass-6` | `west`, `coast-road`, `rhine-trail` | `alps-heights.east` | palisade |
 | Rhine Frontier (`rhine`) | `rhine-1` through `rhine-5` | `gaul-trail` | wall | palisade |
 | Coast of Gaul (`gaul-coast`) | `gaul-coast-1` through `gaul-coast-5` | `mountain-road`, `britain-ship` | wall | wall |
@@ -498,12 +513,16 @@ When you enter `fields-2` along the countryside trail, its east edge leads to `f
 | `rome-4` | `stairs-down` | Dungeons under Rome | `dungeon.west` |
 | `dungeon-6` | `stairs-down` | Deep Catacombs | `dungeon2.west` |
 | `dungeon2-6` | `stairs-down` | The Abyss Crypts | `dungeon3.west` |
-| `dungeon3-6` | `stairs-down` | Sunken Aqueduct | `aqueduct.west` |
-| `aqueduct-6` | `stairs-down` | Forgotten Legion Vault | `vault.west` |
+| `dungeon3-6` | `stairs-down` | Ossuary of the Watch | `ossuary.west` |
+| `ossuary-6` | `stairs-down` | Chasm of the Dead | `chasm.west` |
+| `docks-cranes` | `stairs-down` | Forgotten Legion Vault | `vault.west` |
+| `vault-6` | `stairs-down` | Sunken Aqueduct | `aqueduct.west` |
+| `armor-cave-6` | `stairs-down` | Gallery of Ice | `ice-gallery.west` |
+| `ice-gallery-6` | `stairs-down` | Legion Forge | `legion-forge.west` |
 | `fields-2` | `ostia-path` | Path to the Port of Ostia | `docks.west` |
 | `fields-5` | `stairs-up` | Alpine Mountain Caves | `alps.west` |
 | `alps-cave-6` | `stairs-up` | Alpine Heights | `alps-heights.west` |
-| `alps-heights-1` | `armor-cave` | Descend to the Armor Cave | `armor-cave.stairs` |
+| `alps-heights-3` | `armor-cave` | The Hollow of the Lost Legion | `armor-cave.stairs` |
 | `armor-cave-1` | `stairs-up` | Climb back to Alpine Heights | `alps-heights.armor-cave` |
 | `gaul-pass-6` | `rhine-trail` | Trail to the Rhine Frontier | `rhine.gaul-trail` |
 | `rhine-1` | `gaul-trail` | Trail to the Mountain Pass to Gaul | `gaul-pass.rhine-trail` |
@@ -535,19 +554,23 @@ Hold at the west stairs in the first room of each depth to return one level up. 
 checkpoint flag in the final room. The Grail and flag remain on the east side of the peaceful final Abyss chamber.
 
 For the optional descent, hold at the red-lit passage on the **west** side
-of that chamber. Cross six rooms of the **Sunken Aqueduct** and hold at the
-east stairs past the flag. Cross six more rooms of the **Forgotten Legion
-Vault**. The glowing helmet beneath the eagle on the final platform teaches
-**Spectral Dash**. Each tier has a heart in the third room, a flag in the
-sixth and return stairs in the first. Neither tier is required for the Grail.
+of that chamber. Cross the six galleries of the **Ossuary of the Watch**,
+then the six rooms of the **Chasm of the Dead**. The glowing helmet on the
+final ledge teaches **Spectral Dash**. Each tier has a heart in the third
+room, a flag in the sixth and return stairs in the first. The Grail remains
+accessible without entering either tier.
+
+At the Port of Ostia, hold by the eagle sign on the fourth screen
+(`docks-cranes`). Explore the **Forgotten Legion Vault**, collect the coins
+beneath the eagle, then descend to the **Sunken Aqueduct**. Use the west
+passages on each first screen to return to the port.
 
 Chasms break up the floors in both depths, and the fifth Catacombs room has a
 pit in its lower walkway. A fall costs one heart and returns the bot to safe
 ground on the current room's arrival side with brief invulnerability. Collected
 items, score and the saved checkpoint carry through a fall. Losing the last
-heart ends the run. To climb west out of the second Catacombs room, jump toward
-the floating shelf from the lower floor, reverse when you touch its face, then
-steer back onto the shelf. In `dungeon3-5`, use the raised stone platform to
+heart ends the run. To climb west out of the second Catacombs room, jump onto
+the low stone step, then up onto the shelf. In `dungeon3-5`, use the raised stone platform to
 jump back to the west ledge. The Abyss has a stronger vignette, with the
 platform lips and actors drawn above it.
 
@@ -953,8 +976,8 @@ ten times in a single opening. With the keyboard press I, then press and release
 Shift+Enter ten times while the heading has focus. Closing Inventory clears the count.
 This hidden gesture avoids accidental entry. It is not a security boundary.
 
-- **Story** contains 79 ordered scenarios covering all 54 unique Journal entries
-  and 25 additional actions or variants. Search by place, chapter, title or ID.
+- **Story** contains 79 ordered scenarios covering all 55 unique Journal entries
+  and 24 additional actions or variants. Search by place, chapter, title or ID.
   **Next beat** selects the following scenario. Read the action hint, then
   **Start test** or **Start fresh**. Walk, hold, fight or buy in the game as usual.
   Arrival scenes play automatically. Boss fights and their aftermath have
@@ -962,7 +985,7 @@ This hidden gesture avoids accidental entry. It is not a security boundary.
   The opening starts from the family scene. **Game Won** can start at the
   approach to the table or any of its five cards. The retired Chapter I
   parchment is available as an archive replay only.
-- **All levels** lists the live map, currently 59 levels and 259 screens.
+- **All levels** lists the live map, currently 63 levels and 288 screens.
   Select a level, screen and left or right respawn. **Redesigned 10** goes
   straight to the first ten terrain revisions. Use All levels for the later revisions. A jump has no prior travel history.
   Return doors use their built-in destinations until you cross a link yourself.
@@ -986,7 +1009,7 @@ The browser smoke server alone supplies internal inspection and travel hooks.
 | --- | ---: | ---: | ---: | --- | ---: |
 | `slime` | 38–70 | 1 | 1 | Patrol only | 10 |
 | `skeleton` | 75–95 | 2 | 1 | Chases within 160 px at 1.25× speed | 20 |
-| `skeleton-elite` | 100–125 | 3 | 2 | Chases within 260 px at 1.5× speed | 35 |
+| `skeleton-elite` | 100–125 | 3 | 1 | Chases within 260 px at 1.5× speed | 35 |
 | `frost-bot` | 50–82 | 3 | 1 | Patrol only | 30 |
 | `scarab-bot` | 126–158 | 2 | 1 | Patrol only | 25 |
 | `mummy-bot`, `rhine-bot` | 75–95 | 2 | 1 | Chases within 160 px at 1.25× speed | 20 |
@@ -1059,7 +1082,7 @@ The coast tests cover the input-driven route from Rome to the Gaul sign, the
 return sign, the saved Grail handoff and ship round trip, the Britain–Wall
 crossing and the road into the Pict Lands, all fifteen screen crossings and patrol
 rosters, the Journal clues, and the one-time paid passage. They also cover the
-Alpine Heights entrance flag, the armor cave round trip, armor ownership and
+retired Alpine Heights flag, the Hollow round trip, armor ownership and
 shield recovery, and the Alexandria merchant's per-slot purchases.
 The Pict Lands tests cover the 32 new backgrounds, enemy spawn clearance,
 Burial Mounds stairs, sword damage, both shields, the village gates, the
@@ -1085,7 +1108,7 @@ screens in both directions. See [PLACEHOLDERS.md](PLACEHOLDERS.md) for the
 25 gen9 art assets and their source paths.
 The deeper dungeon tests cover walking into pits, respawning on the arrival bank,
 preserving checkpoints and pickups, game over, and ground and stair clearance
-for both skeleton rosters. The level checker verifies the westbound wall-jump
+for both skeleton rosters. The level checker verifies the westbound two-step
 route through the second Catacombs room from both the edge and respawn points.
 The mountain trail tests cover bridge and edge geometry, the summit chasm from
 both banks, jumping across it to collect the heart, and patrol clearance.

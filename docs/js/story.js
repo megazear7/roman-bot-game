@@ -41,6 +41,7 @@ export function createStoryDialog({ ready, pause, resume, dismiss, reopen, rerea
     const beat = story.beats?.[beatIndex];
     let skipLabel = readingIndex === 0 ? initialSkipLabel : '';
     if (beat && story.skippable) skipLabel = 'Skip scene';
+    root.dataset.tutorial = story.id === 'armor' ? 'armor' : '';
     heading.textContent = beat?.title ?? story.title;
     body.textContent = beat?.text ?? story.text;
     illustrate?.(beat?.illustration ?? story.illustration);

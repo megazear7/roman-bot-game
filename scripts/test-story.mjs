@@ -134,6 +134,7 @@ test('a proximity story waits for its trigger and for the arrival transition to 
 function storyElements(t, animations) {
   const elements = Object.fromEntries(['story', 'story-panel', 'story-heading', 'story-text', 'story-next', 'story-skip', 'story-browse', 'story-reopen']
     .map(id => [id, Object.assign(new EventTarget(), {
+      dataset: {},
       hidden: true,
       focus() { document.activeElement = this; },
       animate() { return { finished: new Promise(resolve => animations.push(resolve)) }; },

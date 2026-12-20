@@ -109,9 +109,9 @@ for (const sc of SCREENS) {
 assert.equal(bowLocations.size, 0, 'both bow caches must be reachable');
 console.log('PASS story data, prologue backdrop and street footing');
 const levelsWithoutHearts = new Set([
-  'armor-cave', 'alexandria', 'pyramids', 'pyramid-d1', 'pyramid-d3', 'burial-mounds-1', 'pict-village', 'villa', 'fabrica',
+  'alexandria', 'pyramids', 'pyramid-d1', 'pyramid-d3', 'burial-mounds-1', 'pict-village', 'villa', 'fabrica',
 ]);
-const shortLevels = { 'armor-cave': 1, 'burial-mounds-1': 3, 'burial-mounds-2': 3,
+const shortLevels = { 'burial-mounds-1': 3, 'burial-mounds-2': 3,
   'burial-mounds-3': 3, 'pict-village': 3, 'praetorium-prison-1': 3, 'praetorium-prison-2': 3,
   'masada-1': 3, 'masada-2': 3, 'slave-ship': 3, 'emerita-arena': 1, 'arena-cells-1': 3, 'arena-cells-2': 3,
   'limes-rhine': 3, 'hillfort-pits-1': 3, 'hillfort-pits-2': 3, villa: 3,
@@ -132,7 +132,7 @@ for (const [id, level] of Object.entries(LEVELS)) {
   }
   assert.equal(hearts, levelsWithoutHearts.has(id) ? 0 : 1, `${id}: unexpected heart count`);
   const final = screenAt(level, level.screens.length - 1);
-  if (id !== 'armor-cave') assert(final.flag && canStand(final, final.flag), `${id}: final flag needs safe footing`);
+  assert(final.flag && canStand(final, final.flag), `${id}: final flag needs safe footing`);
   for (const [key, entry] of Object.entries(level.entries)) {
     const sc = screenAt(level, entry.screen);
     assert(Number.isInteger(entry.screen) && sc, `${id}.${key}: invalid screen index`);
@@ -206,7 +206,11 @@ for (const [depth, upperId] of [[2, 'dungeon'], [3, 'dungeon2']]) {
   }
 }
 const sealedCrypt = screenAt(LEVELS.dungeon3, 5);
-assert.deepEqual(sealedCrypt.doors.map(d => d.target), [{ level: 'aqueduct', entry: 'west' }]);
+assert.deepEqual(sealedCrypt.doors.map(d => d.target), [{ level: 'ossuary', entry: 'west' }]);
+checkStairReturn(LEVELS.ossuary, 'crypt-return', { level: 'dungeon3', entry: 'stairs-down' });
+checkStairReturn(LEVELS.chasm, 'ossuary-return', { level: 'ossuary', entry: 'stairs-down' });
+checkStairReturn(LEVELS.vault, 'ostia-return', { level: 'docks', entry: 'stairs-down' });
+checkStairReturn(LEVELS.aqueduct, 'vault-return', { level: 'vault', entry: 'stairs-down' });
 assert.deepEqual(sealedCrypt.flag, { x: 967, y: 337 });
 assert(sealedCrypt.items.some(i => i.id === 'holy-grail' && i.x === 912 && i.y === 156));
 assert.equal(sealedCrypt.enemies.max, 0, `${sealedCrypt.id}: expected zero enemy slots`);
@@ -269,8 +273,8 @@ assert.equal(heights.entries.east.y, gaul.entries.west.y);
 const palisade = screenAt(gaul, 5);
 assert(palisade.palisade && palisade.bounds.right < W);
 const heightsStart = screenAt(heights, 0);
-assert(heightsStart.flag && canStand(heightsStart, heightsStart.flag));
-const armorEntrance = heightsStart.doors.find(d => d.id === 'armor-cave');
+assert(!heightsStart.flag && !heightsStart.doors.some(d => d.id === 'armor-cave'));
+const armorEntrance = screenAt(heights, 2).doors.find(d => d.id === 'armor-cave');
 const armorRoom = screenAt(LEVELS['armor-cave'], 0);
 const [armorExit] = armorRoom.doors;
 assert.deepEqual(armorEntrance.target, { level: 'armor-cave', entry: 'stairs' });
@@ -278,7 +282,7 @@ assert.deepEqual(armorExit.target, { level: heights.id, entry: 'armor-cave' });
 assert(armorEntrance.embedded && armorExit.embedded && armorExit.returnToOrigin);
 assert.equal(armorRoom.background.image, './assets/armor-cave-1.webp');
 accessSync(new URL(armorRoom.background.image, new URL('../docs/', import.meta.url)));
-assert.equal(armorRoom.items[0].id, 'armor');
+assert.deepEqual(SCREENS.filter(sc => sc.items?.some(i => i.id === 'armor')).map(sc => sc.id), ['legion-forge-6']);
 const passes = [...heights.screens, ...gaul.screens];
 const coastRoutes = SCREENS.filter(sc => passes.includes(sc.id)).flatMap(sc =>
   sc.doors.filter(d => d.target?.level === 'gaul-coast').map(() => sc.id));
@@ -442,8 +446,8 @@ for (const sc of SCREENS) {
       planCrossing(sc, sc.respawn[side], dir, true);
       console.log(`PASS ${label}, under the trestle from edge and respawn`);
     }
-    const wallJump = fromEdge.some(input => input.wallJump) && fromRespawn.some(input => input.wallJump);
-    if (id === 'dungeon2-2' && dir === -1) assert(wallJump, `${label}: expected wall jump recovery`);
+    const wallJump = fromEdge.some(input => input.wallJump) || fromRespawn.some(input => input.wallJump);
+    if (id === 'dungeon2-2' && dir === -1) assert(!wallJump, `${label}: return step must work without wall jumping`);
     console.log(`PASS ${label}, continuous from edge and respawn${wallJump ? ' with a wall jump' : ''}`);
   }
 }

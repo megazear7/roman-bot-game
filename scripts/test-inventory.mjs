@@ -427,12 +427,12 @@ test('merchant and coastal dialogs hold input through their opening and closing 
   assert(!dialog.isOpen());
   assert.equal(animations.length, 0);
 
-  coins = shopper.coinCount = 30;
+  coins = shopper.coinCount = 110;
   shopper.interaction = { kind: 'shop', abilities: ['draught', 'fleet-foot'] };
   dialog.show(shopper.interaction);
   const [draught, fleetFoot] = destinations.children;
-  assert.equal(draught.firstChild.textContent, 'Healing Draught · 20 coins');
-  assert.equal(fleetFoot.firstChild.textContent, 'Fleet Foot · 30 coins');
+  assert.equal(draught.firstChild.textContent, 'Healing Draught · 100 coins');
+  assert.equal(fleetFoot.firstChild.textContent, 'Fleet Foot · 100 coins');
   key('Tab');
   assert.equal(document.activeElement, draught);
   draught.dispatchEvent(new Event('click'));

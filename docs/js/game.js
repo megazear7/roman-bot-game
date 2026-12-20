@@ -371,6 +371,7 @@ export function restoreProgress(g, progress) {
   }
   g.passageOffered = progress?.passageOffered === true;
   g.collectedItems = pickupKeys(progress?.collectedItems);
+  if (g.inventory.has('armor')) g.collectedItems.add('armor');
   if (g.ownedAbilities.has('bow')) g.collectedItems.add('bow-kit');
   if (g.ownedAbilities.has('dash')) g.collectedItems.add('spectral-helm');
   g.unlockedRoutes = pickupKeys(progress?.unlockedRoutes);
@@ -394,6 +395,17 @@ export function restoreProgress(g, progress) {
       const entry = screen && savedFooting(screen, origin.entry);
       return entry ? [{ ...origin, entry }] : [];
     });
+  // The first preview reached the aqueduct from the crypts, then the vault
+  // from the aqueduct. Discard only that obsolete path while inside either
+  // moved tier. Its new stairs have safe fallback arrivals without a stack.
+  const origin = g.travelStack.at(-1);
+  if ((level.id === 'aqueduct' && origin?.level === 'dungeon3') ||
+      (level.id === 'vault' && origin?.level === 'aqueduct')) g.travelStack.length = 0;
+  // The original Hollow opened on Heights 1. Keep the rest of that
+  // journey but climb back onto the new bridge landing on Heights 3.
+  if (level.id === 'armor-cave' && origin?.level === 'alps-heights' && origin.entry.screen === 0) {
+    origin.entry = { ...LEVELS['alps-heights'].entries['armor-cave'] };
+  }
   const sameScreen = screenAt(level, entry.screen) === savedScreen(progress?.location);
   enterScreen(g, level, entry, sameScreen ? progress : null);
   g.player.dead = g.state === 'over';
@@ -514,6 +526,10 @@ export function reopenStory(g, story = replayableStory(g)) {
 
 export function dismissStory(g) {
   if (!g.story) return false;
+  if (g.story.id === 'chief-nemesis' && !g.unlockedRoutes.has('nemesis-defeated')) {
+    const chief = g.screen.doors.find(door => door.chief);
+    if (chief) g.interaction = { kind: 'passage', passage: { ...chief.passage, price: 30 } };
+  }
   g.story = null;
   if (g.intro?.phase === 'story') g.intro.phase = 'gear';
   return true;
@@ -1280,6 +1296,37 @@ function updateHold(g, dt, input) {
   g.doorHold.dir = dir;
   g.doorHold.elapsed += dt;
   g.doorProgress = Math.min(1, g.doorHold.elapsed / g.doorHold.duration);
+}
+
+// A paid recall is travel, never a restart. Only an activated, still valid
+// flag qualifies. An old save without one can still restart at the usual start.
+export function checkpointOffer(g, rome = false) {
+  if (!canTravel(g) || g.capture || g.lives <= 0) return null;
+  const flag = rome ? null : validCheckpoint(g.checkpoint);
+  if (!rome && !flag) return null;
+  const { level, entry } = startingPoint(flag);
+  const screen = screenAt(level, entry.screen);
+  if (!canStand(screen, entry)) return null;
+  if ((!rome || !g.checkpoint) && screen === g.screen && g.player.y === entry.y &&
+      Math.abs(g.player.x - entry.x) < 2) return null;
+  return { screen, level, entry, rome, cost: rome ? g.coinCount : Math.floor(g.coinCount / 3) };
+}
+
+export function returnToCheckpoint(g, offer) {
+  const current = checkpointOffer(g, offer?.rome);
+  if (!current || current.screen !== offer?.screen || current.cost !== offer.cost ||
+      !g.isScreenReady(current.screen)) return false;
+  const { level, entry, cost } = current;
+  g.prepareLevel?.(level, entry.screen);
+  // Keep a valid route back out of this branch, but never carry the
+  // departure room's stack into an unrelated checkpoint.
+  if (current.rome || g.level !== level) g.travelStack.length = 0;
+  if (current.rome) g.checkpoint = null;
+  enterScreen(g, level, entry);
+  g.respawn = { x: entry.x, y: entry.y, facing: entry.facing };
+  g.coinCount -= cost;
+  g.onProgress?.(g);
+  return true;
 }
 
 export function travelDoor(g, id) {

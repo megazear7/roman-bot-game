@@ -93,7 +93,7 @@ test('coins appear in the canvas HUD and the pause menu, with score only in the 
   assert.deepEqual(stats.children.map(stat => stat.children.map(child => child.textContent)),
     [['Score', '325'], ['Coins', '2']]);
   assert.deepEqual(actions.children.map(button => button.textContent),
-    ['Resume', 'Start a New Game', 'Load Game', 'Main Menu']);
+    ['Resume', 'Start a New Game', 'Load Game', 'Main Menu', 'Return to Checkpoint', 'Return to Rome']);
   await finish(2);
   escape();
   assert.equal(root.hidden, false);

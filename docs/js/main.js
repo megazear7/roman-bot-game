@@ -2,7 +2,7 @@ import M from './asset-manifest.js';
 import { createInput } from './input.js';
 import { abilityEffectRemaining, activeAbility, canActivateAbility, acceptPassage, beginIntro, bookCoastalPassage,
   coastalDestinations, buyAbility, buyService, canBuyAbility, canBuyArrow, canBuyHealing, canBuyRepair, cancelGameplayInput,
-  cancelPlayerIdle, captureProgress, closeInteraction, createGame, dismissStory, progressScreen,
+  cancelPlayerIdle, captureProgress, checkpointOffer, returnToCheckpoint, closeInteraction, createGame, dismissStory, progressScreen,
   readLegacyProgress, reopenStory, replayableStory, restoreProgress, skipIntro, slotAbility, slottedAbilityAt, startGame, update,
   MAX_LIVES, W, H } from './game.js';
 import { INTRO_BACKGROUND_SCREEN, introAllowsMovement, introSceneVisible } from './intro.js';
@@ -627,6 +627,18 @@ const menu = createMenu({ saves: {
   exit: exitPlaytest,
   ready: () => ready && !paused() && !pickerOpen() && !storyOpen() && !inventoryOpen() && !trade.isOpen(),
   activeId: () => activeId,
+  checkpoint: rome => checkpointOffer(game, rome),
+  async recall(offer) {
+    const origin = game;
+    let timer;
+    try {
+      await Promise.race([loadBackground(offer.screen),
+        new Promise(resolve => { timer = setTimeout(resolve, 10000); })]);
+      if (origin !== game || !returnToCheckpoint(game, offer)) {
+        return 'Destination unavailable. No coins spent. Try again.';
+      }
+    } finally { clearTimeout(timer); }
+  },
   stats: () => ({ score: game.score, coins: game.coinCount }),
   journal: () => journalEntries(game.storiesSeen),
   abilities: () => [...game.ownedAbilities].map(id => ({ id, ...ABILITIES[id], slot: [game.slottedAbility, game.secondSlottedAbility].indexOf(id) })),

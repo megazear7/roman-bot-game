@@ -379,3 +379,47 @@ test('Masada and Sandstone Halls retain distinct histories and original collecti
     }
   }
 });
+
+test('preview players in either moved tier keep their room, flag and dash, and climb out through Ostia', () => {
+  const crypt = { level: 'dungeon3', entry: { screen: 5, x: 240, y: 337, facing: 'right' } };
+  const aqueduct = { level: 'aqueduct', entry: { screen: 5, x: 800, y: 427, facing: 'left' } };
+  for (const level of ['aqueduct', 'vault']) for (const learned of [false, true]) {
+    const g = createGame({ legacy: false });
+    const room = screenAt(LEVELS[level], 5);
+    const checkpoint = { level, screen: room.id, ...room.flag, facing: 'left' };
+    const location = { ...checkpoint, x: level === 'vault' ? 847 : 886 };
+    const progress = {
+      lives: 3, location, checkpoint, inventory: ['holy-grail'],
+      collectedItems: learned ? ['spectral-helm', 'holy-grail'] : ['holy-grail'],
+      collectedCoins: [JSON.stringify([level, room.id, 1])],
+      travelStack: level === 'vault' ? [crypt, aqueduct] : [crypt],
+      storiesSeen: learned ? ['ability-dash-learned'] : [],
+      ownedAbilities: learned ? ['bow', 'dash'] : ['bow'], arrows: 3,
+      slottedAbility: 'bow', secondSlottedAbility: learned ? 'dash' : null,
+      abilityTimers: learned ? { dash: 6.5 } : {},
+    };
+    restoreProgress(g, progress);
+    assert.deepEqual(captureProgress(g).location, location);
+    assert.deepEqual(g.checkpoint, checkpoint);
+    assert(!g.travelStack.length && !g.coins[1].alive && g.coins[2].alive);
+    assert.equal(g.secondSlottedAbility, learned ? 'dash' : null);
+    assert.equal(g.abilityTimers.dash, learned ? 6.5 : undefined);
+    assert(!g.screen.items?.length);
+    update(g, STEP, { moveX: 0 });
+    assert(!g.story && g.inventory.has('holy-grail') && g.arrows === 3);
+    for (const tier of level === 'vault' ? ['vault'] : ['aqueduct', 'vault']) {
+      const first = screenAt(LEVELS[tier], 0);
+      const [door] = first.doors;
+      const point = { level: tier, screen: first.id, x: door.x, y: door.y, facing: 'left' };
+      restoreProgress(g, { ...captureProgress(g), location: point, respawn: point, enemies: undefined });
+      for (let i = 0; i < 120 * 3; i++) update(g, STEP, { moveX: 0, doorHeld: true });
+      assert.equal(g.screen.id, tier === 'vault' ? 'docks-cranes' : 'vault-6');
+      assert(canStand(g.screen, g.player));
+    }
+    assert(!g.travelStack.length);
+    assert(goToLevel(g, 'chasm', { screen: 5, x: 847, y: 281, facing: 'right' }));
+    update(g, STEP, { moveX: 0 });
+    assert.equal(g.story?.id, learned ? undefined : 'ability-dash-learned');
+    assert(g.ownedAbilities.has('dash') && g.collectedItems.has('spectral-helm'));
+  }
+});

@@ -831,6 +831,96 @@ export default {
     },
     "vault-6": {
       "image": "./assets/vault-6.webp"
+    },
+    "docks-cranes": {
+      "image": "./assets/docks-cranes.webp"
+    },
+    "ossuary-1": {
+      "image": "./assets/ossuary-1.webp"
+    },
+    "ossuary-2": {
+      "image": "./assets/ossuary-2.webp"
+    },
+    "ossuary-3": {
+      "image": "./assets/ossuary-3.webp"
+    },
+    "ossuary-4": {
+      "image": "./assets/ossuary-4.webp"
+    },
+    "ossuary-5": {
+      "image": "./assets/ossuary-5.webp"
+    },
+    "ossuary-6": {
+      "image": "./assets/ossuary-6.webp"
+    },
+    "chasm-1": {
+      "image": "./assets/chasm-1.webp"
+    },
+    "chasm-2": {
+      "image": "./assets/chasm-2.webp"
+    },
+    "chasm-3": {
+      "image": "./assets/chasm-3.webp"
+    },
+    "chasm-4": {
+      "image": "./assets/chasm-4.webp"
+    },
+    "chasm-5": {
+      "image": "./assets/chasm-5.webp"
+    },
+    "chasm-6": {
+      "image": "./assets/chasm-6.webp"
+    },
+    "armor-cave-2": {
+      "image": "./assets/armor-cave-2.webp"
+    },
+    "armor-cave-3": {
+      "image": "./assets/armor-cave-3.webp"
+    },
+    "armor-cave-4": {
+      "image": "./assets/armor-cave-4.webp"
+    },
+    "armor-cave-5": {
+      "image": "./assets/armor-cave-5.webp"
+    },
+    "armor-cave-6": {
+      "image": "./assets/armor-cave-6.webp"
+    },
+    "ice-gallery-1": {
+      "image": "./assets/ice-gallery-1.webp"
+    },
+    "ice-gallery-2": {
+      "image": "./assets/ice-gallery-2.webp"
+    },
+    "ice-gallery-3": {
+      "image": "./assets/ice-gallery-3.webp"
+    },
+    "ice-gallery-4": {
+      "image": "./assets/ice-gallery-4.webp"
+    },
+    "ice-gallery-5": {
+      "image": "./assets/ice-gallery-5.webp"
+    },
+    "ice-gallery-6": {
+      "image": "./assets/ice-gallery-6.webp"
+    },
+    "legion-forge-1": {
+      "image": "./assets/legion-forge-1.webp"
+    },
+    "legion-forge-2": {
+      "image": "./assets/legion-forge-2.webp"
+    },
+    "legion-forge-3": {
+      "image": "./assets/legion-forge-3.webp"
+    },
+    "legion-forge-4": {
+      "image": "./assets/legion-forge-4.webp"
+    },
+    "legion-forge-5": {
+      "image": "./assets/legion-forge-5.webp"
+    },
+    "legion-forge-6": {
+      "image": "./assets/legion-forge-6.webp"
     }
   },
   "doors": {

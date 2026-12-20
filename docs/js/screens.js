@@ -260,7 +260,9 @@ const DOCKS_CRANES = screen('docks-cranes', [
 ], [
   { x: 146, y: 362 }, { x: 340, y: 361 }, { x: 494, y: 238 },
   { x: 641, y: 219 }, { x: 766, y: 288 }, { x: 929, y: 361 },
-], { max: 2, lanes: [0, 2, 4] }, [], [], M.backgrounds['docks-2']);
+], { max: 2, lanes: [{ lane: 0, patrol: [0, 166] }, 2, 4] });
+const VAULT_SIGN = embeddedPass('stairs-down', 252, 411, 'Explore the Forgotten Legion Vault', 'vault', 'west');
+DOCKS_CRANES.doors.push(VAULT_SIGN);
 
 const DOCKS_3 = screen('docks-3', [
   { x0: 0, x1: 585, top: 411 },
@@ -366,8 +368,9 @@ const CATACOMBS = [
   deepRoom('dungeon2-2', [
     { x0: 0, x1: 366, top: 289 },
     { x0: 430, x1: 638, top: 291, bottom: 379 },
-    { x0: 628, x1: W, top: 449 },
-  ], [{ x: 526, y: 235 }], [elite(0), skeleton(2), elite(2)]),
+    { x0: 638, x1: 775, top: 371 },
+    { x0: 775, x1: W, top: 449 },
+  ], [{ x: 526, y: 235 }], [elite(0), skeleton(3), elite(3)]),
   deepRoom('dungeon2-3', [
     { x0: 0, x1: 295, top: 449 },
     { x0: 295, x1: 417, top: 375 },
@@ -395,6 +398,11 @@ const CATACOMBS = [
     { x0: 539, x1: W, top: 380 },
   ], [{ x: 412, y: 255 }], [skeleton(0), elite(0), elite(2, [539, 800])],
   [ABYSS_STAIRS], [{ id: 'catacombs-end', x: 704, y: 276 }], { x: 766, y: 380 }),
+];
+
+// The former 158px climb from the east now has a mid-height step.
+CATACOMBS[1].previousSolids = [
+  ...CATACOMBS[1].solids.slice(0, 2), { x0: 628, x1: W, top: 449 },
 ];
 
 // Both caches grant the same pickup and Journal entry, including in old saves.
@@ -548,28 +556,21 @@ const HEIGHTS_1 = screen('alps-heights-1', [
 ], [
   { x: 220, y: 416 }, { x: 420, y: 305 }, { x: 598, y: 282 }, { x: 800, y: 211 },
 ], frostPatrols([3, 492, 649]));
-HEIGHTS_1.flag = { x: 125, y: 460 };
 const ARMOR_STAIRS = {
   embedded: true,
-  id: 'armor-cave', kind: 'stairs-down', x: 228, y: 460, w: 70, h: 85,
-  label: 'Descend to the Armor Cave', target: { level: 'armor-cave', entry: 'stairs' },
+  id: 'armor-cave', kind: 'stairs-down', x: 944, y: 316, w: 54, h: 85,
+  label: 'Enter the Hollow of the Lost Legion', target: { level: 'armor-cave', entry: 'stairs' },
 };
 HEIGHTS_1.doors.push(
-  ARMOR_STAIRS,
   stairReturn('caves-return', 75, 460, 'Return to the Alpine Mountain Caves', 'alps', 'stairs-up', 36),
 );
 
 const ARMOR_CAVE_EXIT = {
   embedded: true,
-  id: 'stairs-up', kind: 'stairs-up', x: 78, y: ALPS_UPPER_STAIRS, w: 24, h: 86,
+  id: 'stairs-up', kind: 'stairs-up', x: 105, y: ALPS_UPPER_STAIRS, w: 44, h: 86,
   returnToOrigin: true,
   label: 'Climb back to Alpine Heights', target: { level: 'alps-heights', entry: 'armor-cave' },
 };
-const ARMOR_CAVE = {
-  ...screen('armor-cave-1', ALPS_3.solids, [], frostPatrols([3, 380, 655]), [ARMOR_CAVE_EXIT]),
-  items: [{ id: 'armor', x: 890, y: ALPS_FLOOR - 52 }],
-};
-
 const HEIGHTS_2 = screen('alps-heights-2', [
   { x0: 0, x1: 274, top: 186 },
   { x0: 274, x1: 370, top: 225 },
@@ -592,6 +593,8 @@ const HEIGHTS_3 = screen('alps-heights-3', [
 ], [
   { x: 196, y: 161 }, { x: 437, y: 248 }, { x: 610, y: 260 }, { x: 746, y: 259 },
 ], frostPatrols([2, 273, 376], [3, 393, 514]));
+
+HEIGHTS_3.doors.push(ARMOR_STAIRS);
 
 const HEIGHTS_4 = screen('alps-heights-4', [
   { x0: 0, x1: 174, top: 316 },
@@ -2230,11 +2233,9 @@ reshapeRoom(PYRAMIDS[4],
   [[0, 85, 256], [1, 332, 620], [2, 746, 939]],
   [[128, 388], [476, 332], [885, 392]]);
 
-const CRYPT_DESCENT = embeddedPass('stairs-down', 154, 337, 'Descend to the Sunken Aqueduct', 'aqueduct', 'west');
-ABYSS_CRYPTS.at(-1).doors.push(CRYPT_DESCENT);
-const CRYPT_RETURN = stairReturn('crypt-return', 107, 431, 'Climb to the Abyss Crypts', 'dungeon3', 'stairs-down');
-const VAULT_DESCENT = embeddedPass('stairs-down', 886, 427, 'Enter the Forgotten Legion Vault', 'vault', 'west');
-const AQUEDUCT_RETURN = stairReturn('aqueduct-return', 98, 435, 'Climb to the aqueduct', 'aqueduct', 'stairs-down');
+const OSTIA_RETURN = stairReturn('ostia-return', 98, 435, 'Climb to the Port of Ostia', 'docks', 'stairs-down');
+const AQUEDUCT_DESCENT = embeddedPass('stairs-down', 828, 315, 'Descend to the Sunken Aqueduct', 'aqueduct', 'west');
+const VAULT_RETURN = stairReturn('vault-return', 107, 431, 'Climb to the Forgotten Legion Vault', 'vault', 'stairs-down');
 const legionTiers = { guard: 'skeleton', elite: 'skeleton-elite' };
 const AQUEDUCT = terrainRooms('aqueduct', [
   [[[0, 310, 431], [310, 474, 355], [474, 646, 423], [718, W, 375]],
@@ -2249,10 +2250,10 @@ const AQUEDUCT = terrainRooms('aqueduct', [
   [[[0, 268, 441], [346, 578, 385], [578, 736, 322], [814, W, 427]],
     [['elite', 0, 85, 268], ['guard', 1, 346, 578], ['elite', 2, 578, 736]], [[462, 335], [657, 272]]],
   [[[0, 190, 427], [190, 312, 341], [312, 442, 401], [522, 646, 473], [646, W, 427]],
-    [['guard', 1, 190, 312], ['elite', 3, 522, 646]], [[251, 291], [584, 423]]],
+    [['guard', 1, 190, 312], ['elite', 3, 522, 646]], [[251, 291], [584, 423], [825, 319], [892, 281], [959, 319]]],
 ], {
   tiers: legionTiers, darkness: .12, speedScale: 1.2,
-  doors: { 0: [CRYPT_RETURN], 5: [VAULT_DESCENT] },
+  doors: { 0: [VAULT_RETURN] },
   hearts: { 2: [{ id: 'waterwheel', x: 397, y: 143 }] },
   flag: [724, 427],
 });
@@ -2270,14 +2271,150 @@ const VAULT = terrainRooms('vault', [
   [[[0, 242, 392], [242, 386, 324], [466, 612, 270], [692, 830, 330], [830, W, 416]],
     [['elite', 1, 242, 386], ['elite', 2, 466, 612], ['elite', 3, 692, 830]], [[314, 274], [539, 220], [761, 280]]],
   [[[0, 242, 416], [242, 392, 344], [392, 546, 424], [546, 682, 358], [682, W, 315]],
-    [], [[317, 294], [614, 308]]],
+    // Append the eagle's cache after the two original pickup indices.
+    [], [[317, 294], [614, 308], [755, 176], [828, 144], [901, 176]]],
 ], {
   tiers: legionTiers, darkness: .22, speedScale: 1.25,
-  doors: { 0: [AQUEDUCT_RETURN] },
+  doors: { 0: [OSTIA_RETURN], 5: [AQUEDUCT_DESCENT] },
   hearts: { 2: [{ id: 'armoury', x: 561, y: 204 }] },
   flag: [956, 315],
 });
-VAULT.at(-1).items = [{ id: 'spectral-helm', x: 847, y: 253, story: ABILITIES.dash.story }];
+
+const CRYPT_DESCENT = embeddedPass('stairs-down', 154, 337, 'Descend to the Ossuary of the Watch', 'ossuary', 'west');
+ABYSS_CRYPTS.at(-1).doors.push(CRYPT_DESCENT);
+const CRYPT_RETURN = stairReturn('crypt-return', 124, 400, 'Climb to the Abyss Crypts', 'dungeon3', 'stairs-down');
+const CHASM_DESCENT = embeddedPass('stairs-down', 881, 461, 'Enter the Chasm of the Dead', 'chasm', 'west');
+const OSSUARY_RETURN = stairReturn('ossuary-return', 133, 427, 'Climb to the ossuary', 'ossuary', 'stairs-down');
+const undeadTiers = { ...legionTiers, wight: 'barrow-wight-bot', sentinel: 'barrow-guardian-bot' };
+const OSSUARY = terrainRooms('ossuary', [
+  [[[0, 287, 400], [287, 437, 319], [437, 597, 386], [682, 833, 455], [833, W, 362]],
+    [['elite', 1, 287, 437], ['wight', 2, 437, 597], ['elite', 3, 682, 833], ['elite', 4, 833, 960]],
+    [[362, 266], [517, 333], [757, 402]]],
+  [[[0, 206, 362], [305, 474, 441], [562, 735, 355], [829, W, 424]],
+    [['elite', 0, 64, 206], ['wight', 1, 305, 474], ['elite', 2, 562, 735], ['wight', 3, 829, 960]],
+    [[103, 309], [389, 388], [648, 302], [926, 371]]],
+  [[[0, 185, 424], [185, 317, 330], [317, 460, 259], [460, 630, 367], [630, 816, 443], [816, W, 359]],
+    [['wight', 1, 185, 317], ['elite', 2, 317, 460], ['wight', 3, 460, 630], ['elite', 4, 630, 816]],
+    [[251, 277], [388, 206], [723, 390]]],
+  [[[0, 217, 359], [313, 463, 279], [551, 704, 363], [704, 831, 465], [831, W, 380]],
+    [['elite', 0, 64, 217], ['wight', 1, 313, 463], ['elite', 2, 551, 704], ['wight', 3, 704, 831]],
+    [[388, 226], [627, 310], [767, 412]]],
+  [[[0, 213, 380], [213, 357, 466], [448, 584, 375], [674, 809, 287], [809, W, 392]],
+    [['wight', 1, 213, 357], ['elite', 2, 448, 584], ['sentinel', 3, 674, 809], ['wight', 4, 809, 960]],
+    [[285, 413], [516, 322], [741, 234]]],
+  [[[0, 216, 392], [295, 449, 302], [449, 592, 397], [680, W, 461]],
+    [['elite', 0, 64, 216], ['sentinel', 1, 295, 449], ['wight', 2, 449, 592]],
+    [[372, 249], [520, 344], [738, 408]]],
+], {
+  tiers: undeadTiers, speedScale: 1.23, darkness: .24,
+  doors: { 0: [CRYPT_RETURN], 5: [CHASM_DESCENT] },
+  hearts: { 2: [{ id: 'watch-niche', x: 386, y: 105 }] },
+  flag: [737, 461],
+});
+
+const CHASM = terrainRooms('chasm', [
+  [[[0, 305, 427], [405, 543, 325], [630, 778, 412], [778, W, 319]],
+    [['wight', 1, 405, 543], ['sentinel', 2, 630, 778], ['sentinel', 3, 778, 960]],
+    [[474, 272], [704, 359], [901, 266]]],
+  [[[0, 212, 319], [300, 447, 415], [544, 670, 309], [787, W, 400]],
+    [['elite', 0, 64, 212], ['sentinel', 1, 300, 447], ['wight', 2, 544, 670], ['sentinel', 3, 787, 960]],
+    [[373, 362], [607, 256]]],
+  [[[0, 183, 400], [183, 307, 308], [391, 514, 224], [610, 741, 326], [741, 872, 424], [872, W, 340]],
+    [['sentinel', 1, 183, 307], ['wight', 2, 391, 514], ['sentinel', 3, 610, 741], ['wight', 4, 741, 872]],
+    [[245, 255], [452, 171], [675, 273], [806, 371]]],
+  [[[0, 194, 340], [298, 421, 432], [512, 638, 329], [735, 861, 249], [861, W, 354]],
+    [['elite', 0, 64, 194], ['sentinel', 1, 298, 421], ['sentinel', 2, 512, 638], ['wight', 3, 735, 861], ['elite', 4, 861, 960]],
+    [[359, 379], [575, 276], [798, 196]]],
+  [[[0, 205, 354], [205, 336, 259], [423, 558, 363], [651, 777, 455], [872, W, 349]],
+    [['wight', 0, 64, 205], ['sentinel', 1, 205, 336], ['wight', 2, 423, 558], ['sentinel', 3, 651, 777], ['sentinel', 4, 872, 960]],
+    [[270, 206], [490, 310], [714, 402], [948, 296]]],
+  [[[0, 187, 349], [275, 407, 443], [494, 623, 355], [710, W, 281]],
+    [['sentinel', 1, 275, 407], ['sentinel', 2, 494, 623]],
+    [[341, 390], [558, 302]]],
+], {
+  tiers: undeadTiers, speedScale: 1.3, darkness: .29,
+  doors: { 0: [OSSUARY_RETURN] },
+  hearts: { 2: [{ id: 'chasm-lamp', x: 676, y: 168 }] },
+  flag: [956, 281],
+});
+CHASM.at(-1).items = [{ id: 'spectral-helm', x: 847, y: 219, story: ABILITIES.dash.story }];
+
+
+const ICE_DESCENT = embeddedPass('stairs-down', 889, 448, 'Enter the Gallery of Ice', 'ice-gallery', 'west');
+const FORGE_DESCENT = { ...embeddedPass('stairs-down', 939, 415, 'Descend to the Legion Forge', 'legion-forge', 'west'), w: 52 };
+const HOLLOW_RETURN = stairReturn('stairs-up', 115, 429, 'Climb to the Hollow of the Lost Legion', 'armor-cave', 'stairs-down');
+const ICE_RETURN = stairReturn('stairs-up', 116, 395, 'Climb to the Gallery of Ice', 'ice-gallery', 'stairs-down');
+const hollowTiers = { ...legionTiers, frost: 'frost-bot' };
+
+const HOLLOW = terrainRooms('armor-cave', [
+  [[[0, 280, 322], [280, 450, 393], [450, 635, 456], [635, 803, 377], [803, W, 324]],
+    [['guard', 1, 280, 450], ['frost', 2, 450, 635]], [[365, 340], [542, 403], [719, 324]]],
+  [[[0, 220, 324], [312, 420, 409], [420, 585, 342], [585, 790, 271], [790, W, 351]],
+    [['frost', 2, 420, 585], ['guard', 3, 585, 790]], [[366, 356], [502, 289], [687, 218]]],
+  [[[0, 194, 351], [194, 330, 267], [330, 530, 317], [530, 698, 406], [797, W, 472]],
+    [['frost', 1, 194, 330], ['guard', 2, 330, 530]], [[262, 214], [430, 264], [614, 353]]],
+  [[[0, 262, 472], [262, 465, 389], [540, 676, 308], [676, 825, 382], [825, W, 460]],
+    [['guard', 1, 262, 465], ['frost', 2, 540, 676]], [[363, 336], [608, 255], [750, 329]]],
+  [[[0, 220, 460], [295, 445, 401], [535, 693, 323], [793, W, 388]],
+    [['frost', 1, 295, 445], ['frost', 2, 535, 693]], [[370, 348], [614, 270]]],
+  [[[0, 207, 388], [207, 351, 308], [351, 514, 373], [609, W, 448]],
+    [['frost', 1, 207, 351], ['guard', 2, 351, 514]], [[279, 255], [432, 320]]],
+], {
+  tiers: hollowTiers, speedScale: 1,
+  doors: { 0: [ARMOR_CAVE_EXIT], 5: [ICE_DESCENT] },
+  hearts: { 2: [{ id: 'armor-cave-heart', x: 430, y: 167 }] },
+  flag: [737, 448],
+});
+
+const GALLERY = terrainRooms('ice-gallery', [
+  [[[0, 283, 429], [283, 439, 342], [439, 594, 263], [681, 827, 336], [827, W, 415]],
+    [['guard', 1, 283, 439], ['frost', 2, 439, 594], ['frost', 3, 681, 827]], [[361, 289], [516, 210], [754, 283]]],
+  [[[0, 237, 415], [325, 441, 329], [441, 611, 419], [611, 799, 367], [799, W, 282]],
+    [['frost', 2, 441, 611], ['guard', 3, 611, 799]], [[383, 276], [526, 366], [705, 314]]],
+  [[[0, 195, 282], [195, 353, 349], [434, 582, 426], [670, 833, 347], [833, W, 263]],
+    [['frost', 1, 195, 353], ['guard', 2, 434, 582], ['frost', 3, 670, 833]], [[274, 296], [508, 373], [751, 294]]],
+  [[[0, 203, 263], [203, 367, 357], [367, 534, 453], [534, 691, 384], [691, 854, 303], [854, W, 390]],
+    [['guard', 1, 203, 367], ['frost', 2, 367, 534], ['frost', 3, 534, 691]], [[285, 304], [450, 400], [612, 331], [772, 250]]],
+  [[[0, 226, 390], [321, 453, 309], [550, 696, 398], [777, W, 461]],
+    [['frost', 1, 321, 453], ['frost', 2, 550, 696]], [[387, 256], [623, 345]]],
+  [[[0, 176, 461], [176, 355, 372], [447, 604, 285], [604, 711, 353], [711, W, 415]],
+    [['frost', 1, 176, 355], ['guard', 2, 447, 604]], [[265, 319], [525, 232], [657, 300]]],
+], {
+  tiers: hollowTiers, speedScale: 1.08,
+  doors: { 0: [HOLLOW_RETURN], 5: [FORGE_DESCENT] },
+  hearts: { 2: [{ id: 'ice-gallery-heart', x: 508, y: 276 }] },
+  flag: [835, 415],
+});
+
+const FORGE = terrainRooms('legion-forge', [
+  [[[0, 272, 395], [357, 488, 320], [488, 668, 395], [668, 807, 470], [807, W, 383]],
+    [['elite', 1, 357, 488], ['frost', 2, 488, 668], ['guard', 3, 668, 807]], [[422, 267], [578, 342], [737, 417]]],
+  [[[0, 216, 383], [216, 361, 298], [450, 591, 387], [689, 821, 469], [821, W, 379]],
+    [['frost', 1, 216, 361], ['guard', 2, 450, 591], ['elite', 3, 689, 821]], [[288, 245], [520, 334], [755, 416]]],
+  [[[0, 197, 379], [281, 406, 295], [406, 538, 223], [538, 694, 305], [777, W, 390]],
+    [['guard', 1, 281, 406], ['elite', 2, 406, 538], ['frost', 3, 538, 694]], [[343, 242], [472, 170], [616, 252]]],
+  [[[0, 184, 390], [184, 357, 461], [451, 591, 380], [679, 823, 301], [823, W, 390]],
+    [['elite', 1, 184, 357], ['frost', 2, 451, 591], ['guard', 3, 679, 823]], [[270, 408], [521, 327], [751, 248]]],
+  [[[0, 195, 390], [195, 339, 319], [339, 482, 409], [569, 703, 325], [804, W, 249]],
+    [['frost', 1, 195, 339], ['guard', 2, 339, 482], ['elite', 3, 569, 703]], [[267, 266], [410, 356], [636, 272]]],
+  [[[0, 201, 249], [201, 348, 336], [432, 579, 423], [579, 717, 357], [717, W, 282]],
+    [['guard', 1, 201, 348], ['elite', 2, 432, 579]], [[274, 283], [505, 370], [648, 304]]],
+], {
+  tiers: hollowTiers, speedScale: 1.15,
+  doors: { 0: [ICE_RETURN] },
+  hearts: { 2: [{ id: 'legion-forge-heart', x: 472, y: 73 }] },
+  flag: [957, 282],
+});
+
+// Original single-room saves used the third mountain cave's stair profile.
+HOLLOW[0].previousSolids = ALPS_3.solids;
+FORGE.at(-1).items = [{
+  id: 'armor', x: 850, y: 230,
+  story: {
+    id: 'armor', title: 'Bronze armor',
+    text: 'The shield on your first heart absorbs one point of damage before that heart is lost. A smith or merchant can repair it for 5 coins. It also returns when you restart after defeat.',
+  },
+}];
 
 export const SCREENS = [
   SCREEN_1, SCREEN_2, ROME_3, ROME_4, ROME_5,
@@ -2286,14 +2423,14 @@ export const SCREENS = [
   DUNGEON_1, DUNGEON_2, DUNGEON_3, DUNGEON_4, DUNGEON_5, DUNGEON_6,
   ...CATACOMBS, ...ABYSS_CRYPTS,
   ALPS_1, ALPS_2, ALPS_3, ALPS_4, ALPS_5, ALPS_6,
-  ARMOR_CAVE,
+  ...HOLLOW, ...GALLERY, ...FORGE,
   ...HEIGHTS, ...GAUL, ...RHINE, ...GAUL_COAST, ...BRITAIN_COAST, ...HADRIANS_WALL,
   ...PICT_LANDS, ...MOUNDS_D1, ...MOUNDS_D2, ...MOUNDS_D3, ...HIGHLANDS, ...MOUNTAINS, ...NORTH_COAST, ...PICT_VILLAGE,
   ...ALEXANDRIA, ...DESERT, ...PYRAMIDS, ...PYRAMID_D1, ...PYRAMID_D2, ...PYRAMID_D3, ...CARTHAGE,
   ...CAESAREA, ...JUDAEAN_HILLS, ...HIEROSOLYMA, ...PRISON_UPPER, ...PRISON_LOWER,
   ...WILDERNESS, ...MASADA_UPPER, ...MASADA_LOWER,
   ...HISPANIA, ...GERMANIA, ...SIBYL_UPPER, ...SIBYL_LOWER, FABRICA, ...MINE_UPPER, ...MINE_LOWER,
-  ...AQUEDUCT, ...VAULT,
+  ...VAULT, ...AQUEDUCT, ...OSSUARY, ...CHASM,
 ];
 
 export const LEVELS = {
@@ -2328,6 +2465,7 @@ export const LEVELS = {
       west: { screen: 0, x: 80, y: 411, facing: 'right' },
       east: { screen: 4, x: W - 80, y: 411, facing: 'left' },
       boat: { screen: 0, x: 389, y: 411, facing: 'right' },
+      'stairs-down': { screen: 3, ...besideDoor(DOCKS_CRANES, VAULT_SIGN, VAULT_SIGN.x) },
       'egypt-ship': { screen: 1, ...besideDoor(DOCKS_2, OSTIA_SHIP, OSTIA_SHIP.x) },
     },
     edges: {
@@ -2362,17 +2500,30 @@ export const LEVELS = {
     },
     edges: { left: 'wall', right: 'wall' },
   },
-  aqueduct: {
-    id: 'aqueduct', name: 'Sunken Aqueduct', screens: AQUEDUCT.map(room => room.id),
+  ossuary: {
+    id: 'ossuary', name: 'Ossuary of the Watch', screens: OSSUARY.map(room => room.id),
     entries: {
-      west: { screen: 0, ...besideDoor(AQUEDUCT[0], CRYPT_RETURN, CRYPT_RETURN.x + 1) },
-      'stairs-down': { screen: 5, ...besideDoor(AQUEDUCT[5], VAULT_DESCENT, VAULT_DESCENT.x) },
+      west: { screen: 0, ...besideDoor(OSSUARY[0], CRYPT_RETURN, CRYPT_RETURN.x + 1) },
+      'stairs-down': { screen: 5, ...besideDoor(OSSUARY[5], CHASM_DESCENT, CHASM_DESCENT.x) },
     },
+    edges: { left: 'wall', right: 'wall' },
+  },
+  chasm: {
+    id: 'chasm', name: 'Chasm of the Dead', screens: CHASM.map(room => room.id),
+    entries: { west: { screen: 0, ...besideDoor(CHASM[0], OSSUARY_RETURN, OSSUARY_RETURN.x + 1) } },
     edges: { left: 'wall', right: 'wall' },
   },
   vault: {
     id: 'vault', name: 'Forgotten Legion Vault', screens: VAULT.map(room => room.id),
-    entries: { west: { screen: 0, ...besideDoor(VAULT[0], AQUEDUCT_RETURN, AQUEDUCT_RETURN.x + 1) } },
+    entries: {
+      west: { screen: 0, ...besideDoor(VAULT[0], OSTIA_RETURN, OSTIA_RETURN.x + 1) },
+      'stairs-down': { screen: 5, ...besideDoor(VAULT[5], AQUEDUCT_DESCENT, AQUEDUCT_DESCENT.x) },
+    },
+    edges: { left: 'wall', right: 'wall' },
+  },
+  aqueduct: {
+    id: 'aqueduct', name: 'Sunken Aqueduct', screens: AQUEDUCT.map(room => room.id),
+    entries: { west: { screen: 0, ...besideDoor(AQUEDUCT[0], VAULT_RETURN, VAULT_RETURN.x + 1) } },
     edges: { left: 'wall', right: 'wall' },
   },
   alps: {
@@ -2390,13 +2541,31 @@ export const LEVELS = {
     entries: {
       west: { screen: 0, ...HEIGHTS_1.respawn.left },
       east: { screen: 5, ...HEIGHTS_6.respawn.right },
-      'armor-cave': { screen: 0, ...besideDoor(HEIGHTS_1, ARMOR_STAIRS, ARMOR_STAIRS.x) },
+      'armor-cave': { screen: 2, ...besideDoor(HEIGHTS_3, ARMOR_STAIRS, ARMOR_STAIRS.x) },
     },
     edges: { left: 'wall', right: 'wall' },
   },
   'armor-cave': {
-    id: 'armor-cave', name: 'Alpine Armor Cave', screens: [ARMOR_CAVE.id],
-    entries: { stairs: { screen: 0, ...besideDoor(ARMOR_CAVE, ARMOR_CAVE_EXIT, ARMOR_CAVE_EXIT.x) } },
+    id: 'armor-cave', name: 'The Hollow of the Lost Legion', screens: HOLLOW.map(room => room.id),
+    entries: {
+      stairs: { screen: 0, ...besideDoor(HOLLOW[0], ARMOR_CAVE_EXIT, ARMOR_CAVE_EXIT.x + 1) },
+      'stairs-down': { screen: 5, ...besideDoor(HOLLOW[5], ICE_DESCENT, ICE_DESCENT.x) },
+    },
+    edges: { left: 'wall', right: 'wall' },
+  },
+  'ice-gallery': {
+    id: 'ice-gallery', name: 'Gallery of Ice', screens: GALLERY.map(room => room.id),
+    entries: {
+      west: { screen: 0, ...besideDoor(GALLERY[0], HOLLOW_RETURN, HOLLOW_RETURN.x + 1) },
+      'stairs-down': { screen: 5, ...besideDoor(GALLERY[5], FORGE_DESCENT, FORGE_DESCENT.x) },
+    },
+    edges: { left: 'wall', right: 'wall' },
+  },
+  'legion-forge': {
+    id: 'legion-forge', name: 'Legion Forge', screens: FORGE.map(room => room.id),
+    entries: {
+      west: { screen: 0, ...besideDoor(FORGE[0], ICE_RETURN, ICE_RETURN.x + 1) },
+    },
     edges: { left: 'wall', right: 'wall' },
   },
   'gaul-pass': {

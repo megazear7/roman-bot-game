@@ -260,14 +260,14 @@ test('both alternative bow caches share one free grant and one Journal entry acr
     abilityTimers: { bow: 4 }, storiesSeen: ['fields-northbound', ABILITIES.bow.story.id] });
   assert(old.collectedItems.has('bow-kit'));
   assert.equal(old.secondSlottedAbility, 'bow');
-  assert.equal(old.abilityTimers.bow, 4);
+  assert.equal(old.abilityTimers.bow, 3);
   for (const spot of spots) {
     approach(old, spot);
     assert(!old.story && old.abilityTimers.bow > 2);
   }
 });
 
-test('a completed bow hold sends one forward shot with exactly five seconds of recharge', () => {
+test('a completed bow hold sends one forward shot with exactly three seconds of recharge', () => {
   const g = game({ ownedAbilities: ['ward', 'bow'], slottedAbility: 'ward', secondSlottedAbility: 'bow',
     storiesSeen: ['fields-northbound'] });
   assert(goToLevel(g, 'fields', 'west'));
@@ -279,7 +279,7 @@ test('a completed bow hold sends one forward shot with exactly five seconds of r
   frames(g, 1);
   const hold = { slot: 1 };
   frames(g, holdFrames, { abilityPress: hold });
-  assert.equal(g.abilityTimers.bow, 5);
+  assert.equal(g.abilityTimers.bow, 3);
   assert.equal(g.arrows, 9);
   assert(g.arrow?.x > g.player.x);
   seconds(g, 1, { abilityPress: hold });
@@ -292,14 +292,14 @@ test('a completed bow hold sends one forward shot with exactly five seconds of r
   restoreProgress(g, state);
   safe(g);
   assert.equal(g.secondSlottedAbility, 'bow');
-  frames(g, Math.round(4 / STEP) - 1, { abilityPress: hold });
+  frames(g, Math.round(2 / STEP) - 1, { abilityPress: hold });
   assert(!canActivateAbility(g, 1));
   frames(g, 1, { abilityPress: hold });
   assert(canActivateAbility(g, 1));
   assert.equal(g.arrow, null, 'a hold started during recharge needs a fresh press');
   frames(g, 1);
   frames(g, holdFrames, { abilityPress: { slot: 1 } });
-  assert.equal(g.abilityTimers.bow, 5);
+  assert.equal(g.abilityTimers.bow, 3);
 });
 
 test('the bow turns toward a foe behind the hero but stops at raised terrain', () => {
@@ -464,15 +464,15 @@ test('the gilded lorica replaces lower shield coverage and restores on checkpoin
 });
 
 test('the Alexandria merchant sells each ability once and Fleet Foot changes actual movement', () => {
-  const g = game({ coinCount: 19, lives: 2 });
+  const g = game({ coinCount: 99, lives: 2 });
   assert(goToLevel(g, 'alexandria', { screen: 1, x: 660, y: 477 }));
   holdDoor(g, 'merchant');
   assert.equal(g.interaction?.kind, 'shop');
   assert(!buyAbility(g, 'draught'));
   assert(!buyAbility(g, 'ward'));
-  g.coinCount = 50;
+  g.coinCount = 200;
   assert(buyAbility(g, 'draught'));
-  assert.equal(g.coinCount, 30);
+  assert.equal(g.coinCount, 100);
   assert.equal(g.slottedAbility, 'draught');
   assert(!buyAbility(g, 'draught'));
   assert(buyAbility(g, 'fleet-foot'));
@@ -572,7 +572,7 @@ test('side-quest backgrounds and ability sprites ship with final art', () => {
 
 test('old quivers migrate once, keep empty slots empty and spend only on completed shots', () => {
   const g = game({ ownedAbilities: ['bow'], slottedAbility: 'bow', abilityTimers: { bow: 17 } });
-  assert.equal(g.abilityTimers.bow, 5);
+  assert.equal(g.abilityTimers.bow, 3);
   assert.equal(g.arrows, 10);
   restoreProgress(g, { ...captureProgress(g), arrows: 1, abilityTimers: {} });
   safe(g);
@@ -639,7 +639,7 @@ test('bow ranks visible centres, keeps roster order on ties and tracks motion at
   assert.equal(g.arrow.target, foe);
   assert(g.arrow.dx < 0 && g.arrow.dy < 0);
   assert.equal(g.arrows, 1);
-  assert.equal(g.abilityTimers.bow, 5);
+  assert.equal(g.abilityTimers.bow, 3);
   Object.assign(foe, { min: 170, max: 420, speed: 100, dir: -1 });
   seconds(g, .6);
   assert.notEqual(foe.x, 275);
@@ -680,9 +680,10 @@ test('without a valid target the bow fires straight, ignores offscreen actors, a
   assert.equal(outside.hp, 8);
 });
 
-test('the vault helm teaches Spectral Dash once, with independent slot and recharge persistence', () => {
+test('the chasm helm teaches Spectral Dash once, with independent slot and recharge persistence', () => {
   const g = game({ ownedAbilities: ['bow'], slottedAbility: 'bow', arrows: 4 });
-  assert(goToLevel(g, 'vault', { screen: 5, x: 847, y: 315, facing: 'left' }));
+  assert(goToLevel(g, 'chasm', { screen: 5, x: 847, y: 281, facing: 'left' }));
+  safe(g);
   frames(g, 1);
   assert.equal(g.story, ABILITIES.dash.story);
   assert(g.ownedAbilities.has('dash') && g.collectedItems.has('spectral-helm'));
@@ -701,7 +702,8 @@ test('the vault helm teaches Spectral Dash once, with independent slot and recha
   assert(canActivateAbility(g, 0) && !canActivateAbility(g, 1));
   restoreProgress(g, captureProgress(g));
   assert.deepEqual([g.slottedAbility, g.secondSlottedAbility, g.arrows], ['bow', 'dash', 4]);
-  stand(g, { x: 847, y: 315 });
+  safe(g);
+  stand(g, { x: 847, y: 281 });
   frames(g, 959);
   assert(!g.story && !canActivateAbility(g, 1));
   frames(g, 1);
@@ -726,6 +728,7 @@ test('dash carries a jump horizontally but neither dash nor arrows cross a locke
   frames(g, 1);
   assert.equal(g.story?.id, 'chief-nemesis');
   dismissStory(g);
+  closeInteraction(g);
   frames(g, holdFrames + 30, { abilityPress });
   assert.equal(g.player.x, g.screen.gate.x - g.player.w / 2);
   assert(!g.unlockedRoutes.has('village-open'));
