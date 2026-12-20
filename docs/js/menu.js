@@ -77,6 +77,12 @@ export function createMenu({ saves, actions }) {
       const journal = !main && button('Journal', () => change('journal'));
       const abilities = !main && button('Abilities', () => change('abilities'));
       if (!main) {
+        for (const rome of [false, true]) {
+          const offer = actions.checkpoint?.(rome);
+          buttons.push(button(rome ? 'Return to Rome' : 'Return to Checkpoint', () => change('recall', () => {
+            confirmation = offer;
+          }), { disabled: !offer }));
+        }
         const { score, coins } = actions.stats();
         const stats = document.createElement('dl');
         stats.className = 'menu-score';
@@ -86,6 +92,15 @@ export function createMenu({ saves, actions }) {
       }
       content.append(group('menu-actions', ...buttons));
       if (!main) content.append(group('menu-footer', journal, abilities, ...(testing ? [] : [settings])));
+    } else if (page === 'recall') {
+      const { level, entry, cost, rome } = confirmation;
+      heading.textContent = rome ? 'Return to Rome?' : 'Return to Checkpoint?';
+      const price = cost === 1 ? '1 coin' : `${cost} coins`;
+      content.append(text('p', rome ? 'Spend all your coins and reset your checkpoint to the start of Rome?' :
+        `Return to ${level.name}, screen ${entry.screen + 1}? This costs one third of your coins, rounded down.`),
+        group('menu-footer', button('Cancel', () => change('home'), { quiet: true }),
+          button(`Return for ${price}`, () => launch(() => actions.recall(confirmation), 'Loading destination…'),
+            { primary: true })));
     } else if (page === 'settings') {
       heading.textContent = 'Settings';
       content.append(group('menu-actions', button('Sound', () => change('sound')),

@@ -91,7 +91,7 @@ export const ENEMY_TIERS = {
   'skeleton-elite': {
     id: 'skeleton-elite', sprite: { ...M.skeletons['skeleton-3hp'], kind: 'sheet' },
     damageSprites: M.enemyDamage?.['skeleton-3hp'],
-    ...elite,
+    ...elite, contactDamage: 1,
   },
   'frost-bot': {
     id: 'frost-bot', sprite: { ...M.frostBot, kind: 'sheet' },

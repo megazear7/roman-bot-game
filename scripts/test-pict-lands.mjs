@@ -139,6 +139,8 @@ test('the village approach uses a paired hold while the jetty keeps its story lo
   assert.equal(g.screen.id, 'pict-village-1');
   assert.equal(g.story.id, 'chief-nemesis');
   dismissStory(g);
+  assert.equal(g.interaction?.passage.price, 30);
+  closeInteraction(g);
   assert.equal(travelEdge(g, 'left'), false);
   hold(g, g.screen.doors.find(door => door.id === 'coast-return'));
   settle(g);
@@ -241,11 +243,15 @@ test('the village gate, Egypt boss and family rescue persist in Journal order pe
   assert(g.screen.villagers.filter(v => v.x > g.player.x).length >= 2);
   assert.equal(g.story.id, 'chief-nemesis');
   dismissStory(g);
+  assert.equal(g.interaction?.passage.price, 30);
+  closeInteraction(g);
   const chief = g.screen.doors.find(door => door.chief);
   hold(g, chief);
   assert.equal(g.story.id, 'chief-nemesis');
   assert.equal(g.interaction, null);
   dismissStory(g);
+  assert.equal(g.interaction?.passage.price, 30);
+  closeInteraction(g);
   run(g, 2, { moveX: 1, jumpHeld: true });
   assert(g.player.x + g.player.w / 2 <= g.screen.gate.x);
   assert(!travelEdge(g, 'right'));
@@ -253,6 +259,35 @@ test('the village gate, Egypt boss and family rescue persist in Journal order pe
   hold(g, g.screen.doors.find(door => door.id === 'coast-return'));
   settle(g);
   assert.equal(g.screen.id, 'north-coast-4');
+
+  // A previously briefed save can take the offer later. The family voyage,
+  // the general's one-time offer and the later chief fare are independent.
+  assert(goToLevel(g, 'pict-village', 'west'));
+  const briefed = captureProgress(g);
+  for (const passageOffered of [true, false]) {
+    restoreProgress(g, { ...briefed, coinCount: 29, passageOffered });
+    tick(g);
+    assert(!g.story);
+    hold(g, chief);
+    dismissStory(g);
+    assert.equal(g.interaction.passage.price, 30);
+    assert.equal(chief.passage.price, 20);
+    assert(!acceptPassage(g));
+    assert.equal(g.coinCount, 29);
+    assert(!g.fade);
+    g.coinCount = 30;
+    assert(acceptPassage(g));
+    assert(!acceptPassage(g));
+    const paid = saves.load(slot).progress;
+    assert.equal(paid.location.screen, 'docks-1');
+    assert.equal(paid.coinCount, 0);
+    assert.equal(paid.passageOffered, passageOffered);
+    assert.deepEqual(paid.unlockedRoutes, briefed.unlockedRoutes);
+    assert.deepEqual(paid.storiesSeen, briefed.storiesSeen);
+    restoreProgress(g, paid);
+    assert.equal(g.screen.id, 'docks-1');
+    assert.equal(g.coinCount, 0);
+  }
 
   const chamber = visit(g, 'pyramid-d3', 5);
   run(g, 16);

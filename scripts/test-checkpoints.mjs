@@ -254,3 +254,65 @@ test('missing, malformed or stale saves use the normal Rome start', () => {
     assert.equal(writes, 0);
   }
 });
+
+test('paid recalls revalidate before charging and preserve progress through reload', async () => {
+  const { captureProgress, restoreProgress, checkpointOffer, returnToCheckpoint } = await import('../docs/js/game.js');
+  const point = { level: 'dungeon2', screen: 'dungeon2-6', x: 766, y: 380 };
+  const location = { level: 'dungeon2', screen: 'dungeon2-3', x: 491, y: 317 };
+  for (const rome of [true, false]) for (const coinCount of [0, 1, 2, 3, 5, 38]) {
+    const g = createGame({ legacy: false });
+    restoreProgress(g, { checkpoint: point, location, coinCount, lives: 2, score: 123,
+      inventory: ['armor'], shield: false, collectedCoins: ['first'], collectedHearts: ['heart'],
+      ownedAbilities: ['bow'], arrows: 3, storiesSeen: ['rome-intro'], unlockedRoutes: ['britain-passage'] });
+    const offer = checkpointOffer(g, rome);
+    assert.equal(offer.cost, rome ? coinCount : Math.floor(coinCount / 3));
+    const before = captureProgress(g);
+    let saved;
+    g.onProgress = () => { saved = captureProgress(g); };
+    g.isScreenReady = () => false;
+    assert(!returnToCheckpoint(g, offer));
+    assert.deepEqual(captureProgress(g), before);
+    assert(!saved);
+    g.isScreenReady = () => true;
+    assert(returnToCheckpoint(g, offer));
+    assert(!returnToCheckpoint(g, offer));
+    assert.equal(saved.coinCount, coinCount - offer.cost);
+    for (const k of ['score', 'lives', 'collectedCoins', 'collectedItems', 'collectedHearts', 'inventory',
+      'shield', 'unlockedRoutes', 'storiesSeen', 'arrows', 'ownedAbilities']) assert.deepEqual(saved[k], before[k], k);
+    restoreProgress(g, saved);
+    const destination = rome ? { level: 'rome', screen: 'screen-1', x: 90, y: 420 } : point;
+    assertAt(g, destination);
+    assert.deepEqual(g.checkpoint, rome ? null : point);
+    assert(!checkpointOffer(g));
+    g.state = 'over';
+    startGame(g);
+    assertAt(g, destination);
+  }
+  const g = createGame({ legacy: false });
+  restoreProgress(g, { location, checkpoint: { ...point, x: 999 }, coinCount: 19 });
+  assert(!checkpointOffer(g));
+  assert(!returnToCheckpoint(g, null));
+  assert.equal(g.coinCount, 19);
+});
+
+test('retiring the Heights flag keeps valid saves and redirects only old Hollow returns', async () => {
+  const { restoreProgress, checkpointOffer } = await import('../docs/js/game.js');
+  const checkpoint = { level: 'alps-heights', screen: 'alps-heights-1', x: 125, y: 460 };
+  for (const location of [checkpoint, { ...checkpoint, screen: 'alps-heights-2', x: 202, y: 186 },
+    { level: 'armor-cave', screen: 'armor-cave-1', x: 890, y: 460 }]) {
+    const g = createGame({ legacy: false });
+    restoreProgress(g, { location, checkpoint, coinCount: 13, inventory: ['armor'], shield: false,
+      travelStack: [{ level: 'alps-heights', entry: { screen: 0, x: 159, y: 460 } }] });
+    assert.equal(g.screen.id, location.screen);
+    if (location.level === 'armor-cave') {
+      assert(canStand(g.screen, g.player));
+      assert.deepEqual(g.travelStack.at(-1).entry, LEVELS['alps-heights'].entries['armor-cave']);
+    } else assertAt(g, location);
+    assert(!g.shield && g.collectedItems.has('armor') && !g.story);
+    assert(!g.checkpoint && !checkpointOffer(g));
+    assert.equal(g.coinCount, 13);
+    g.state = 'over';
+    startGame(g);
+    assert.equal(g.screen.id, 'screen-1');
+  }
+});

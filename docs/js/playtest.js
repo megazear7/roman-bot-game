@@ -80,7 +80,7 @@ function itinerary() {
   add('ability-fleet-foot-learned', { hold: 'merchant', hint: 'Hold at the merchant and buy Fleet Foot.' });
   add('alexandria-gaul-trail');
   add('carthage-britain-passage');
-  add('armor', { title: 'Bronze armor', room: 'armor-cave-1', pickup: 'armor' });
+  add('armor', { title: 'Bronze armor', room: 'legion-forge-6', pickup: 'armor' });
   add('alpine-bow', { title: 'Bow & Arrow · Alpine alternative', room: 'alps-heights-6',
     pickup: 'bow-kit', alternate: true, hint: 'Walk right to the bow kit on the west shelf.' });
   add('gaul-captive-trail');
@@ -91,6 +91,7 @@ function itinerary() {
     'Check the ship before giving the Grail to the general.');
   add('ability-bow-learned');
   add('holy-grail-found', { hint: 'Jump for the Grail above the east end of the crypt.' });
+  add('ability-dash-learned', { hint: 'Cross the final chasm to the glowing helmet under the winged mask.' });
   action('grail-return', 'Hand over the Grail', 'gaul-coast-5', 'roman-general', 'Hold at the general to unlock the trireme.');
   inventory.delete('holy-grail');
   routes.add('britain-passage');
@@ -170,7 +171,9 @@ export const stops = itinerary();
 const before = {
   rome: 'fields-northbound', fields: 'fields-northbound', docks: 'ostia-alexandria-rumor',
   dungeon: 'armor', dungeon2: 'armor', dungeon3: 'armor',
-  alps: 'armor', 'alps-heights': 'armor', 'armor-cave': 'armor', 'gaul-pass': 'gaul-captive-trail',
+  vault: 'ostia-alexandria-rumor', aqueduct: 'ostia-alexandria-rumor',
+  ossuary: 'ability-dash-learned', chasm: 'ability-dash-learned',
+  alps: 'armor', 'alps-heights': 'armor', 'armor-cave': 'armor', 'ice-gallery': 'armor', 'legion-forge': 'armor', 'gaul-pass': 'gaul-captive-trail',
   rhine: 'rhine-deserter', 'gaul-coast': 'gaul-general-passage', 'britain-coast': 'britain-captives-north',
   'hadrians-wall': 'find-the-legion-standard', 'pict-lands': 'magic-sword-found',
   highlands: 'chief-nemesis', mountains: 'chief-nemesis', 'north-coast': 'chief-nemesis',

@@ -260,14 +260,14 @@ test('both alternative bow caches share one free grant and one Journal entry acr
     abilityTimers: { bow: 4 }, storiesSeen: ['fields-northbound', ABILITIES.bow.story.id] });
   assert(old.collectedItems.has('bow-kit'));
   assert.equal(old.secondSlottedAbility, 'bow');
-  assert.equal(old.abilityTimers.bow, 4);
+  assert.equal(old.abilityTimers.bow, 3);
   for (const spot of spots) {
     approach(old, spot);
     assert(!old.story && old.abilityTimers.bow > 2);
   }
 });
 
-test('a completed bow hold sends one forward shot with exactly five seconds of recharge', () => {
+test('a completed bow hold sends one forward shot with exactly three seconds of recharge', () => {
   const g = game({ ownedAbilities: ['ward', 'bow'], slottedAbility: 'ward', secondSlottedAbility: 'bow',
     storiesSeen: ['fields-northbound'] });
   assert(goToLevel(g, 'fields', 'west'));
@@ -279,7 +279,7 @@ test('a completed bow hold sends one forward shot with exactly five seconds of r
   frames(g, 1);
   const hold = { slot: 1 };
   frames(g, holdFrames, { abilityPress: hold });
-  assert.equal(g.abilityTimers.bow, 5);
+  assert.equal(g.abilityTimers.bow, 3);
   assert.equal(g.arrows, 9);
   assert(g.arrow?.x > g.player.x);
   seconds(g, 1, { abilityPress: hold });
@@ -292,17 +292,17 @@ test('a completed bow hold sends one forward shot with exactly five seconds of r
   restoreProgress(g, state);
   safe(g);
   assert.equal(g.secondSlottedAbility, 'bow');
-  frames(g, Math.round(4 / STEP) - 1, { abilityPress: hold });
+  frames(g, Math.round(2 / STEP) - 1, { abilityPress: hold });
   assert(!canActivateAbility(g, 1));
   frames(g, 1, { abilityPress: hold });
   assert(canActivateAbility(g, 1));
   assert.equal(g.arrow, null, 'a hold started during recharge needs a fresh press');
   frames(g, 1);
   frames(g, holdFrames, { abilityPress: { slot: 1 } });
-  assert.equal(g.abilityTimers.bow, 5);
+  assert.equal(g.abilityTimers.bow, 3);
 });
 
-test('bow shots miss behind the hero and stop at raised terrain', () => {
+test('the bow turns toward a foe behind the hero but stops at raised terrain', () => {
   const g = game({ ownedAbilities: ['bow'], slottedAbility: 'bow', storiesSeen: ['fields-northbound'] });
   assert(goToLevel(g, 'fields', 'west'));
   safe(g);
@@ -311,9 +311,9 @@ test('bow shots miss behind the hero and stop at raised terrain', () => {
   const behind = enemyAt(g, 416, 333);
   frames(g, holdFrames, { abilityPress: {} });
   assert.equal(g.arrows, 9);
-  assert(g.arrow?.x < g.player.x);
+  assert(g.arrow?.x > g.player.x);
   seconds(g, 1);
-  assert.equal(behind.hp, 8);
+  assert.equal(behind.hp, 7);
   assert.equal(g.arrow, null);
   seconds(g, 4);
 
@@ -464,15 +464,15 @@ test('the gilded lorica replaces lower shield coverage and restores on checkpoin
 });
 
 test('the Alexandria merchant sells each ability once and Fleet Foot changes actual movement', () => {
-  const g = game({ coinCount: 19, lives: 2 });
+  const g = game({ coinCount: 99, lives: 2 });
   assert(goToLevel(g, 'alexandria', { screen: 1, x: 660, y: 477 }));
   holdDoor(g, 'merchant');
   assert.equal(g.interaction?.kind, 'shop');
   assert(!buyAbility(g, 'draught'));
   assert(!buyAbility(g, 'ward'));
-  g.coinCount = 50;
+  g.coinCount = 200;
   assert(buyAbility(g, 'draught'));
-  assert.equal(g.coinCount, 30);
+  assert.equal(g.coinCount, 100);
   assert.equal(g.slottedAbility, 'draught');
   assert(!buyAbility(g, 'draught'));
   assert(buyAbility(g, 'fleet-foot'));
@@ -572,7 +572,7 @@ test('side-quest backgrounds and ability sprites ship with final art', () => {
 
 test('old quivers migrate once, keep empty slots empty and spend only on completed shots', () => {
   const g = game({ ownedAbilities: ['bow'], slottedAbility: 'bow', abilityTimers: { bow: 17 } });
-  assert.equal(g.abilityTimers.bow, 5);
+  assert.equal(g.abilityTimers.bow, 3);
   assert.equal(g.arrows, 10);
   restoreProgress(g, { ...captureProgress(g), arrows: 1, abilityTimers: {} });
   safe(g);
@@ -626,4 +626,146 @@ test('the Barbed Arrow is a permanent two-damage upgrade that spends one ordinar
   frames(g, holdFrames, { abilityPress: { slot: 0 } });
   seconds(g, 1);
   assert.deepEqual([target.hp, g.arrows], [6, 3]);
+});
+
+test('bow ranks visible centres, keeps roster order on ties and tracks motion at elevation', () => {
+  const g = game({ ownedAbilities: ['bow'], slottedAbility: 'bow', arrows: 2 });
+  stand(g, { x: 485, y: 477 });
+  const foe = enemyAt(g, 275, 399);
+  const tie = { ...foe, x: 695, min: 695, max: 695 };
+  const high = { ...foe, x: 590, min: 590, max: 590, y: 182 };
+  g.enemies.push(tie, high, { ...foe, alive: false, x: 481 }, { ...foe, hp: 0, x: 370, min: 370, max: 370 });
+  frames(g, holdFrames, { abilityPress: {} });
+  assert.equal(g.arrow.target, foe);
+  assert(g.arrow.dx < 0 && g.arrow.dy < 0);
+  assert.equal(g.arrows, 1);
+  assert.equal(g.abilityTimers.bow, 3);
+  Object.assign(foe, { min: 170, max: 420, speed: 100, dir: -1 });
+  seconds(g, .6);
+  assert.notEqual(foe.x, 275);
+  assert.deepEqual([foe.hp, tie.hp, high.hp], [7, 8, 8]);
+  assert.equal(g.arrow, null);
+});
+
+test('bow skips an occluded closer enemy and never follows a dead target or a recycled slot', () => {
+  const g = game({ ownedAbilities: ['bow'], slottedAbility: 'bow' });
+  g.screen = { ...g.screen, solids: [...g.screen.solids, { x0: 579, x1: 635, top: 290 }] };
+  stand(g, { x: 480, y: 477 });
+  const blocked = enemyAt(g, 702, 477);
+  const open = { ...blocked, x: 186, min: 186, max: 186, y: 379 };
+  g.enemies.push(open);
+  frames(g, holdFrames, { abilityPress: {} });
+  assert.equal(g.arrow.target, open);
+  const { dx, dy } = g.arrow;
+  open.alive = false;
+  frames(g, 1);
+  assert(!g.arrow.target);
+  Object.assign(open, { alive: true, spawnedAt: g.time, x: 804, min: 804, max: 804 });
+  frames(g, 1);
+  assert.deepEqual([g.arrow.dx, g.arrow.dy], [dx, dy]);
+  seconds(g, 1);
+  assert.deepEqual([blocked.hp, open.hp], [8, 8]);
+  assert(!g.arrow);
+});
+
+test('without a valid target the bow fires straight, ignores offscreen actors, and uses one arrow', () => {
+  const g = game({ ownedAbilities: ['bow'], slottedAbility: 'bow' });
+  stand(g, { x: 180, y: 477 });
+  g.player.dir = -1;
+  const outside = enemyAt(g, -1, 477);
+  frames(g, holdFrames, { abilityPress: {} });
+  assert.deepEqual([g.arrow.dx, g.arrow.dy, g.arrows], [-1, 0, 9]);
+  seconds(g, .5);
+  assert(!g.arrow);
+  assert.equal(outside.hp, 8);
+});
+
+test('the chasm helm teaches Spectral Dash once, with independent slot and recharge persistence', () => {
+  const g = game({ ownedAbilities: ['bow'], slottedAbility: 'bow', arrows: 4 });
+  assert(goToLevel(g, 'chasm', { screen: 5, x: 847, y: 281, facing: 'left' }));
+  safe(g);
+  frames(g, 1);
+  assert.equal(g.story, ABILITIES.dash.story);
+  assert(g.ownedAbilities.has('dash') && g.collectedItems.has('spectral-helm'));
+  dismissStory(g);
+  assert(slotAbility(g, 'dash', 1));
+  const abilityPress = { slot: 1 };
+  frames(g, holdFrames - 1, { abilityPress });
+  frames(g, 1);
+  assert.equal(g.player.x, 847);
+  assert(canActivateAbility(g, 1));
+  frames(g, holdFrames, { abilityPress });
+  assert(abilityEffectRemaining(g, 'dash') > 0);
+  frames(g, 23);
+  assert.equal(g.player.x, 697);
+  assert.equal(g.abilityTimers.dash, 8);
+  assert(canActivateAbility(g, 0) && !canActivateAbility(g, 1));
+  restoreProgress(g, captureProgress(g));
+  assert.deepEqual([g.slottedAbility, g.secondSlottedAbility, g.arrows], ['bow', 'dash', 4]);
+  safe(g);
+  stand(g, { x: 847, y: 281 });
+  frames(g, 959);
+  assert(!g.story && !canActivateAbility(g, 1));
+  frames(g, 1);
+  assert(canActivateAbility(g, 1));
+  assert.equal(journalEntries(g.storiesSeen).filter(s => s === ABILITIES.dash.story).length, 1);
+});
+
+test('dash carries a jump horizontally but neither dash nor arrows cross a locked gate', () => {
+  const g = game({ ownedAbilities: ['dash', 'bow'], slottedAbility: 'dash', secondSlottedAbility: 'bow' });
+  const abilityPress = { slot: 0 };
+  stand(g, { x: 220, y: 477 });
+  g.player.dir = 1;
+  frames(g, holdFrames - 36, { abilityPress });
+  frames(g, 1, { abilityPress, jumpHeld: true });
+  frames(g, 34, { abilityPress });
+  const y = g.player.y;
+  assert(!g.player.onGround && y < 370);
+  frames(g, 24, { abilityPress });
+  assert(Math.abs(g.player.y - y) < 5 && g.player.x === 370);
+  seconds(g, 9);
+  assert(goToLevel(g, 'pict-village', { screen: 0, x: 443, y: 456, facing: 'right' }));
+  frames(g, 1);
+  assert.equal(g.story?.id, 'chief-nemesis');
+  dismissStory(g);
+  closeInteraction(g);
+  frames(g, holdFrames + 30, { abilityPress });
+  assert.equal(g.player.x, g.screen.gate.x - g.player.w / 2);
+  assert(!g.unlockedRoutes.has('village-open'));
+  const beyond = enemyAt(g, 730, 456);
+  frames(g, holdFrames, { abilityPress: { slot: 1 } });
+  assert(!g.arrow?.target);
+  seconds(g, 1);
+  assert(!g.arrow && beyond.hp === 8);
+});
+
+test('a charging dash stops at a stone face and cannot replay on reload', () => {
+  const g = game({ ownedAbilities: ['dash'], slottedAbility: 'dash' });
+  assert(goToLevel(g, 'aqueduct', { screen: 0, x: 224, y: 431, facing: 'right' }));
+  safe(g);
+  frames(g, holdFrames, { abilityPress: {} });
+  const inFlight = captureProgress(g);
+  frames(g, 24);
+  assert.equal(g.player.x, g.screen.solids[1].x0 - g.player.w / 2);
+  assert(!abilityEffectRemaining(g, 'dash'));
+  restoreProgress(g, inFlight);
+  frames(g, 24);
+  assert.equal(g.player.x, inFlight.location.x);
+  assert(!canActivateAbility(g) && !abilityEffectRemaining(g, 'dash'));
+});
+
+test('a timber deck blocks a vertical shot while an exposed higher target remains hittable', () => {
+  const g = game({ ownedAbilities: ['bow'], slottedAbility: 'bow' });
+  assert(goToLevel(g, 'mine-1', { screen: 1, x: 510, y: 505, facing: 'right' }));
+  safe(g);
+  const above = enemyAt(g, 510, 305);
+  frames(g, holdFrames, { abilityPress: {} });
+  assert(!g.arrow?.target);
+  seconds(g, 5);
+  assert.equal(above.hp, 8);
+  stand(g, { x: 245, y: 393 });
+  frames(g, holdFrames, { abilityPress: {} });
+  assert.equal(g.arrow.target, above);
+  seconds(g, 1);
+  assert.equal(above.hp, 7);
 });

@@ -353,33 +353,38 @@ test('each slot gets one Ostia offer, with payment and the destination saved tog
   assert.equal(g.interaction, null);
 });
 
-test('the Heights flag and two-way armor cave save armor and renew its shield on restart', () => {
+test('the Hollow returns to Heights 3 and the forge awards persistent armor that renews on restart', () => {
   const g = createGame({ legacy: false });
   const heights = LEVELS['alps-heights'];
   startGame(g);
   enter(g, heights, 0);
-  for (let i = 0; i < 100 && nearbyHoldTarget(g) !== g.screen.flag; i++) tick(g, { moveX: 1 });
-  assert.equal(nearbyHoldTarget(g), g.screen.flag);
-  hold(g);
-  const checkpoint = { level: heights.id, screen: g.screen.id, ...g.screen.flag };
-  assert.deepEqual(g.checkpoint, checkpoint);
+  assert(!g.screen.flag && !g.screen.doors.some(d => d.id === 'armor-cave'));
+  advanceTo(g, 'alps-heights-3');
   approach(g, 'armor-cave');
   hold(g);
   settle(g);
   assert.equal(g.screen.id, 'armor-cave-1');
+  assert(!g.inventory.has('armor'));
+  approach(g, 'stairs-up');
+  hold(g);
+  settle(g);
+  assert.equal(g.screen.id, 'alps-heights-3');
+  assert.equal(g.player.x, heights.entries['armor-cave'].x);
+  const forge = LEVELS['legion-forge'];
+  enter(g, forge, 5);
   pathToEdge(g, 1);
   for (let i = 0; i < 480 && !g.inventory.has('armor'); i++) tick(g, { moveX: 1 });
   assert(g.inventory.has('armor'));
   assert(g.collectedItems.has('armor'));
   assert(g.shield);
-  const armored = captureProgress(g);
-  approach(g, 'stairs-up');
+  assert.equal(g.story?.id, 'armor');
+  dismissStory(g);
+  for (let i = 0; i < 200 && nearbyHoldTarget(g) !== g.screen.flag; i++) tick(g, { moveX: 1 });
   hold(g);
-  settle(g);
-  assert.equal(g.screen.id, checkpoint.screen);
-  assert.equal(g.player.x, heights.entries['armor-cave'].x);
-
-  restoreProgress(g, armored);
+  const checkpoint = { level: forge.id, screen: g.screen.id, ...g.screen.flag };
+  assert.deepEqual(g.checkpoint, checkpoint);
+  restoreProgress(g, captureProgress(g));
+  assert(!g.story);
   assert(g.shield);
   peaceful(g);
   function fall() {

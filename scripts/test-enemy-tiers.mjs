@@ -66,7 +66,7 @@ test('tier stats and defaults keep every surface spawn a slime', () => {
   assert.deepEqual(stats, [
     ['slime', [38, 70], 1, 1, 0, 1, 10],
     ['skeleton', [75, 95], 2, 1, 160, 1.25, 20],
-    ['skeleton-elite', [100, 125], 3, 2, 260, 1.5, 35],
+    ['skeleton-elite', [100, 125], 3, 1, 260, 1.5, 35],
   ]);
   assert.deepEqual(enemySpawn({ lane: 0 }), { lane: 0, tier: 'slime' });
   for (const level of [LEVELS.rome, LEVELS.fields, LEVELS.docks]) {
@@ -418,15 +418,23 @@ test('a stomp bounces, flashes and costs one HP even during a sword swing', t =>
   assert(p.vy < 0);
 });
 
-test('elite contact damage animates both lost hearts and clamps at zero', t => {
+test('elite contact takes one heart, respects invulnerability and breaks a shield first', t => {
   const { g, e, p } = combat(t, 'skeleton-elite');
   p.x = e.x - 30;
   tick(g);
-  assert.equal(g.lives, 1);
-  assert.deepEqual(g.heartFx.slice(1), [0, 0]);
+  assert.equal(g.lives, 2);
+  assert.equal(g.heartFx[2], 0);
   assert(p.invuln > 0);
   tick(g);
-  assert.equal(g.lives, 1);
+  assert.equal(g.lives, 2);
+  g.inventory.add('armor');
+  g.shield = true;
+  for (const shield of [true, false]) {
+    Object.assign(p, { x: e.x - 30, y: e.y, invuln: 0 });
+    tick(g);
+    assert.equal(g.lives, 1);
+    assert.equal(g.shield, shield);
+  }
   Object.assign(p, { x: e.x - 30, y: e.y, invuln: 0 });
   tick(g);
   assert.equal(g.lives, 0);

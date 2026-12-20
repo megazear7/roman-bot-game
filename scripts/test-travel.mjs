@@ -313,6 +313,8 @@ console.log('PASS held stairs door and westbound return beside the stairs');
 
 for (const [upper, lower, upDoor] of [
   ['dungeon', 'dungeon2', 'dungeon-return'], ['dungeon2', 'dungeon3', 'catacombs-return'],
+  ['dungeon3', 'ossuary', 'crypt-return'], ['ossuary', 'chasm', 'ossuary-return'],
+  ['docks', 'vault', 'ostia-return'], ['vault', 'aqueduct', 'vault-return'],
 ]) {
   assert(goToLevel(g, upper, 'stairs-down'));
   enter('stairs-down', lower, 'west');
@@ -320,7 +322,7 @@ for (const [upper, lower, upDoor] of [
   returnBy(upDoor, upper, 'stairs-down');
   assert(!nearbyDoor(g));
 }
-console.log('PASS both deeper stair holds and westbound returns beside the stairs');
+console.log('PASS Roman and Ostian stair holds and westbound returns beside the stairs');
 
 assert(goToLevel(g, 'docks', 'egypt-ship'));
 enter('egypt-ship', 'alexandria', 'ship');

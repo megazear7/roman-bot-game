@@ -297,6 +297,11 @@ test('old interior saves, falls and return points use safe ground on the redesig
     ['caesarea', 2, 526, 383], ['caesarea', 2, 522, 432],
     ['dungeon', 4, 512, 448], ['slave-ship', 1, 330, 448], ['hillfort', 2, 282, 439],
     ['silva-hercynia', 3, 300, 452], ['desert', 2, 463, 463],
+    ['wilderness', 2, 457, 506], ['hillfort-pits-1', 1, 517, 461],
+    ['iter-emerita', 3, 460, 452], ['hierosolyma', 2, 656, 492],
+    ['masada-1', 1, 462, 495], ['masada-1', 1, 350, 427],
+    ['arena-cells-1', 1, 555, 462], ['sibyl-cave-1', 1, 450, 462],
+    ['mine-1', 1, 490, 461], ['pyramid-d1', 1, 250, 427], ['pyramids', 4, 296, 438],
     ['pyramid-d1', 3, 260, 427], ['pyramids', 2, 420, 438],
   ]) {
     const room = screenAt(LEVELS[level], index);
@@ -329,6 +334,7 @@ test('old interior saves, falls and return points use safe ground on the redesig
 
 test('old eastern patrols keep wounds and vacant slots through two loads', () => {
   for (const [level, index, tier, y, east] of [
+    ['pyramid-d1', 1, 'mummy-bot', 425, 5],
     ['pyramid-d1', 3, 'mummy-bot', 427, 3], ['pyramids', 2, 'scarab-bot', 444, 5],
   ]) {
     const game = createGame({ legacy: false });
@@ -349,5 +355,71 @@ test('old eastern patrols keep wounds and vacant slots through two loads', () =>
         enemy.x <= enemy.max && enemy.max <= enemy.lane.x1);
       saved = captureProgress(game);
     }
+  }
+});
+
+test('Masada and Sandstone Halls retain distinct histories and original collectible indices', () => {
+  const masada = screenAt(LEVELS['masada-1'], 1);
+  const halls = screenAt(LEVELS['pyramid-d1'], 1);
+  assert.deepEqual(masada.legacySolids, halls.previousSolids);
+  assert.notEqual(masada.legacySolids, halls.previousSolids);
+  assert.deepEqual(masada.previousSolids, [{ x0: 0, x1: 1024, top: 495 }]);
+  assert.notDeepEqual(masada.solids, halls.solids);
+  for (const [level, room] of [['masada-1', masada], ['pyramid-d1', halls]]) {
+    for (const index of [0, 1]) {
+      const g = createGame({ legacy: false });
+      restoreProgress(g, {
+        location: { level, screen: room.id, x: 240, y: 427, facing: 'left' },
+        collectedCoins: [JSON.stringify([level, room.id, index])],
+        collectedHearts: [JSON.stringify(['masada-1', masada.id, 'masada-1-heart'])],
+      });
+      assert.equal(g.screen, room);
+      assert.deepEqual(g.coins.map(c => c.alive), [index !== 0, index !== 1]);
+      assert.equal(g.hearts.length, 0);
+    }
+  }
+});
+
+test('preview players in either moved tier keep their room, flag and dash, and climb out through Ostia', () => {
+  const crypt = { level: 'dungeon3', entry: { screen: 5, x: 240, y: 337, facing: 'right' } };
+  const aqueduct = { level: 'aqueduct', entry: { screen: 5, x: 800, y: 427, facing: 'left' } };
+  for (const level of ['aqueduct', 'vault']) for (const learned of [false, true]) {
+    const g = createGame({ legacy: false });
+    const room = screenAt(LEVELS[level], 5);
+    const checkpoint = { level, screen: room.id, ...room.flag, facing: 'left' };
+    const location = { ...checkpoint, x: level === 'vault' ? 847 : 886 };
+    const progress = {
+      lives: 3, location, checkpoint, inventory: ['holy-grail'],
+      collectedItems: learned ? ['spectral-helm', 'holy-grail'] : ['holy-grail'],
+      collectedCoins: [JSON.stringify([level, room.id, 1])],
+      travelStack: level === 'vault' ? [crypt, aqueduct] : [crypt],
+      storiesSeen: learned ? ['ability-dash-learned'] : [],
+      ownedAbilities: learned ? ['bow', 'dash'] : ['bow'], arrows: 3,
+      slottedAbility: 'bow', secondSlottedAbility: learned ? 'dash' : null,
+      abilityTimers: learned ? { dash: 6.5 } : {},
+    };
+    restoreProgress(g, progress);
+    assert.deepEqual(captureProgress(g).location, location);
+    assert.deepEqual(g.checkpoint, checkpoint);
+    assert(!g.travelStack.length && !g.coins[1].alive && g.coins[2].alive);
+    assert.equal(g.secondSlottedAbility, learned ? 'dash' : null);
+    assert.equal(g.abilityTimers.dash, learned ? 6.5 : undefined);
+    assert(!g.screen.items?.length);
+    update(g, STEP, { moveX: 0 });
+    assert(!g.story && g.inventory.has('holy-grail') && g.arrows === 3);
+    for (const tier of level === 'vault' ? ['vault'] : ['aqueduct', 'vault']) {
+      const first = screenAt(LEVELS[tier], 0);
+      const [door] = first.doors;
+      const point = { level: tier, screen: first.id, x: door.x, y: door.y, facing: 'left' };
+      restoreProgress(g, { ...captureProgress(g), location: point, respawn: point, enemies: undefined });
+      for (let i = 0; i < 120 * 3; i++) update(g, STEP, { moveX: 0, doorHeld: true });
+      assert.equal(g.screen.id, tier === 'vault' ? 'docks-cranes' : 'vault-6');
+      assert(canStand(g.screen, g.player));
+    }
+    assert(!g.travelStack.length);
+    assert(goToLevel(g, 'chasm', { screen: 5, x: 847, y: 281, facing: 'right' }));
+    update(g, STEP, { moveX: 0 });
+    assert.equal(g.story?.id, learned ? undefined : 'ability-dash-learned');
+    assert(g.ownedAbilities.has('dash') && g.collectedItems.has('spectral-helm'));
   }
 });

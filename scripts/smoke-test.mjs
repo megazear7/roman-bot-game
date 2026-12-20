@@ -139,6 +139,9 @@ try {
   await page.waitForSelector('#menu-toggle', { state: 'visible' });
   check('start screen -> playing', (await game(() => romanBot.game.state)) === 'playing');
   check('starts on screen 1', (await game(() => romanBot.game.screenIndex)) === 0);
+  // Skip reveals the controls immediately. The renderer swaps backgrounds on the next frame.
+  await page.waitForFunction(() => document.getElementById('bg0').style.visibility === 'visible',
+    null, { timeout: 2500 });
   check('screen 1 background visible, screen 2 hidden', (await bgVisible(0)) && !(await bgVisible(1)));
   // Remove enemies so the movement checks are deterministic.
   await game(() => { romanBot.game.enemies.forEach((e) => { e.alive = false; }); romanBot.game.spawnTimer = 1e9; });
@@ -768,10 +771,48 @@ try {
     return g.screen.id === 'slave-ship-2' && g.player.dir === -1 && g.player.x === g.screen.respawn.right.x;
   }));
   await tester.tap('#menu-toggle');
+  check('pause actions fit the 568 × 320 phone without scrolling', await tester.evaluate(() => {
+    const panel = document.getElementById('menu-panel');
+    return panel.scrollHeight <= panel.clientHeight && panel.scrollWidth <= panel.clientWidth;
+  }));
   check('playtest has no slot management', !(await testButton('Load Game').count()) &&
     !(await testButton('Start a New Game').count()) && !(await testButton('Main Menu').count()));
   await testButton('Choose scenario').tap();
   await tester.selectOption('#pt-mode', 'story');
+  await tester.selectOption('#pt-stop', 'ability-dash-learned');
+  await tester.tap('#pt-start');
+  await tester.waitForFunction(() => romanBot.game.screen.id === 'chasm-6' && romanBot.input.enabled);
+  check('the chasm scenario starts before the reward with the helmet loaded', await tester.evaluate(() => {
+    const g = romanBot.game;
+    return !g.ownedAbilities.has('dash') && !g.collectedItems.has('spectral-helm') &&
+      g.isScreenReady(g.screen) && g.screen.items[0].story.id === 'ability-dash-learned';
+  }));
+  await tester.tap('#menu-toggle');
+  await testButton('Choose scenario').tap();
+  await tester.selectOption('#pt-stop', 'armor');
+  await tester.tap('#pt-start');
+  await tester.waitForFunction(() => romanBot.game.screen.id === 'legion-forge-6' && romanBot.input.enabled);
+  check('bronze armor scenario starts before collection at the forge', await tester.evaluate(() => {
+    const g = romanBot.game;
+    return !g.inventory.has('armor') && !g.storiesSeen.has('armor') &&
+      !g.collectedItems.has('armor') && g.screen.items[0].id === 'armor';
+  }));
+  await tester.tap('#menu-toggle');
+  await testButton('Return to Rome').tap();
+  await testButton('Return for 120 coins').waitFor();
+  await testButton('Cancel').tap();
+  check('cancel leaves the forge and wallet untouched', await tester.evaluate(() =>
+    romanBot.game.coinCount === 120 && romanBot.game.screen.id === 'legion-forge-6'));
+  await testButton('Return to Rome').tap();
+  await testButton('Return for 120 coins').tap();
+  await tester.waitForFunction(() => romanBot.game.screen.id === 'screen-1' && romanBot.input.enabled);
+  check('paid Rome recall stays inside the disposable scenario', (await stored()) === original &&
+    await tester.evaluate(() => {
+      const g = romanBot.game;
+      return g.disposable && g.coinCount === 0 && !g.checkpoint && g.player.x === 90 && g.player.y === 420;
+    }));
+  await tester.tap('#menu-toggle');
+  await testButton('Choose scenario').tap();
   await tester.fill('#pt-search', 'Zenon');
   await tester.selectOption('#pt-stop', 'zenon-confession');
   await tester.tap('#pt-next');

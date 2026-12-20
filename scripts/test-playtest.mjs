@@ -4,7 +4,7 @@ import { LEVELS, SCREENS } from '../docs/js/screens.js';
 import { ABILITIES } from '../docs/js/items.js';
 import { highlights, rooms, scenario, stops } from '../docs/js/playtest.js';
 import { STEP, canStand } from '../docs/js/world.js';
-import { bookCoastalPassage, buyAbility, captureProgress, dismissStory, nearbyHoldTarget,
+import { bookCoastalPassage, buyAbility, captureProgress, checkpointOffer, returnToCheckpoint, dismissStory, nearbyHoldTarget,
   travelDoor, update } from '../docs/js/game.js';
 import { planCrossing } from './screen-crossing.mjs';
 
@@ -143,6 +143,15 @@ test('disposable checkpoint and fatal fall never read or write device storage, i
     const flag = scenario({ room: 'pyramid-d2-6' });
     tick(flag, { doorHeld: true }, 125);
     assert.equal(flag.checkpoint?.screen, 'pyramid-d2-6');
+    tick(flag, { moveX: -1 }, 18);
+    const balance = flag.coinCount;
+    assert(returnToCheckpoint(flag, checkpointOffer(flag)));
+    assert.equal(flag.coinCount, balance - Math.floor(balance / 3));
+    assert(returnToCheckpoint(flag, checkpointOffer(flag, true)));
+    assert.equal(flag.screen.id, 'screen-1');
+    assert.equal(flag.coinCount, 0);
+    assert(!flag.checkpoint);
+    assert.deepEqual(calls, []);
     g.score = 99999;
     for (let i = 0; i < 6 && !g.player.dead; i++) {
       g.player.y = 800;
