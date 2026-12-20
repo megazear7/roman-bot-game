@@ -256,7 +256,7 @@ test('the Story button browses seen Judaea parchments without changing the save'
   assert.equal(heading.textContent, 'The Story Continues');
 });
 
-test('the reunion Skip scene button dismisses the animated parchment and sends the player to the villa', async t => {
+test('the Alpine journey Skip scene button dismisses the parchment and sends the player to the villa', async t => {
   const { elements } = storyElements(t, []);
   const screen = screenAt(LEVELS['hillfort-pits-2'], 2);
   const game = gameWithProgress({
@@ -281,7 +281,7 @@ test('the reunion Skip scene button dismisses the animated parchment and sends t
   update(game, STEP, idle());
   assert(game.story.skippable);
   dialog.show(game.story, 'Skip scene');
-  assert.deepEqual(illustrations, ['reunion']);
+  assert.deepEqual(illustrations, ['alps']);
   assert.equal(elements['story-skip'].textContent, 'Skip scene');
   elements['story-skip'].dispatchEvent(new Event('click'));
   await closed;
@@ -291,7 +291,7 @@ test('the reunion Skip scene button dismisses the animated parchment and sends t
   assert(game.unlockedRoutes.has('villa-arrived'));
 });
 
-test('the ending advances through five cards, restores villa free play, and can be replayed and skipped', async t => {
+test('the villa ending advances through three cards, restores free play, and can be replayed and skipped', async t => {
   const animations = [];
   const { elements, window } = storyElements(t, animations);
   const screen = screenAt(LEVELS.villa, 2);
@@ -322,10 +322,8 @@ test('the ending advances through five cards, restores villa free play, and can 
   const won = captureProgress(game);
   dialog.show(game.story, 'Skip scene');
   const cards = [
-    ['Game Won', 'With Gibuld’s key you open the cell. Your son and daughter rush into your arms.', 'pits'],
-    ['Over the Alps', 'You lead the children over the Alpine passes and down the old road into Italy.', 'alps'],
-    ['Home at the Villa', 'Their mother is waiting at the villa. The children run to her across the courtyard.', 'homecoming'],
-    ['At Supper', 'By lamplight you break bread together. The children tell their mother how far they have come.', 'meal'],
+    ['Home at the Villa', 'The children run across the courtyard to their mother. She has kept a place for each of you.', 'homecoming'],
+    ['At Supper', 'By lamplight their mother passes the bread. The children tell her how far they have come.', 'meal'],
     ['Finis', 'Your family is safe. The road from the villa is yours to travel.', undefined],
   ];
   for (const [i, [title, caption, illustration]] of cards.entries()) {
@@ -334,7 +332,7 @@ test('the ending advances through five cards, restores villa free play, and can 
     assert.equal(elements['story-text'].textContent, caption);
     assert.equal(illustrations.at(-1), illustration);
     assert(!elements['story-skip'].hidden);
-    assert.equal(elements['story-next'].textContent, i === 4 ? 'Keep playing' : 'Continue');
+    assert.equal(elements['story-next'].textContent, i === cards.length - 1 ? 'Keep playing' : 'Continue');
     update(game, STEP, { moveX: 1 });
     assert.deepEqual(captureProgress(game), won);
     if (i === 0) key('Enter');
@@ -352,9 +350,9 @@ test('the ending advances through five cards, restores villa free play, and can 
   const beforeReplay = captureProgress(game);
   dialog.syncReopen(true);
   click('story-reopen');
-  assert.equal(elements['story-heading'].textContent, 'Game Won');
+  assert.equal(elements['story-heading'].textContent, 'Home at the Villa');
   click('story-next');
-  assert.equal(elements['story-heading'].textContent, 'Over the Alps');
+  assert.equal(elements['story-heading'].textContent, 'At Supper');
   click('story-skip');
   await new Promise(setImmediate);
   assert(!dialog.isOpen());

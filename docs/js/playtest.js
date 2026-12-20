@@ -107,7 +107,7 @@ function itinerary() {
   boss('nemesis-defeated', 'Defeat the Northman at the east end of the burial depths.');
   add('chief-opens-village');
   add('wife-beyond-rhine', { position: { x: 630, y: 456 }, hint: 'Walk right to the cage to free your wife.' });
-  add('voyage', { title: 'Voyage home', room: 'north-coast-4', position: { x: 883, y: 451 },
+  add('voyage', { title: 'Voyage home', room: 'north-coast-4', position: { x: 883, y: 460 },
     hint: 'Walk right onto the jetty to sail to Ostia.' });
   ports.add('north-coast');
   routes.add('coastal-travel');

@@ -339,9 +339,35 @@ def save_room_background(name, painting):
 TERRAIN_REDESIGN = (
     *(f"highlands-{i}" for i in range(1, 5)), "pict-lands-2",
     *(f"hadrians-wall-{i}" for i in range(1, 5)), "britain-coast-4",
-    *(f"north-coast-{i}" for i in range(1, 4)), "treverorum-4", "limes-rhine-2",
+    *(f"north-coast-{i}" for i in range(1, 5)), "treverorum-4", "limes-rhine-2", "teutoburg-4",
     *(f"praetorium-prison-1-{i}" for i in range(1, 4)),
 )
+
+# Crop the generated panoramas between their painted neighbor references.
+# Bounds use the 1248px-wide framing guide and scale to the raw output width.
+TERRAIN_PANORAMA_CROPS = {
+    "north-coast-4": (141, 1138),
+    "teutoburg-4": (90, 1173),
+}
+NEIGHBOR_BORDER_REPAIRS = {
+    "north-coast-4": "north-coast-5",
+    "teutoburg-4": "teutoburg-5",
+}
+
+
+def paste_left_border(painting, name):
+    path = os.path.join(ROOT, "scripts", "terrain-borders", f"{name}.png")
+    with Image.open(path) as border:
+        painting.paste(border, (0, 0))
+
+
+def repair_neighbor_border(name):
+    path = os.path.join(OUT, f"{name}.webp")
+    with Image.open(path) as source:
+        painting = source.convert("RGB")
+    paste_left_border(painting, name)
+    # Preserve the decoded pixels outside the repair when updating shipped art.
+    painting.save(path, "WEBP", lossless=True, method=6)
 
 
 def build_terrain_redesign(manifest, names, required):
@@ -350,7 +376,13 @@ def build_terrain_redesign(manifest, names, required):
         if not required and not os.path.isfile(path):
             continue
         with Image.open(path) as source:
-            painting = source.convert("RGB").resize((960, 540), Image.Resampling.LANCZOS)
+            box = None
+            if name in TERRAIN_PANORAMA_CROPS:
+                left, right = TERRAIN_PANORAMA_CROPS[name]
+                box = (left * source.width / 1248, 0, right * source.width / 1248, source.height)
+            painting = source.convert("RGB").resize((960, 540), Image.Resampling.LANCZOS, box=box)
+        if name in TERRAIN_PANORAMA_CROPS:
+            paste_left_border(painting, name)
         manifest["backgrounds"][name] = save_room_background(name, np.asarray(painting))
         manifest.get("placeholderAssets", {}).pop(name, None)
 
@@ -951,7 +983,7 @@ def main():
     mode.add_argument("--gen7", action="store_true", help="only build Hispania art and placeholders")
     mode.add_argument("--gen8", action="store_true", help="only build Germania art and placeholders")
     mode.add_argument("--gen11", action="store_true", help="build the deeper Roman tombs and Ostia approaches")
-    mode.add_argument("--terrain-redesign", action="store_true", help="only build the 18 revised terrain paintings")
+    mode.add_argument("--terrain-redesign", action="store_true", help="only build the revised terrain paintings")
     mode.add_argument("--gen10", action="store_true", help="only build the terrain revision and lower Roman vaults")
     mode.add_argument("--gen9", action="store_true", help="only build ability and side quest art and placeholders")
     mode.add_argument("--wounded", action="store_true", help="only build wounded enemy sheets")
@@ -1063,12 +1095,15 @@ def main():
     if args.gen6:
         redesign_prefixes += ("praetorium-prison-1-",)
     if args.gen8:
-        redesign_prefixes += ("treverorum-", "limes-rhine-")
+        redesign_prefixes += ("treverorum-", "limes-rhine-", "teutoburg-")
     if args.gen11:
         redesign_prefixes += ("pict-lands-",)
     redesign_names = TERRAIN_REDESIGN if full_build or args.terrain_redesign else (
         name for name in TERRAIN_REDESIGN if name.startswith(redesign_prefixes))
     build_terrain_redesign(manifest, redesign_names, required=args.terrain_redesign)
+    for name, neighbor in NEIGHBOR_BORDER_REPAIRS.items():
+        if name in redesign_names:
+            repair_neighbor_border(neighbor)
     if full_build or args.gen5 or (args.idle and "magicBlade" in manifest):
         manifest["magicBlade"] = {
             "idle": magic_blade_sheet(manifest["idle"]),

@@ -170,8 +170,13 @@ test('Pause freezes gameplay across a jump and Resume restores ordinary keyboard
 
 test('story jumps replay exact ending cards and can replace an open parchment', async () => {
   await click('browse-story');
+  await page.locator('#story-search').fill('Over the Alps');
+  await page.locator('[data-stop="family-reunited"]').click();
+  await beatIs('family-reunited');
+  await screenIs('hillfort-pits-2-3');
+  await frame().getByRole('heading', { name: 'Over the Alps', exact: true }).waitFor();
   await page.locator('#story-search').fill('Finis');
-  await page.locator('[data-card="5"]').click();
+  await page.locator('[data-card="3"]').click();
   await beatIs('game-won');
   await frame().getByRole('heading', { name: 'Finis', exact: true }).waitFor();
   await click('next-beat');

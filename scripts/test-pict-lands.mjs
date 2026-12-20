@@ -91,9 +91,11 @@ test('all 32 northern rooms have optimized backgrounds, land links, checkpoints 
   assert.equal(rooms.length, 32);
   for (const id of rooms) {
     const data = webp(M.backgrounds[id].image);
-    assert.equal(data.toString('ascii', 12, 16), 'VP8 ');
-    assert.equal(data.readUInt16LE(26) & 0x3fff, 960);
-    assert.equal(data.readUInt16LE(28) & 0x3fff, 540);
+    const lossless = id === 'north-coast-5';
+    assert.equal(data.toString('ascii', 12, 16), lossless ? 'VP8L' : 'VP8 ');
+    const dimensions = lossless ? data.readUInt32LE(21) : 0;
+    assert.equal(lossless ? (dimensions & 0x3fff) + 1 : data.readUInt16LE(26) & 0x3fff, 960);
+    assert.equal(lossless ? ((dimensions >>> 14) & 0x3fff) + 1 : data.readUInt16LE(28) & 0x3fff, 540);
   }
   for (const id of [...tiers, 'barrow-wight-bot', 'barrow-guardian-bot', 'nemesis-northman']) {
     webp(M.bots[id].src);

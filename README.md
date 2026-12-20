@@ -515,7 +515,7 @@ When you enter `fields-2` along the countryside trail, its east edge leads to `f
 | `docks-3` | `rome-road` | Road back to Rome | `rome.ostia-road` |
 | `docks-1` | `countryside-road` | Path to the Italian countryside | `fields.ostia-path` |
 | `fields-2` | `cumae-road` | Follow the road to Cumae | `sibyl-cave-1.west` |
-| `fields-3` | `villa-road` | Road to the family villa | `villa.west` after the reunion |
+| `fields-3` | `villa-road` | Road to the family villa | `villa.west` after the journey home |
 | `rome-3` | `gate` | Porta - to the Italian countryside | `fields.west` |
 | `rome-4` | `stairs-down` | Dungeons under Rome | `dungeon.west` |
 | `dungeon-6` | `stairs-down` | Deep Catacombs | `dungeon2.west` |
@@ -809,12 +809,12 @@ Chapter II has 25 backgrounds, five enemy sprites, and the rudis. See
 | Saltus Teutoburgiensis | `teutoburg-1` to `teutoburg-5` | Follow the causeway to the hillfort. |
 | Gibuld’s Hillfort | `hillfort-1` to `hillfort-5` | Hold at the stairs on the last screen to enter the pits. |
 | Hillfort pits | `hillfort-pits-1-1` to `hillfort-pits-1-3`, then `hillfort-pits-2-1` to `hillfort-pits-2-3` | Take the second staircase to the lower chambers. Defeat King Gibuld in the last chamber to free the children. |
-| The Family Villa | `villa-1` to `villa-3` | Continue or skip the reunion parchment to arrive at the villa. Approach the supper table on the final screen for **Game Won**. |
+| The Family Villa | `villa-1` to `villa-3` | Continue or skip **Over the Alps** to arrive at the villa. Approach the supper table for **Game Won** and the family's reunion. |
 
-Gibuld stays defeated in that save slot. The rescue, reunion, arrival at the villa,
+Gibuld stays defeated in that save slot. The rescue, Alpine journey, arrival at the villa,
 and victory save automatically. The other Germania parchments and **Game Won**
 appear in the Journal, and **Story** and **Next clue** let you reread them.
-The reunion animation respects reduced motion. You can walk west from the villa
+The ending illustrations respect reduced motion. You can walk west from the villa
 to the Italian Countryside and use the villa road sign on `fields-3` to return.
 The villa has no enemies and remains accessible after the ending.
 
@@ -990,7 +990,7 @@ This hidden gesture avoids accidental entry. It is not a security boundary.
   Arrival scenes play automatically. Boss fights and their aftermath have
   separate entries, as do the arena waves, gated passages and captures.
   The opening starts from the family scene. **Game Won** can start at the
-  approach to the table or any of its five cards. The retired Chapter I
+  approach to the table or any of its three cards. The retired Chapter I
   parchment is available as an archive replay only.
 - **All levels** lists the live map, currently 63 levels and 288 screens.
   Select a level, screen and left or right respawn. **Redesigned 10** goes

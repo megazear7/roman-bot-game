@@ -212,7 +212,7 @@ function drawChild(ctx, img, index, x, y) {
 }
 
 function drawFamilyMeal(ctx, img, x, y, includeHero = false) {
-  drawWife(ctx, img.idle, x - 37, y - 10);
+  drawWife(ctx, img.idle, x - 37, y - 27);
   if (includeHero) drawBareBot(ctx, img.idle, x + 37, y - 10, .75, null, -1, 0, 0);
   drawChild(ctx, img, 0, x - 85, y);
   drawChild(ctx, img, 1, x + 85, y);
