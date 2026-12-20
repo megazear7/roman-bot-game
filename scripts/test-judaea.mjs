@@ -496,6 +496,26 @@ test('placeholder-era saves keep their Judaea location, checkpoint, return and p
   assert.deepEqual([g.enemies[1].x, g.enemies[1].y, g.enemies[1].hp], [880, floor, 3]);
 });
 
+test('saved Masada treasury guards resume on wider patrols and keep their wounds', () => {
+  const level = 'masada-2';
+  const room = screenAt(LEVELS[level], 2);
+  const y = room.solids[0].top;
+  const guard = { tier: 'masada-bot', lane: 0, hp: 3, y, dir: -1, speed: 105, phase: 0, spawnT: 0 };
+  const g = fresh({
+    location: { level, screen: room.id, x: 290, y, facing: 'right' },
+    enemies: [null, { ...guard, min: 866, max: 876, x: 871 }, { ...guard, min: 959, max: 971, x: 965 }],
+  });
+  g.spawnTimer = Infinity;
+  for (const enemy of g.enemies.slice(1)) {
+    assert(enemy.alive && enemy.hp === 3 && enemy.max - enemy.min >= 90);
+  }
+  const start = g.enemies.slice(1).map(enemy => enemy.x);
+  for (let i = 0; i < 0.8 / STEP; i++) tick(g);
+  for (const [index, enemy] of g.enemies.slice(1).entries()) {
+    assert(Math.abs(enemy.x - start[index]) > 45);
+  }
+});
+
 test('flat-floor cell saves keep progress when reloaded over the new water cut', () => {
   const level = 'praetorium-prison-1';
   const screen = `${level}-2`;

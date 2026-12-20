@@ -660,7 +660,7 @@ const menu = createMenu({ saves: {
   abilities: () => [...game.ownedAbilities].map(id => ({ id, ...ABILITIES[id], slot: [game.slottedAbility, game.secondSlottedAbility].indexOf(id) })),
   slotAbility: (id, slot) => slotAbility(game, id, slot),
   replay(story) {
-    if (reopenStory(game, story)) storyDialog.show(story);
+    if (reopenStory(game, story)) storyDialog.show(story, story.skippable ? 'Skip scene' : '');
     else resumePlay();
   },
   pause: pauseForMenu,

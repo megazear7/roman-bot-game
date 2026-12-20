@@ -255,7 +255,7 @@ test('Gibuld falls once, the rescue and victory save, and the family villa stays
   assert(saved().unlockedRoutes.includes(flags[1]));
   restoreProgress(g, saved()); // Reload after the rescue.
   tick(g);
-  assert(g.story.skippable && g.story.illustration === 'reunion');
+  assert(g.story.skippable && g.story.illustration === 'alps');
   assert.equal(g.story.id, beats[8]);
   const openReunion = saved();
   assert.equal(openReunion.location.screen, 'hillfort-pits-2-3');
@@ -284,7 +284,7 @@ test('Gibuld falls once, the rescue and victory save, and the family villa stays
   stand(g, g.screen.meal);
   tick(g);
   assert.equal(g.story.title, 'Game Won');
-  assert(g.story.skippable && g.story.beats.length === 5);
+  assert(g.story.skippable && g.story.beats.length === 3);
   assert.deepEqual(seen(g), beats);
   const victory = saved();
   assert(flags.every(flag => victory.unlockedRoutes.includes(flag)));
@@ -336,7 +336,7 @@ test('Gibuld falls once, the rescue and victory save, and the family villa stays
   assert(other.enemies.some(e => e.alive && e.tier === 'king-gibuld'));
 });
 
-test('the reunion and ending illustrations reuse the children sprites and respect reduced motion', () => {
+test('the rescue and ending illustrations reuse the children sprites and respect reduced motion', () => {
   function positions(kind, elapsed, reducedMotion) {
     const children = [];
     const son = {}, daughter = {}, supper = {};
@@ -357,10 +357,10 @@ test('the reunion and ending illustrations reuse the children sprites and respec
     assert.equal(supperDraws, Number(kind === 'meal'));
     return children;
   }
-  const start = positions('reunion', 0, false);
-  const finish = positions('reunion', 2, false);
+  const start = positions('homecoming', 0, false);
+  const finish = positions('homecoming', 2, false);
   assert(start[0] < finish[0] && start[1] > finish[1]);
-  for (const kind of ['reunion', 'pits', 'alps', 'homecoming', 'meal']) {
+  for (const kind of ['pits', 'alps', 'homecoming', 'meal']) {
     const finalPose = positions(kind, 2, false);
     assert.deepEqual(positions(kind, 0, true), finalPose, kind);
     assert.deepEqual(positions(kind, 1, true), finalPose, kind);
@@ -405,8 +405,12 @@ test('Germania and villa art ships under its final names with original WebPs and
     assert.equal(file, `./assets/${name}.webp`);
     const bytes = read(`../docs/assets/${name}.webp`);
     if (donor) assert.notDeepEqual(bytes, read(`../docs/assets/${donor}.webp`), name);
-    assert.equal(bytes.toString('ascii', 8, 16), sprite ? 'WEBPVP8X' : 'WEBPVP8 ', name);
-    if (!sprite) {
+    const lossless = name === 'teutoburg-5';
+    assert.equal(bytes.toString('ascii', 8, 16), sprite ? 'WEBPVP8X' : lossless ? 'WEBPVP8L' : 'WEBPVP8 ', name);
+    if (lossless) {
+      const dimensions = bytes.readUInt32LE(21);
+      assert.deepEqual([(dimensions & 0x3fff) + 1, ((dimensions >>> 14) & 0x3fff) + 1], [960, 540], name);
+    } else if (!sprite) {
       assert.deepEqual([bytes.readUInt16LE(26) & 0x3fff, bytes.readUInt16LE(28) & 0x3fff], [960, 540], name);
     } else {
       assert(bytes[20] & 0x10, name);

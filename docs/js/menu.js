@@ -192,7 +192,8 @@ export function createMenu({ saves, actions }) {
       const parchment = text('p', story.text);
       parchment.className = 'story-text';
       content.append(parchment, group('menu-footer',
-        ...(story.beats ? [button('Replay cinematic', () => close(() => actions.replay(story)))] : []),
+        ...(story.beats || story.illustration
+          ? [button('Replay cinematic', () => close(() => actions.replay(story)))] : []),
         button('Back to Journal', () => change('journal'), { primary: true })));
     } else if (page === 'saves') {
       heading.textContent = 'Saved Games';

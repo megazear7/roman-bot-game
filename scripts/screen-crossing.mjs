@@ -3,6 +3,7 @@ import { H } from '../docs/js/screens.js';
 import { STEP, PLAYER_W, canStand, moveBody, steer, touchesWall, tryJump } from '../docs/js/world.js';
 
 export const redesignedRooms = new Set([
+  'rome-4', 'north-coast-4', 'teutoburg-4',
   'highlands-1', 'highlands-2', 'highlands-3', 'highlands-4', 'pict-lands-2',
   'hadrians-wall-1', 'hadrians-wall-2', 'hadrians-wall-3', 'hadrians-wall-4', 'britain-coast-4',
   'north-coast-1', 'north-coast-2', 'north-coast-3', 'treverorum-4', 'limes-rhine-2',

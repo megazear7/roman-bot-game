@@ -199,7 +199,7 @@ test('Game Won in the Journal replays the ending from outside the villa without 
   content.children.at(-1).children.find(child => child.textContent === 'Replay cinematic').click();
   await finish(0);
   assert.deepEqual(events, ['pause', 'game-won']);
-  assert.equal(game.story?.beats.length, 5);
+  assert.deepEqual(game.story?.beats.map(beat => beat.title), ['Home at the Villa', 'At Supper', 'Finis']);
   assert.deepEqual(captureProgress(game), before);
 });
 

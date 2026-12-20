@@ -426,12 +426,14 @@ function restoreEnemies(g, screen, saved) {
         ((slot?.defeatUnlock || configured?.defeatUnlock) && e?.tier !== configured.id)) return { alive: false };
     const onLane = lane => lane && e.y === lane.top && lane.x0 <= e.min && e.max <= lane.x1;
     const legacy = onLane(screen.legacySolids?.[e?.lane]);
-    if (screen.previousSolids && !onLane(screen.solids[e?.lane]) &&
+    const half = ENEMY_TIERS[e?.tier]?.width / 2;
+    const patrol = slot?.patrol;
+    const patrolMoved = patrol && (e?.min !== patrol[0] + half || e?.max !== patrol[1] - half);
+    if (screen.previousSolids && (patrolMoved || !onLane(screen.solids[e?.lane])) &&
         (legacy || onLane(screen.previousSolids[e?.lane]))) {
-      // Keep wounded enemies and empty slots when the old patrol crosses a
-      // new wall or gap. Random encounters can use either replacement lane.
+      // Keep wounded enemies and empty slots when terrain or patrols move.
+      // Random encounters can use either replacement lane.
       const replacement = slot ?? screen.enemies.lanes[index];
-      const half = ENEMY_TIERS[e.tier]?.width / 2;
       if (!replacement || !half || !(e.min <= e.x && e.x <= e.max)) return null;
       const ground = screen.solids[replacement.lane];
       const [left, right] = replacement.patrol ?? [ground.x0, ground.x1];

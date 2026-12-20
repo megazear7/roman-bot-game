@@ -119,7 +119,8 @@ test('quest gates, arena rosters, family transfers and all ending cards', () => 
   tick(g, {}, 180);
   assert.equal(g.level.id, 'villa');
   assert(g.unlockedRoutes.has('villa-arrived'));
-  for (let card = 1; card <= 5; card++) {
+  const cards = stops.find(stop => stop.id === 'game-won').story.beats;
+  for (let card = 1; card <= cards.length; card++) {
     const replay = scenario({ stop: 'game-won', card });
     assert(replay.unlockedRoutes.has('game-won') && replay.story.beats[replay.startBeat]);
     assert.equal(replay.startBeat, card - 1);

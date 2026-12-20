@@ -118,14 +118,21 @@ const ROME_4 = screen('rome-4', [
   { x0: 0, x1: 205, top: 444 },
   { x0: 205, x1: 356, top: 381, stoneBase: 444 },
   { x0: 356, x1: 490, top: 444 },
-  { x0: 490, x1: 575, top: 389 },
-  { x0: 575, x1: 659, top: 348 },
-  { x0: 659, x1: 743, top: 324 },
-  { x0: 743, x1: W, top: 243 },
+  { x0: 490, x1: 570, top: 396 },
+  { x0: 570, x1: 642, top: 369 },
+  { x0: 642, x1: 689, top: 344 },
+  { x0: 689, x1: 720, top: 326 },
+  { x0: 720, x1: 748, top: 306 },
+  { x0: 748, x1: W, top: 243 },
 ], [
   { x: 148, y: 398 }, { x: 285, y: 331 }, { x: 419, y: 365 },
   { x: 538, y: 286 }, { x: 685, y: 267 }, { x: 812, y: 146 },
 ], { max: 3, lanes: [0, 1, 4] }, [STAIRS_DOWN]);
+ROME_4.previousSolids = [
+  ...ROME_4.solids.slice(0, 3),
+  { x0: 490, x1: 575, top: 389 }, { x0: 575, x1: 659, top: 348 },
+  { x0: 659, x1: 743, top: 324 }, { x0: 743, x1: W, top: 243 },
+];
 
 const ROME_5 = screen('rome-5', [
   { x0: 0, x1: 196, top: 243 },
@@ -1630,10 +1637,11 @@ MASADA_UPPER[2].flag.x = 793;
 const MASADA_LOWER = judaeaRooms('masada-2', 'Masada · Lower Ruins', MASADA_LOWER_FLOOR, PYRAMID_D2.slice(0, 3), [
   [['masada', 213, 437], ['masada', 869, 999]],
   [['masada', 21, 147], ['masada', 883, 1000]],
-  [['masada', 17, 163], ['masada', 829, 913], ['masada', 922, 1008]],
+  [['masada', 17, 163], ['masada', 645, 813], ['masada', 830, 1008]],
 ], [1, 511, 148], { darkness: .30, speedScale: 1.09, doors: {
   0: [stairReturn('upper-return', 189, 523, 'Climb to the upper ruins', 'masada-1', 'masada-stairs', 36)],
 } });
+MASADA_LOWER[2].previousSolids = MASADA_LOWER[2].solids; // Rebind saved guards to the wider patrols.
 MASADA_LOWER[2].items = [{
   id: 'lorica-x-fretensis', x: 550, y: MASADA_LOWER_FLOOR - 150,
   story: judaeaStory('masada-lorica', 'Lorica of Legio X Fretensis',
@@ -1920,11 +1928,11 @@ GIBULD_CHAMBER.stories = [
     'Gibuld falls in the deepest chamber. The key to the children’s cell hangs at his belt.',
     { requires: 'gibuld-defeated', checkpoint: true }),
   germaniaStory('children-rescued', 'The Children Are Free',
-    'You unlock the cell. Your son and daughter scramble into your arms. Together you leave the hillfort to find their mother, who came home through Ostia.',
-    { requires: 'gibuld-defeated', unlocks: 'children-rescued' }),
-  germaniaStory('family-reunited', 'The Family Reunited',
-    'After the long journey south, the children run to their mother. She has kept a place for each of you at a villa in the Italian countryside.',
-    { requires: 'children-rescued', illustration: 'reunion', skippable: true }),
+    'You unlock the cell. Your son and daughter scramble into your arms. You tell them their mother made it safely home through Ostia.',
+    { requires: 'gibuld-defeated', unlocks: 'children-rescued', illustration: 'pits' }),
+  germaniaStory('family-reunited', 'Over the Alps',
+    'You lead the children over the Alpine passes and follow the old road down into Italy. Soon they will see their mother again.',
+    { requires: 'children-rescued', illustration: 'alps', skippable: true }),
 ];
 GIBULD_CHAMBER.children = { x: 887, y: 460 };
 GIBULD_CHAMBER.storyTransfer = {
@@ -1942,13 +1950,11 @@ VILLA[0].flag = { x: 90, y: 456 };
 VILLA[2].meal = { x: 620, y: 456 };
 VILLA[2].flag = { x: 856, y: 456 };
 VILLA[2].stories = [germaniaStory('game-won', 'Game Won',
-  'At supper your children tell their mother about the journey home. She passes you the bread. Your family is safe, and you have won the game. The road from the villa back to the countryside is open whenever you wish to explore.',
+  'Your family is together again at the villa.',
   { requires: 'villa-arrived', at: { ...VILLA[2].meal, radius: 170 }, unlocks: 'game-won',
     checkpoint: true, skippable: true, beats: [
-      { illustration: 'pits', text: 'With Gibuld’s key you open the cell. Your son and daughter rush into your arms.' },
-      { title: 'Over the Alps', illustration: 'alps', text: 'You lead the children over the Alpine passes and down the old road into Italy.' },
-      { title: 'Home at the Villa', illustration: 'homecoming', text: 'Their mother is waiting at the villa. The children run to her across the courtyard.' },
-      { title: 'At Supper', illustration: 'meal', text: 'By lamplight you break bread together. The children tell their mother how far they have come.' },
+      { title: 'Home at the Villa', illustration: 'homecoming', text: 'The children run across the courtyard to their mother. She has kept a place for each of you.' },
+      { title: 'At Supper', illustration: 'meal', text: 'By lamplight their mother passes the bread. The children tell her how far they have come.' },
       { title: 'Finis', text: 'Your family is safe. The road from the villa is yours to travel.' },
     ] })];
 const GERMANIA = [
@@ -2233,6 +2239,21 @@ reshapeRoom(NORTH_COAST[2],
    [435, 596, 422], [873, W, 451]],
   [[0, 36, 148], [1, 160, 293], [7, 443, 545], [4, 556, 713]],
   [[236, 338], [377, 301], [634, 198], [943, 404]], [637, 117]);
+
+reshapeRoom(NORTH_COAST[3],
+  [[0, 117, 451], [117, 146, 431], [146, 178, 406], [178, 201, 385],
+   [201, 443, 377], [443, W, 460]],
+  [[0, 11, 116], [4, 210, 319], [4, 328, 436]],
+  [[205, 331], [522, 414], [815, 414]]);
+Object.assign(VILLAGE_ROAD, { x: 652, y: 460 });
+NORTH_COAST[3].doors[1].y = 460;
+
+// The marsh causeway has two raised treads and a lower crossing between them.
+reshapeRoom(TEUTOBURG[3],
+  [[0, 100, 412], [100, 332, 389], [332, 681, 435],
+   [681, 919, 390], [919, W, 421]],
+  [[1, 112, 319], [2, 344, 500], [2, 514, 670], [3, 694, 909]],
+  [[246, 343], [513, 389], [775, 344]]);
 
 // Riverside stairs, raised arcades and broken riverbanks.
 reshapeRoom(TREVERORUM[3],

@@ -1,4 +1,8 @@
-source-assets/
+source-assets/*
+!source-assets/terrain-redesign/
+source-assets/terrain-redesign/*
+!source-assets/terrain-redesign/north-coast-4-raw.png
+!source-assets/terrain-redesign/teutoburg-4-raw.png
 node_modules/
 .DS_Store
 .venv/
